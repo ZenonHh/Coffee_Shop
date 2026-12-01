@@ -67,79 +67,113 @@
         outline: none;
         text-decoration: none !important;
     }
-    .order-list {
-        display: block;
-        margin-top: 12px;
-    }
-    .order-list-item {
-        display: grid;
-        gap: 6px;
-        padding: 10px 12px;
-    }
-    .order-list-row-top,
-    .order-list-row-bottom {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        min-width: 0;
-    }
-    .order-list-order-code {
-        color: var(--admin-accent);
-        font-size: 14px;
-    }
-    .order-list-row-bottom {
-        justify-content: flex-start;
-        color: #575149;
-        font-size: 13px;
-    }
-    .order-list-row-bottom .order-status {
-        flex: 0 0 auto;
-        font-size: 13px;
-    }
-    .order-list-meta {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .order-list-amount {
-        color: #39342f;
-        font-size: 14px;
-        white-space: nowrap;
-    }
-    .order-voucher-badge {
-        padding: 2px 6px;
-        border: 1px solid #ded7cf;
-        border-radius: 10px;
-        background: #f7f4f0;
-        color: #6f4e37;
-        font-size: 12px;
-        font-weight: 600;
+    .order-filter-toolbar {
+        margin: 0 -18px;
+        padding: 8px 18px;
+        border-bottom: 1px solid #e9e3dc;
+        background: #f8f9fa;
     }
     .order-filter-form {
-        display: grid;
-        gap: 8px;
-        padding: 12px;
-        border: 1px solid #eee8e2;
-        border-radius: 7px;
-        background: #fbfaf8;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 8px;
+        margin: 0;
     }
-    .order-filter-form label {
-        display: block;
-        margin-bottom: 4px;
-        color: #575149;
-        font-size: 13px;
-        font-weight: 600;
+    .order-filter-search {
+        flex: 1 1 180px;
+        min-width: 150px;
     }
-    .order-filter-dates {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
+    .order-filter-date {
+        flex: 0 1 130px;
+        min-width: 120px;
+    }
+    .order-filter-date input {
+        width: 100%;
+        height: 30px;
+        font-size: 12px;
+    }
+    .order-filter-visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
     }
     .order-filter-actions {
         display: flex;
         align-items: center;
-        gap: 8px;
+        justify-content: flex-end;
+    }
+    .order-filter-reset {
+        font-size: 12px;
+    }
+    .order-table-responsive {
+        margin: 0;
+    }
+    .admin-table--orders {
+        width: 100%;
+        min-width: 600px;
+        table-layout: fixed;
+    }
+    .admin-table--orders th,
+    .admin-table--orders td {
+        padding: 8px 9px !important;
+        vertical-align: middle !important;
+        font-size: 12.5px;
+        white-space: nowrap;
+    }
+    .admin-table--orders thead th {
+        background: #f5f1ec;
+        color: #62574e;
+        font-weight: 600;
+    }
+    .order-table-row {
+        cursor: pointer;
+    }
+    .order-table-row:hover td {
+        background: #fbf8f5;
+    }
+    .order-table-row.is-selected td {
+        background: #f7f1ec;
+    }
+    .order-table-code {
+        color: var(--admin-accent);
+        font-weight: 700;
+        text-decoration: none !important;
+    }
+    .order-table-code:hover {
+        color: var(--admin-accent-hover);
+    }
+    .order-table-customer {
+        display: block;
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .order-table-phone {
+        display: block;
+        color: #8b857d;
+        font-size: 11px;
+    }
+    .order-table-total {
+        color: #39342f;
+        font-weight: 700;
+    }
+    .order-voucher-badge {
+        display: table;
+        margin: 3px auto 0;
+        padding: 1px 5px;
+        border: 1px solid #ded7cf;
+        border-radius: 10px;
+        background: #f7f4f0;
+        color: #6f4e37;
+        font-size: 10px;
+        font-weight: 600;
     }
     .orders-page-title {
         padding-top: 12px;
@@ -433,68 +467,103 @@
                 <p>@Model.Pagination.TotalCount đơn hàng</p>
             </div>
         </div>
-        <form asp-action="Index" method="get" class="order-filter-form">
-            @if (!string.IsNullOrWhiteSpace(Model.SelectedStatus))
-            {
-                <input type="hidden" name="status" value="@Model.SelectedStatus" />
-            }
-            <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
-            <div>
-                <label for="orderSearch">Tìm theo mã đơn hoặc tên khách</label>
-                <input id="orderSearch" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" placeholder="Ví dụ: HD0013 hoặc tên khách" />
-            </div>
-            <div class="order-filter-dates">
-                <div>
-                    <label for="orderFromDate">Từ ngày</label>
-                    <input id="orderFromDate" name="fromDate" type="date" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+        <div class="order-filter-toolbar">
+            <form asp-action="Index" method="get" class="order-filter-form">
+                @if (!string.IsNullOrWhiteSpace(Model.SelectedStatus))
+                {
+                    <input type="hidden" name="status" value="@Model.SelectedStatus" />
+                }
+                <div class="order-filter-search">
+                    <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
+                    <label for="orderSearch" class="order-filter-visually-hidden">Tìm theo mã đơn hoặc tên khách</label>
+                    <input id="orderSearch" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" placeholder="Tìm mã đơn, tên khách..." autocomplete="off" />
                 </div>
-                <div>
-                    <label for="orderToDate">Đến ngày</label>
-                    <input id="orderToDate" name="toDate" type="date" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                <div class="order-filter-date">
+                    <label for="orderFromDate" class="order-filter-visually-hidden">Từ ngày</label>
+                    <input id="orderFromDate" name="fromDate" type="date" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" aria-label="Từ ngày" />
                 </div>
-            </div>
-            <div class="order-filter-actions">
-                <button type="submit" class="button button-primary button-small">Lọc đơn hàng</button>
-                <a asp-action="Index" asp-route-status="@Model.SelectedStatus" class="button button-outline button-small">Xóa lọc</a>
-            </div>
-        </form>
-        <div class="order-list">
+                <div class="order-filter-date">
+                    <label for="orderToDate" class="order-filter-visually-hidden">Đến ngày</label>
+                    <input id="orderToDate" name="toDate" type="date" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" aria-label="Đến ngày" />
+                </div>
+                <div class="order-filter-actions">
+                    @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.FromDate.HasValue || Model.ToDate.HasValue)
+                    {
+                        <a asp-action="Index" asp-route-status="@Model.SelectedStatus" class="btn btn-sm btn-outline-secondary order-filter-reset" title="Xóa bộ lọc">
+                            <i class="fas fa-times" aria-hidden="true"></i><span class="sr-only">Xóa lọc</span>
+                        </a>
+                    }
+                </div>
+            </form>
+        </div>
+        <div class="table-responsive order-table-responsive">
+            <table class="table table-hover mb-0 admin-data-table admin-table--orders">
+                <colgroup>
+                    <col style="width: 13%;" />
+                    <col style="width: 22%;" />
+                    <col style="width: 17%;" />
+                    <col style="width: 9%;" />
+                    <col style="width: 21%;" />
+                    <col style="width: 18%;" />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th>Mã đơn</th>
+                        <th>Khách hàng</th>
+                        <th>Ngày tạo</th>
+                        <th class="text-center">Món</th>
+                        <th class="text-right">Tổng tiền</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
             @if (Model.Orders.Any())
             {
                 @foreach (var order in Model.Orders)
                 {
                     var isSelected = selectedOrder?.MaHD == order.MaHD;
                     var orderCode = $"#HD{order.MaHD:D4}";
-                    <a asp-action="Index"
-                       asp-route-status="@Model.SelectedStatus"
-                       asp-route-page="@Model.Pagination.PageNumber"
-                       asp-route-selectedOrderId="@order.MaHD"
-                       asp-route-search="@Model.SearchTerm"
-                       asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
-                       asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
-                       class="order-list-item @(isSelected ? "is-selected" : "")"
-                       aria-current="@(isSelected ? "true" : null)">
-                        <div class="order-list-row-top">
-                            <strong class="order-list-order-code">@orderCode</strong>
-                            <div class="d-flex align-items-center" style="gap: 6px;">
-                                <strong class="order-list-amount">@order.TongTien.ToString("N0") đ</strong>
-                                @if (!string.IsNullOrWhiteSpace(order.VoucherCode))
-                                {
-                                    <span class="order-voucher-badge">@order.VoucherCode</span>
-                                }
-                            </div>
-                        </div>
-                        <div class="order-list-row-bottom">
-                            <span class="badge order-status @BadgeClass(order.TrangThai)">@order.TrangThai</span>
-                            <span class="order-list-meta">@order.HoTenNguoiNhan · @order.TotalItems món · @order.NgayTao.ToString("dd/MM HH:mm")</span>
-                        </div>
-                    </a>
+                    <tr class="order-table-row @(isSelected ? "is-selected" : "")"
+                        data-order-url="@Url.Action("Index", new { status = Model.SelectedStatus, page = Model.Pagination.PageNumber, selectedOrderId = order.MaHD, search = Model.SearchTerm, fromDate = Model.FromDate?.ToString("yyyy-MM-dd"), toDate = Model.ToDate?.ToString("yyyy-MM-dd") })">
+                        <td>
+                            <a asp-action="Index"
+                               asp-route-status="@Model.SelectedStatus"
+                               asp-route-page="@Model.Pagination.PageNumber"
+                               asp-route-selectedOrderId="@order.MaHD"
+                               asp-route-search="@Model.SearchTerm"
+                               asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))"
+                               asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))"
+                               class="order-table-code"
+                               aria-current="@(isSelected ? "true" : null)">@orderCode</a>
+                        </td>
+                        <td>
+                            <span class="order-table-customer" title="@order.HoTenNguoiNhan">@order.HoTenNguoiNhan</span>
+                            @if (!string.IsNullOrWhiteSpace(order.SdtNguoiNhan))
+                            {
+                                <span class="order-table-phone">@order.SdtNguoiNhan</span>
+                            }
+                        </td>
+                        <td>@order.NgayTao.ToString("dd/MM HH:mm")</td>
+                        <td class="text-center">@order.TotalItems</td>
+                        <td class="text-right">
+                            <span class="order-table-total">@order.TongTien.ToString("N0") đ</span>
+                            @if (!string.IsNullOrWhiteSpace(order.VoucherCode))
+                            {
+                                <span class="order-voucher-badge" title="Mã giảm giá">@order.VoucherCode</span>
+                            }
+                        </td>
+                        <td><span class="badge order-status @BadgeClass(order.TrangThai)">@order.TrangThai</span></td>
+                    </tr>
                 }
             }
             else
             {
-                <div class="order-list-empty">Không có đơn hàng trong trạng thái này.</div>
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">Không có đơn hàng trong bộ lọc hiện tại.</td>
+                </tr>
             }
+                </tbody>
+            </table>
         </div>
         <partial name="_Pagination" model="Model.Pagination" />
     </section>
@@ -707,6 +776,33 @@
 @section Scripts {
     <script>
         $(function () {
+            var searchTimer;
+            $('#orderSearch').on('input', function () {
+                var form = this.form;
+                window.clearTimeout(searchTimer);
+                searchTimer = window.setTimeout(function () {
+                    if (form.elements.fromDate.value === form.elements.toDate.value
+                        || (form.elements.fromDate.value && form.elements.toDate.value)) {
+                        form.submit();
+                    }
+                }, 350);
+            });
+
+            $('#orderFromDate, #orderToDate').on('change', function () {
+                var form = this.form;
+                if (form.elements.fromDate.value === form.elements.toDate.value
+                    || (form.elements.fromDate.value && form.elements.toDate.value)) {
+                    form.submit();
+                }
+            });
+
+            $('.order-table-row').on('click', function (event) {
+                if ($(event.target).closest('a, button, input, select, textarea').length) {
+                    return;
+                }
+                window.location.assign(this.dataset.orderUrl);
+            });
+
             $('.js-cancel-order').on('click', function () {
                 $('#cancelOrderId').val($(this).data('order-id'));
                 $('#cancelReason').val('').removeClass('is-invalid');
