@@ -20,6 +20,8 @@ namespace CoffeeShop.Business.ViewModels
         public int ProductRevenueMonth { get; set; }
         public DateTime? ProductRevenueFromDate { get; set; }
         public DateTime? ProductRevenueToDate { get; set; }
+        public decimal ProductRevenueTotal { get; set; }
+        public List<int> ProductRevenueYears { get; set; } = new();
         public string ProductRevenuePeriodLabel { get; set; } = string.Empty;
         public List<DashboardCustomerTrendViewModel> CustomerTrend { get; set; } = new();
         public List<DashboardRatingViewModel> SatisfactionRatings { get; set; } = new();

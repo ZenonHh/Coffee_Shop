@@ -7,6 +7,8 @@ namespace CoffeeShop.Business.ViewModels
         public List<OrderListItemViewModel> Orders { get; set; } = new();
         public string? SelectedStatus { get; set; }
         public string SearchTerm { get; set; } = string.Empty;
+        public string OrderBy { get; set; } = "date";
+        public string OrderDirection { get; set; } = "desc";
         public DateTime? FromDate { get; set; }
         public DateTime? ToDate { get; set; }
         public Dictionary<string, int> StatusCounts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -19,9 +21,11 @@ namespace CoffeeShop.Business.ViewModels
         public int MaHD { get; set; }
         public string HoTenNguoiNhan { get; set; } = string.Empty;
         public string SdtNguoiNhan { get; set; } = string.Empty;
+        public string? EmailKhachHang { get; set; }
         public string? DiaChiGiao { get; set; }
         public string? GhiChu { get; set; }
         public DateTime NgayTao { get; set; }
+        public DateTime? StatusEnteredAt { get; set; }
         public decimal TongTien { get; set; }
         public string PhuongThucThanhToan { get; set; } = string.Empty;
         public string TrangThai { get; set; } = string.Empty;
@@ -39,6 +43,7 @@ namespace CoffeeShop.Business.ViewModels
         public string? NguoiXuLy { get; set; }
         public DateTime? NgayCapNhat { get; set; }
         public string? LyDoHuy { get; set; }
+        public List<OrderStatusHistoryViewModel> StatusHistory { get; set; } = new();
         public string HoTenNguoiNhan { get; set; } = string.Empty;
         public string SdtNguoiNhan { get; set; } = string.Empty;
         public string? EmailKhachHang { get; set; }
@@ -49,6 +54,13 @@ namespace CoffeeShop.Business.ViewModels
         public int PhiGiao { get; set; }
         public decimal TongTien { get; set; }
         public List<OrderDetailLineViewModel> Details { get; set; } = new();
+    }
+
+    public class OrderStatusHistoryViewModel
+    {
+        public string TrangThai { get; set; } = string.Empty;
+        public DateTime ThoiGian { get; set; }
+        public string? NguoiXuLy { get; set; }
     }
 
     public class OrderDetailLineViewModel

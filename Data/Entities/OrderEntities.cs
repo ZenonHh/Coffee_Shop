@@ -245,6 +245,28 @@ namespace CoffeeShop.Data.Entities
         public virtual StaffMember? StaffMember { get; set; }
 
         public virtual ICollection<OrderDetail> OrderDetails { get; set; } = new List<OrderDetail>();
+        public virtual ICollection<OrderStatusHistory> StatusHistory { get; set; } = new List<OrderStatusHistory>();
+    }
+
+    [Table("LichSuTrangThaiHoaDon")]
+    public class OrderStatusHistory
+    {
+        [Key]
+        public int MaLichSu { get; set; }
+
+        public int MaHD { get; set; }
+
+        [Required]
+        [MaxLength(50)]
+        public string TrangThai { get; set; } = string.Empty;
+
+        public DateTime ThoiGian { get; set; }
+
+        [MaxLength(100)]
+        public string? NguoiXuLy { get; set; }
+
+        [ForeignKey(nameof(MaHD))]
+        public virtual Order? Order { get; set; }
     }
 
     [Table("ChiTietHoaDon")]

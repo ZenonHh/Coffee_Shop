@@ -121,11 +121,30 @@ namespace CoffeeShop.Areas.Admin.Controllers
                     period = "quarter";
                 }
 
-                var selectedYear = productYear ?? today.Year;
+                var productRevenueYears = await _context.OrderDetails.AsNoTracking()
+                    .Where(detail => detail.Order != null
+                        && detail.Order.TrangThai != OrderStatuses.Cancelled
+                        && detail.Product != null)
+                    .Select(detail => detail.Order!.NgayTao.Year)
+                    .Distinct()
+                    .OrderByDescending(year => year)
+                    .ToListAsync();
+                if (productRevenueYears.Count == 0)
+                {
+                    productRevenueYears.Add(today.Year);
+                }
+
+                var selectedYear = productYear
+                    ?? (productRevenueYears.Contains(today.Year) ? today.Year : productRevenueYears[0]);
                 if (selectedYear < 2000 || selectedYear > today.Year)
                 {
                     ModelState.AddModelError(string.Empty, $"Năm phải nằm trong khoảng 2000 đến {today.Year}.");
-                    selectedYear = Math.Clamp(selectedYear, 2000, today.Year);
+                    selectedYear = productRevenueYears[0];
+                }
+                else if (!productRevenueYears.Contains(selectedYear))
+                {
+                    ModelState.AddModelError(string.Empty, "Vui lòng chọn năm có dữ liệu doanh thu.");
+                    selectedYear = productRevenueYears[0];
                 }
 
                 var selectedQuarter = productQuarter ?? ((today.Month - 1) / 3 + 1);
@@ -144,19 +163,19 @@ namespace CoffeeShop.Areas.Admin.Controllers
 
                 var rangeStart = new DateTime(selectedYear, (selectedQuarter - 1) * 3 + 1, 1);
                 var rangeEnd = rangeStart.AddMonths(3);
-                var periodLabel = $"Quý {selectedQuarter}/{selectedYear}";
+                var periodLabel = $"Quý {selectedQuarter}/{selectedYear} · {rangeStart:dd/MM} đến {rangeEnd.AddDays(-1):dd/MM/yyyy}";
 
                 if (period == "month")
                 {
                     rangeStart = new DateTime(selectedYear, selectedMonth, 1);
                     rangeEnd = rangeStart.AddMonths(1);
-                    periodLabel = $"Tháng {selectedMonth:00}/{selectedYear}";
+                    periodLabel = $"Tháng {selectedMonth:00}/{selectedYear} · {rangeStart:dd/MM} đến {rangeEnd.AddDays(-1):dd/MM/yyyy}";
                 }
                 else if (period == "year")
                 {
                     rangeStart = new DateTime(selectedYear, 1, 1);
                     rangeEnd = rangeStart.AddYears(1);
-                    periodLabel = $"Năm {selectedYear}";
+                    periodLabel = $"Năm {selectedYear} · {rangeStart:dd/MM} đến {rangeEnd.AddDays(-1):dd/MM/yyyy}";
                 }
                 else if (period == "custom")
                 {
@@ -181,6 +200,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
                 viewModel.ProductRevenueMonth = selectedMonth;
                 viewModel.ProductRevenueFromDate = productFromDate?.Date;
                 viewModel.ProductRevenueToDate = productToDate?.Date;
+                viewModel.ProductRevenueYears = productRevenueYears;
                 viewModel.ProductRevenuePeriodLabel = periodLabel;
 
                 // Cơ cấu trạng thái đơn hàng: Chuẩn hóa đồng nhất 5 trạng thái theo đúng phân hệ Quản lý đơn hàng
@@ -190,11 +210,11 @@ namespace CoffeeShop.Areas.Admin.Controllers
 
                 var canonicalStatuses = new[]
                 {
-                    new { Status = OrderStatuses.WaitingForConfirmation, Color = "#f59e0b" }, // Chờ xác nhận
-                    new { Status = OrderStatuses.Confirmed,              Color = "#3b82f6" }, // Đã xác nhận
-                    new { Status = OrderStatuses.Delivering,             Color = "#0ea5e9" }, // Đang giao
-                    new { Status = OrderStatuses.Completed,              Color = "#10b981" }, // Hoàn thành (kể cả Hoàn tất)
-                    new { Status = OrderStatuses.Cancelled,              Color = "#ef4444" }  // Đã hủy
+                    new { Status = OrderStatuses.WaitingForConfirmation, Color = "#86590b" }, // Chờ xác nhận
+                    new { Status = OrderStatuses.Confirmed,              Color = "#3f5681" }, // Đã xác nhận
+                    new { Status = OrderStatuses.Delivering,             Color = "#755336" }, // Đang giao
+                    new { Status = OrderStatuses.Completed,              Color = "#286541" }, // Hoàn thành (kể cả Hoàn tất)
+                    new { Status = OrderStatuses.Cancelled,              Color = "#9a3e32" }  // Đã hủy
                 };
 
                 var statusCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
@@ -246,6 +266,14 @@ namespace CoffeeShop.Areas.Admin.Controllers
                     .ThenByDescending(item => item.Quantity)
                     .Take(10)
                     .ToListAsync();
+
+                viewModel.ProductRevenueTotal = await _context.OrderDetails.AsNoTracking()
+                    .Where(detail => detail.Order != null
+                        && detail.Order.TrangThai != OrderStatuses.Cancelled
+                        && detail.Product != null
+                        && detail.Order.NgayTao >= rangeStart
+                        && detail.Order.NgayTao < rangeEnd)
+                    .SumAsync(detail => detail.ThanhTien);
 
                 viewModel.TopRevenueProducts = topRevenueProducts.Select(product => new DashboardTopRevenueProductViewModel
                 {
