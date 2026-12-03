@@ -28,13 +28,24 @@ namespace CoffeeShop.Areas.Admin.Controllers
         public async Task<IActionResult> Index(
             string? status,
             int page = 1,
-            int? selectedOrderId = null,
+            int? id = null,
             string? search = null,
             DateTime? fromDate = null,
-            DateTime? toDate = null)
+            DateTime? toDate = null,
+            string? orderBy = "date",
+            string? orderDirection = null)
         {
-            const int pageSize = 10;
+            const int pageSize = 20;
+            orderBy = string.Equals(orderBy, "total", StringComparison.OrdinalIgnoreCase) ? "total" : "date";
             status = status == null ? null : OrderStatuses.Canonicalize(status);
+            var oldestFirstStatus = status is OrderStatuses.WaitingForConfirmation
+                or OrderStatuses.Confirmed
+                or OrderStatuses.Delivering;
+            orderDirection = string.Equals(orderDirection, "asc", StringComparison.OrdinalIgnoreCase)
+                ? "asc"
+                : string.Equals(orderDirection, "desc", StringComparison.OrdinalIgnoreCase)
+                    ? "desc"
+                    : oldestFirstStatus ? "asc" : "desc";
             var rawStatusCounts = await _context.Orders.AsNoTracking()
                 .GroupBy(order => order.TrangThai)
                 .Select(group => new { Status = group.Key, Count = group.Count() })
@@ -78,6 +89,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
                 var hasOrderId = int.TryParse(codeSearch, out var orderIdSearch);
                 ordersQuery = ordersQuery.Where(order =>
                     order.HoTenNguoiNhan.Contains(search)
+                    || order.SdtNguoiNhan.Contains(search)
                     || (hasOrderId && order.MaHD == orderIdSearch));
             }
 
@@ -100,12 +112,19 @@ namespace CoffeeShop.Areas.Admin.Controllers
             {
                 SelectedStatus = status,
                 SearchTerm = search ?? string.Empty,
+                OrderBy = orderBy,
+                OrderDirection = orderDirection,
                 FromDate = fromDate?.Date,
                 ToDate = toDate?.Date,
                 StatusCounts = statusCounts,
                 Pagination = new PaginationViewModel { PageNumber = page, PageSize = pageSize, TotalCount = totalCount },
-                Orders = await ordersQuery
-                    .OrderByDescending(order => order.MaHD)
+                Orders = await (orderBy == "total"
+                    ? orderDirection == "asc"
+                        ? ordersQuery.OrderBy(order => order.TongTien).ThenByDescending(order => order.MaHD)
+                        : ordersQuery.OrderByDescending(order => order.TongTien).ThenByDescending(order => order.MaHD)
+                    : orderDirection == "asc"
+                        ? ordersQuery.OrderBy(order => order.NgayTao).ThenByDescending(order => order.MaHD)
+                        : ordersQuery.OrderByDescending(order => order.NgayTao).ThenByDescending(order => order.MaHD))
                     .Skip((page - 1) * pageSize)
                     .Take(pageSize)
                     .Select(order => new OrderListItemViewModel
@@ -113,9 +132,15 @@ namespace CoffeeShop.Areas.Admin.Controllers
                         MaHD = order.MaHD,
                         HoTenNguoiNhan = order.HoTenNguoiNhan,
                         SdtNguoiNhan = order.SdtNguoiNhan,
+                        EmailKhachHang = order.Customer != null ? order.Customer.Email : null,
                         DiaChiGiao = order.DiaChiGiao,
                         GhiChu = order.GhiChu,
                         NgayTao = order.NgayTao,
+                        StatusEnteredAt = order.StatusHistory
+                            .Where(history => history.TrangThai == order.TrangThai)
+                            .OrderByDescending(history => history.ThoiGian)
+                            .Select(history => (DateTime?)history.ThoiGian)
+                            .FirstOrDefault(),
                         TongTien = order.TongTien,
                         PhuongThucThanhToan = order.PhuongThucThanhToan,
                         TrangThai = order.TrangThai,
@@ -130,13 +155,11 @@ namespace CoffeeShop.Areas.Admin.Controllers
                 order.TrangThai = OrderStatuses.Canonicalize(order.TrangThai);
             }
 
-            var selectedOrder = viewModel.Orders.FirstOrDefault(order => order.MaHD == selectedOrderId)
-                ?? viewModel.Orders.FirstOrDefault();
-            if (selectedOrder != null)
+            if (id.HasValue)
             {
                 viewModel.SelectedOrder = await _context.Orders
                     .AsNoTracking()
-                    .Where(item => item.MaHD == selectedOrder.MaHD)
+                    .Where(item => item.MaHD == id.Value)
                     .Select(item => new OrderDetailViewModel
                     {
                         MaHD = item.MaHD,
@@ -146,6 +169,15 @@ namespace CoffeeShop.Areas.Admin.Controllers
                         NguoiXuLy = item.NguoiXuLy,
                         NgayCapNhat = item.NgayCapNhat,
                         LyDoHuy = item.LyDoHuy,
+                        StatusHistory = item.StatusHistory
+                            .OrderBy(history => history.ThoiGian)
+                            .Select(history => new OrderStatusHistoryViewModel
+                            {
+                                TrangThai = history.TrangThai,
+                                ThoiGian = history.ThoiGian,
+                                NguoiXuLy = history.NguoiXuLy
+                            })
+                            .ToList(),
                         HoTenNguoiNhan = item.HoTenNguoiNhan,
                         SdtNguoiNhan = item.SdtNguoiNhan,
                         EmailKhachHang = item.Customer != null ? item.Customer.Email : null,
@@ -175,6 +207,10 @@ namespace CoffeeShop.Areas.Admin.Controllers
                 if (viewModel.SelectedOrder != null)
                 {
                     viewModel.SelectedOrder.TrangThai = OrderStatuses.Canonicalize(viewModel.SelectedOrder.TrangThai);
+                    foreach (var history in viewModel.SelectedOrder.StatusHistory)
+                    {
+                        history.TrangThai = OrderStatuses.Canonicalize(history.TrangThai);
+                    }
                 }
             }
 
@@ -190,13 +226,15 @@ namespace CoffeeShop.Areas.Admin.Controllers
             int page = 1,
             string? search = null,
             DateTime? fromDate = null,
-            DateTime? toDate = null)
+            DateTime? toDate = null,
+            string? orderBy = "date",
+            string? orderDirection = "desc")
         {
             var order = await _context.Orders.FindAsync(orderId);
             if (order == null)
             {
                 TempData["Error"] = $"Không tìm thấy đơn hàng #{orderId}.";
-                return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate);
+                return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection);
             }
 
             var isTransfer = order.PhuongThucThanhToan.Contains("Transfer", StringComparison.OrdinalIgnoreCase)
@@ -205,15 +243,16 @@ namespace CoffeeShop.Areas.Admin.Controllers
                 || order.PhuongThucThanhToan.Contains("Đã thanh toán", StringComparison.OrdinalIgnoreCase))
             {
                 TempData["Error"] = "Chỉ có thể xác nhận khoản chuyển khoản chưa thanh toán của đơn đang chờ xác nhận.";
-                return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate);
+                return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection);
             }
 
             order.PhuongThucThanhToan = "Chuyển khoản (Đã thanh toán)";
             order.NguoiXuLy = User.Identity?.Name ?? "Quản trị viên";
             order.NgayCapNhat = DateTime.Now;
             await _context.SaveChangesAsync();
+            TempData["UpdatedOrderId"] = order.MaHD;
             TempData["Success"] = $"Đã xác nhận thanh toán cho đơn hàng #HD{order.MaHD:D4}. Trạng thái đơn vẫn chờ xác nhận.";
-            return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate);
+            return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection);
         }
 
         public async Task<IActionResult> Details(int id)
@@ -269,7 +308,9 @@ namespace CoffeeShop.Areas.Admin.Controllers
             int page = 1,
             string? search = null,
             DateTime? fromDate = null,
-            DateTime? toDate = null)
+            DateTime? toDate = null,
+            string? orderBy = "date",
+            string? orderDirection = "desc")
         {
             if (!int.TryParse(User.FindFirst("AccountId")?.Value, out var accountId))
                 return Forbid();
@@ -277,7 +318,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
             var employee = await _staffMemberResolver.EnsureForAccountAsync(accountId);
             var result = await _orderManagement.ConfirmAsync(orderId, User.Identity?.Name, employee.MaNV);
             SetOperationMessage(result, orderId, "xác nhận");
-            return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate);
+            return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection);
         }
 
         [HttpPost]
@@ -289,7 +330,9 @@ namespace CoffeeShop.Areas.Admin.Controllers
             int page = 1,
             string? search = null,
             DateTime? fromDate = null,
-            DateTime? toDate = null)
+            DateTime? toDate = null,
+            string? orderBy = "date",
+            string? orderDirection = "desc")
         {
             if (!int.TryParse(User.FindFirst("AccountId")?.Value, out var accountId))
                 return Forbid();
@@ -297,7 +340,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
             var employee = await _staffMemberResolver.EnsureForAccountAsync(accountId);
             var result = await _orderManagement.AdvanceAsync(orderId, User.Identity?.Name, employee.MaNV);
             SetOperationMessage(result, orderId, "cập nhật trạng thái");
-            return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate);
+            return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection);
         }
 
         [HttpPost]
@@ -309,23 +352,25 @@ namespace CoffeeShop.Areas.Admin.Controllers
             int page = 1,
             string? search = null,
             DateTime? fromDate = null,
-            DateTime? toDate = null)
+            DateTime? toDate = null,
+            string? orderBy = "date",
+            string? orderDirection = "desc")
         {
             if (string.IsNullOrWhiteSpace(request.CancelReason) || request.CancelReason.Trim().Length > 500)
             {
                 TempData["Error"] = "Vui lòng nhập lý do hủy đơn (tối đa 500 ký tự).";
-                return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate);
+                return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection);
             }
 
             if (!ModelState.IsValid)
             {
                 TempData["Error"] = "Thông tin yêu cầu hủy đơn không hợp lệ.";
-                return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate);
+                return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection);
             }
 
             var result = await _orderManagement.CancelAsync(request.OrderId, request.CancelReason, User.Identity?.Name);
             SetOperationMessage(result, request.OrderId, "hủy");
-            return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate);
+            return RedirectToIndex(selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection);
         }
 
         private IActionResult RedirectToIndex(
@@ -334,9 +379,11 @@ namespace CoffeeShop.Areas.Admin.Controllers
             int page,
             string? search,
             DateTime? fromDate,
-            DateTime? toDate)
+            DateTime? toDate,
+            string? orderBy,
+            string? orderDirection)
         {
-            return RedirectToAction(nameof(Index), new { selectedOrderId, status, page, search, fromDate, toDate });
+            return RedirectToAction(nameof(Index), new { id = selectedOrderId, status, page, search, fromDate, toDate, orderBy, orderDirection });
         }
 
         private void SetOperationMessage(OrderOperationResult result, int orderId, string operation)
@@ -344,6 +391,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
             if (result == OrderOperationResult.Success)
             {
                 TempData["Success"] = $"Đã {operation} đơn hàng #{orderId}.";
+                TempData["UpdatedOrderId"] = orderId;
             }
             else if (result == OrderOperationResult.NotFound)
             {

@@ -215,6 +215,12 @@ namespace CoffeeShop.Controllers
                 order.SdtNguoiNhan = model.Phone;
                 order.DiaChiGiao = model.DeliveryAddress;
                 order.GhiChu = model.Note;
+                order.StatusHistory.Add(new OrderStatusHistory
+                {
+                    TrangThai = order.TrangThai,
+                    ThoiGian = order.NgayCapNhat.Value,
+                    NguoiXuLy = order.NguoiXuLy
+                });
 
                 _context.Orders.Add(order);
                 await _context.SaveChangesAsync();

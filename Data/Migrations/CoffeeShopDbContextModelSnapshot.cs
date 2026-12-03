@@ -353,6 +353,36 @@ namespace CoffeeShop.Migrations
                     b.ToTable("HoaDon");
                 });
 
+            modelBuilder.Entity("CoffeeShop.Data.Entities.OrderStatusHistory", b =>
+                {
+                    b.Property<int>("MaLichSu")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MaLichSu"));
+
+                    b.Property<int>("MaHD")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ThoiGian")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NguoiXuLy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TrangThai")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("MaLichSu");
+
+                    b.HasIndex("MaHD");
+
+                    b.ToTable("LichSuTrangThaiHoaDon");
+                });
+
             modelBuilder.Entity("CoffeeShop.Data.Entities.OrderDetail", b =>
                 {
                     b.Property<int>("MaCTHD")
@@ -950,6 +980,17 @@ namespace CoffeeShop.Migrations
                     b.Navigation("Voucher");
                 });
 
+            modelBuilder.Entity("CoffeeShop.Data.Entities.OrderStatusHistory", b =>
+                {
+                    b.HasOne("CoffeeShop.Data.Entities.Order", "Order")
+                        .WithMany("StatusHistory")
+                        .HasForeignKey("MaHD")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("CoffeeShop.Data.Entities.OrderDetail", b =>
                 {
                     b.HasOne("CoffeeShop.Data.Entities.ProductVariant", "Variant")
@@ -1196,6 +1237,13 @@ namespace CoffeeShop.Migrations
             modelBuilder.Entity("CoffeeShop.Data.Entities.Order", b =>
                 {
                     b.Navigation("OrderDetails");
+
+                    b.Navigation("StatusHistory");
+                });
+
+            modelBuilder.Entity("CoffeeShop.Data.Entities.OrderStatusHistory", b =>
+                {
+                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("CoffeeShop.Data.Entities.OrderDetail", b =>

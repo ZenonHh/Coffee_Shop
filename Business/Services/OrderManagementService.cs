@@ -61,6 +61,7 @@ namespace CoffeeShop.Business.Services
             order.NguoiXuLy = processedBy;
             order.MaNV ??= staffId;
             order.NgayCapNhat = DateTime.Now;
+            RecordStatus(order, OrderStatuses.Confirmed, processedBy);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
             return OrderOperationResult.Success;
@@ -90,6 +91,7 @@ namespace CoffeeShop.Business.Services
             order.NguoiXuLy = processedBy;
             order.MaNV ??= staffId;
             order.NgayCapNhat = DateTime.Now;
+            RecordStatus(order, nextStatus, processedBy);
             if (nextStatus == OrderStatuses.Completed)
             {
                 await AwardCompletionPointsAsync(order);
@@ -228,9 +230,21 @@ namespace CoffeeShop.Business.Services
             order.LyDoHuy = cancelReason.Trim();
             order.NguoiXuLy = processedBy;
             order.NgayCapNhat = DateTime.Now;
+            RecordStatus(order, OrderStatuses.Cancelled, processedBy);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
             return OrderOperationResult.Success;
+        }
+
+        private void RecordStatus(Order order, string status, string? processedBy)
+        {
+            _context.OrderStatusHistories.Add(new OrderStatusHistory
+            {
+                MaHD = order.MaHD,
+                TrangThai = status,
+                ThoiGian = order.NgayCapNhat ?? DateTime.Now,
+                NguoiXuLy = processedBy
+            });
         }
     }
 }

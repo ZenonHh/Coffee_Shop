@@ -19,6 +19,7 @@ namespace CoffeeShop.Data
         public DbSet<PointHistory> PointHistories { get; set; } = null!;
         public DbSet<Voucher> Vouchers { get; set; } = null!;
         public DbSet<Order> Orders { get; set; } = null!;
+        public DbSet<OrderStatusHistory> OrderStatusHistories { get; set; } = null!;
         public DbSet<OrderDetail> OrderDetails { get; set; } = null!;
         public DbSet<OrderDetailTopping> OrderDetailToppings { get; set; } = null!;
         public DbSet<CartSnapshot> CartSnapshots { get; set; } = null!;
@@ -139,6 +140,12 @@ namespace CoffeeShop.Data
                 .WithMany()
                 .HasForeignKey(o => o.MaNV)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<OrderStatusHistory>()
+                .HasOne(history => history.Order)
+                .WithMany(order => order.StatusHistory)
+                .HasForeignKey(history => history.MaHD)
+                .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<SurveyAudienceCustomer>()
                 .HasKey(target => new { target.MaKhaoSat, target.MaKH });

@@ -173,6 +173,7 @@ public sealed class OrderApiController(CoffeeShopDbContext db) : ControllerBase
                 return Conflict(new ProblemDetails { Status = 409, Title = "Không đủ tồn kho", Detail = $"Mã sản phẩm {productId}." });
         }
 
+        var orderCreatedAt = DateTime.Now;
         var order = new Order
         {
             MaKH = customer.MaKH,
@@ -188,7 +189,18 @@ public sealed class OrderApiController(CoffeeShopDbContext db) : ControllerBase
             SdtNguoiNhan = recipientPhone,
             DiaChiGiao = isDelivery ? recipientAddress : null,
             GhiChu = request.GhiChu?.Trim(),
-            NgayTao = DateTime.Now
+            NgayTao = orderCreatedAt,
+            NgayCapNhat = orderCreatedAt,
+            NguoiXuLy = "Khách hàng đặt hàng trực tuyến",
+            StatusHistory =
+            {
+                new OrderStatusHistory
+                {
+                    TrangThai = OrderStatuses.WaitingForConfirmation,
+                    ThoiGian = orderCreatedAt,
+                    NguoiXuLy = "Khách hàng đặt hàng trực tuyến"
+                }
+            }
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync(cancellationToken);
