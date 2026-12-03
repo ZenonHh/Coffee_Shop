@@ -15,19 +15,6 @@
         .Where(note => !string.Equals(note, "Đường 100%", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(note, "Đá 100%", StringComparison.OrdinalIgnoreCase)));
     int StatusCount(string status) => Model.StatusCounts.TryGetValue(status, out var count) ? count : 0;
-    bool IsPaymentReceived(string method) => method.Contains("Đã thanh toán", StringComparison.OrdinalIgnoreCase);
-    string PaymentStatus(string method, string status)
-    {
-        if (status == "Đã hủy")
-        {
-            return "Không thu";
-        }
-
-        return IsPaymentReceived(method)
-            || (method.Contains("COD", StringComparison.OrdinalIgnoreCase) && status == "Hoàn thành")
-                ? "Đã thu"
-                : "Chưa thu";
-    }
     string NextSortDirection(string sortColumn)
     {
         if (Model.OrderBy == sortColumn)
@@ -166,27 +153,32 @@
         display: flex;
         align-items: center;
         flex-wrap: wrap;
+        justify-content: flex-start;
         gap: 6px 8px;
         margin: 0;
     }
     .order-filter-search {
-        flex: 1 1 180px;
-        min-width: 150px;
+        flex: 0 1 400px;
+        max-width: 420px;
+        min-width: 240px;
     }
     .order-filter-date {
-        flex: 0 1 130px;
-        min-width: 120px;
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 6px;
     }
     .order-filter-date input {
-        width: 100%;
+        flex: 0 0 130px;
+        width: 130px;
         height: 30px;
         font-size: 12px;
     }
     .order-filter-date label {
-        display: block;
-        margin-bottom: 2px;
+        margin: 0;
         color: #62574e;
         font-size: 11px;
+        white-space: nowrap;
     }
     .order-filter-visually-hidden {
         position: absolute;
@@ -231,6 +223,15 @@
         color: #62574e;
         font-weight: 600;
     }
+    .admin-table--orders tbody tr.order-table-row {
+        height: 60px;
+    }
+    .admin-table--orders .order-total-column {
+        padding-right: 24px !important;
+    }
+    .admin-table--orders .order-status-column {
+        padding-left: 16px !important;
+    }
     .order-table-row {
         cursor: pointer;
     }
@@ -264,67 +265,40 @@
     }
     .order-table-customer {
         display: block;
-        max-width: 150px;
+        max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
+        color: #49433c;
+        font-size: 13px;
+        font-weight: 600;
     }
     .order-table-phone {
         display: block;
-        color: #625b53;
-        font-size: 12px;
-        font-weight: 500;
+        color: #8a857e;
+        font-size: 11px;
+        font-weight: 400;
+    }
+    .order-total-cell {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
     }
     .order-table-total {
         color: #39342f;
         font-weight: 700;
     }
-    .order-voucher-state {
-        display: inline-block;
-        min-width: 46px;
-        padding: 3px 7px;
-        border-radius: 12px;
-        font-size: 11px;
-        font-weight: 600;
-        text-align: center;
-    }
-    .order-voucher-state.is-applied {
+    .order-voucher-icon {
+        display: inline-flex;
+        flex: 0 0 22px;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 5px;
         background: #f7f1ec;
         color: #6f4e37;
-    }
-    .order-voucher-state.is-not-applied {
-        min-width: 0;
-        padding: 0;
-        background: transparent;
-        color: #b7b2ac;
-    }
-    .order-voucher-state.is-applied {
-        max-width: 100%;
-        min-width: 0;
-        border-radius: 6px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .order-payment-state {
-        display: inline-block;
-        width: max-content;
-        max-width: 100%;
-        margin-top: 2px;
-        padding: 0;
-        font-size: 12px;
-        font-weight: 600;
-    }
-    .order-payment-state.is-paid {
-        color: #286842;
-    }
-    .order-payment-state.is-unpaid {
-        color: #896a36;
-    }
-    .order-payment-state.is-warning {
-        color: #a33324;
-        font-weight: 700;
-    }
-    .order-payment-state.is-not-collected {
-        color: #625b53;
+        font-size: 11px;
     }
     .order-wait-time {
         display: block;
@@ -588,11 +562,6 @@
         overflow-wrap: anywhere;
         word-break: normal;
     }
-    .order-payment-state {
-        display: block;
-        color: #777168;
-        font-size: 11px;
-    }
     .order-sort-link {
         color: inherit;
         text-decoration: none;
@@ -648,7 +617,7 @@
         grid-template-columns: minmax(0, 1.35fr) minmax(360px, .9fr);
     }
     .order-table-responsive {
-        max-height: max(180px, calc(100dvh - 365px));
+        max-height: max(180px, calc(100dvh - 240px));
         overflow: auto;
     }
     .admin-table--orders {
@@ -669,6 +638,11 @@
         to { opacity: 1; transform: translateX(0); }
     }
     @@media (max-width: 575px) {
+        .order-filter-search {
+            flex-basis: 100%;
+            max-width: none;
+            min-width: 100%;
+        }
         .order-status-group {
             flex-wrap: wrap;
         }
@@ -696,6 +670,9 @@
         }
     }
     @@media (max-width: 767px) {
+        .order-table-responsive {
+            max-height: max(180px, calc(100dvh - 360px));
+        }
         .order-management-grid.has-selection .order-list-panel {
             display: none;
         }
@@ -765,14 +742,14 @@
                 <div class="order-filter-search">
                     <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
                     <label for="orderSearch" class="order-filter-visually-hidden">Tìm theo mã đơn, tên khách hoặc số điện thoại</label>
-                    <input id="orderSearch" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" placeholder="Tìm mã đơn, tên khách, số điện thoại..." autocomplete="off" />
+                    <input id="orderSearch" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" placeholder="Tìm mã đơn, khách hàng, SĐT..." autocomplete="off" />
                 </div>
                 <div class="order-filter-date">
-                    <label for="orderFromDate">Từ ngày</label>
+                    <label for="orderFromDate">Từ ngày:</label>
                     <input id="orderFromDate" name="fromDate" type="text" value="@(Model.FromDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" placeholder="dd/mm/yyyy" aria-label="Từ ngày" autocomplete="off" />
                 </div>
                 <div class="order-filter-date">
-                    <label for="orderToDate">Đến ngày</label>
+                    <label for="orderToDate">Đến ngày:</label>
                     <input id="orderToDate" name="toDate" type="text" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" placeholder="dd/mm/yyyy" aria-label="Đến ngày" autocomplete="off" />
                 </div>
                 <div class="order-filter-actions">
@@ -789,14 +766,11 @@
         <div class="table-responsive order-table-responsive">
             <table class="table table-hover mb-0 admin-data-table admin-table--orders">
                 <colgroup>
-                    <col style="width: 10%;" />
-                    <col style="width: 17%;" />
-                    <col style="width: 13%;" />
-                    <col style="width: 6%;" />
-                    <col style="width: 16%;" />
-                    <col style="width: 9%;" />
-                    <col style="width: 15%;" />
-                    <col style="width: 14%;" />
+                    <col style="width: 12%;" />
+                    <col style="width: 26%;" />
+                    <col style="width: 22%;" />
+                    <col style="width: 18%;" />
+                    <col style="width: 22%;" />
                 </colgroup>
                 <thead>
                     <tr>
@@ -805,13 +779,10 @@
                         <th class="text-left" aria-sort="@(Model.OrderBy == "date" ? (Model.OrderDirection == "asc" ? "ascending" : "descending") : "none")">
                             <a class="order-sort-link @(Model.OrderBy == "date" ? "is-active" : "")" asp-action="Index" asp-route-status="@Model.SelectedStatus" asp-route-page="1" asp-route-search="@Model.SearchTerm" asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))" asp-route-orderBy="date" asp-route-orderDirection="@(NextSortDirection("date"))">Ngày tạo<span class="order-sort-arrow" aria-hidden="true">@SortArrow("date")</span></a>
                         </th>
-                        <th class="text-right">Số món</th>
-                        <th class="text-right" aria-sort="@(Model.OrderBy == "total" ? (Model.OrderDirection == "asc" ? "ascending" : "descending") : "none")">
+                        <th class="text-right order-total-column" aria-sort="@(Model.OrderBy == "total" ? (Model.OrderDirection == "asc" ? "ascending" : "descending") : "none")">
                             <a class="order-sort-link @(Model.OrderBy == "total" ? "is-active" : "")" asp-action="Index" asp-route-status="@Model.SelectedStatus" asp-route-page="1" asp-route-search="@Model.SearchTerm" asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))" asp-route-orderBy="total" asp-route-orderDirection="@(NextSortDirection("total"))">Tổng tiền<span class="order-sort-arrow" aria-hidden="true">@SortArrow("total")</span></a>
                         </th>
-                        <th class="text-left">Voucher</th>
-                        <th class="text-left">Thanh toán</th>
-                        <th class="text-left">Trạng thái</th>
+                        <th class="text-left order-status-column">Trạng thái</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -821,14 +792,9 @@
                 {
                     var isSelected = selectedOrder?.MaHD == order.MaHD;
                     var orderCode = $"#HD{order.MaHD:D4}";
-                    var paymentStatus = PaymentStatus(order.PhuongThucThanhToan, order.TrangThai);
                     var customerTitle = string.IsNullOrWhiteSpace(order.EmailKhachHang)
                         ? order.HoTenNguoiNhan
                         : $"{order.HoTenNguoiNhan} · {order.EmailKhachHang}";
-                    var paymentStatusClass = order.TrangThai == "Hoàn thành" && paymentStatus == "Chưa thu"
-                        ? "is-warning"
-                        : paymentStatus == "Đã thu" ? "is-paid"
-                        : paymentStatus == "Không thu" ? "is-not-collected" : "is-unpaid";
                     <tr class="order-table-row @(isSelected ? "is-selected" : "") @(updatedOrderId == order.MaHD ? "is-updated" : "")"
                         tabindex="0"
                         aria-label="Mở chi tiết đơn @orderCode"
@@ -861,30 +827,25 @@
                                 <span class="order-wait-time @WaitingDurationClass(statusEnteredAt)">@WaitingDurationLabel(order.TrangThai, statusEnteredAt)</span>
                             }
                         </td>
-                        <td class="text-right">@order.TotalItems</td>
-                        <td class="text-right"><span class="order-table-total">@order.TongTien.ToString("N0") đ</span></td>
-                        <td class="text-left">
-                            @if (!string.IsNullOrWhiteSpace(order.VoucherCode))
-                            {
-                                <span class="order-voucher-state is-applied" title="Mã voucher @order.VoucherCode">@order.VoucherCode</span>
-                            }
-                            else
-                            {
-                                <span class="order-voucher-state is-not-applied">—</span>
-                            }
+                        <td class="text-right order-total-column">
+                            <div class="order-total-cell">
+                                @if (!string.IsNullOrWhiteSpace(order.VoucherCode))
+                                {
+                                    <span class="order-voucher-icon" title="Mã voucher @order.VoucherCode" role="img" aria-label="Áp dụng voucher @order.VoucherCode">
+                                        <i class="fas fa-tag" aria-hidden="true"></i>
+                                    </span>
+                                }
+                                <span class="order-table-total">@order.TongTien.ToString("N0") đ</span>
+                            </div>
                         </td>
-                        <td class="text-left">
-                            <span>@(order.PhuongThucThanhToan.Contains("Transfer", StringComparison.OrdinalIgnoreCase) || order.PhuongThucThanhToan.Contains("Chuyển khoản", StringComparison.OrdinalIgnoreCase) ? "Chuyển khoản" : "COD")</span>
-                            <span class="order-payment-state @paymentStatusClass">@paymentStatus</span>
-                        </td>
-                        <td class="text-left"><span class="badge order-status @BadgeClass(order.TrangThai)">@order.TrangThai</span></td>
+                        <td class="text-left order-status-column"><span class="badge order-status @BadgeClass(order.TrangThai)">@order.TrangThai</span></td>
                     </tr>
                 }
             }
             else
             {
                 <tr>
-                    <td colspan="8" class="text-center py-4 text-muted">
+                    <td colspan="5" class="text-center py-4 text-muted">
                         <span>Không có đơn phù hợp.</span>
                         <a asp-action="Index" class="btn btn-sm btn-outline-secondary ml-2">Xóa lọc</a>
                     </td>
@@ -1111,6 +1072,46 @@
     <script>
         $(function () {
             var searchTimer;
+            var orderScrollStorageKey = 'admin-orders-scroll';
+            try {
+                var savedScroll = JSON.parse(sessionStorage.getItem(orderScrollStorageKey) || 'null');
+                sessionStorage.removeItem(orderScrollStorageKey);
+                var selectedOrderId = new URLSearchParams(window.location.search).get('id');
+                if (savedScroll && selectedOrderId === savedScroll.orderId) {
+                    window.requestAnimationFrame(function () {
+                        window.scrollTo(0, savedScroll.pageY);
+                        var tableScroller = document.querySelector('.order-table-responsive');
+                        if (tableScroller) {
+                            tableScroller.scrollTop = savedScroll.tableTop;
+                            tableScroller.scrollLeft = savedScroll.tableLeft;
+                        }
+                        var detailPanel = document.getElementById('orderDetailPanel');
+                        if (detailPanel) {
+                            detailPanel.scrollTop = savedScroll.detailTop;
+                        }
+                    });
+                }
+            } catch (error) {
+                console.warn('Could not restore the order list scroll position.', error);
+            }
+
+            function saveOrderScroll(targetUrl) {
+                try {
+                    var target = new URL(targetUrl, window.location.href);
+                    var tableScroller = document.querySelector('.order-table-responsive');
+                    var detailPanel = document.getElementById('orderDetailPanel');
+                    sessionStorage.setItem(orderScrollStorageKey, JSON.stringify({
+                        orderId: target.searchParams.get('id'),
+                        pageY: window.scrollY,
+                        tableTop: tableScroller ? tableScroller.scrollTop : 0,
+                        tableLeft: tableScroller ? tableScroller.scrollLeft : 0,
+                        detailTop: detailPanel ? detailPanel.scrollTop : 0
+                    }));
+                } catch (error) {
+                    console.warn('Could not save the order list scroll position.', error);
+                }
+            }
+
             if (window.flatpickr) {
                 var datePickerOptions = {
                     dateFormat: 'Y-m-d',
@@ -1148,11 +1149,16 @@
                 if ($(event.target).closest('a, button, input, select, textarea').length) {
                     return;
                 }
+                saveOrderScroll(this.dataset.orderUrl);
                 window.location.assign(this.dataset.orderUrl);
+            });
+            $('.order-table-code').on('click', function () {
+                saveOrderScroll(this.href);
             });
             $('.order-table-row').on('keydown', function (event) {
                 if (event.target === this && (event.key === 'Enter' || event.key === ' ')) {
                     event.preventDefault();
+                    saveOrderScroll(this.dataset.orderUrl);
                     window.location.assign(this.dataset.orderUrl);
                 }
             });
