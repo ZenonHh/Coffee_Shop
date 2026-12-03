@@ -21,10 +21,39 @@ namespace CoffeeShop.Controllers
             var viewModel = new HomeViewModel();
             try
             {
+                var now = DateTime.Now;
+                viewModel.StorefrontDiscountProducts = await _context.PromotionProducts
+                    .AsNoTracking()
+                    .Where(pp => pp.TrangThai && pp.ShowOnStorefront
+                        && pp.Product != null && pp.Product.TrangThai && pp.Product.MaLoaiSP != 9
+                        && pp.PromotionProgram != null && pp.PromotionProgram.TrangThai
+                        && pp.PromotionProgram.Status == "active"
+                        && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now)
+                        && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))
+                    .OrderBy(pp => pp.SortOrder)
+                    .ThenBy(pp => pp.MaKMSP)
+                    .Select(pp => new ShopProductCardViewModel
+                    {
+                        MaSP = pp.Product!.MaSP,
+                        TenSP = pp.Product.TenSP,
+                        HinhAnh = pp.Product.HinhAnh,
+                        TenLoaiSP = pp.Product.Category!.TenLoaiSP,
+                        GiaBan = pp.Product.Variants.Where(variant => variant.TrangThai)
+                            .OrderBy(variant => variant.MaBienThe)
+                            .Select(variant => (decimal?)variant.GiaBan)
+                            .FirstOrDefault(),
+                        CoKhuyenMai = true,
+                        LoaiGiamGia = pp.PromotionProgram!.DiscountType == "fixed" ? 2 : (pp.PromotionProgram.DiscountType == "percent" ? 1 : pp.LoaiGiamGia),
+                        GiaTriGiam = pp.PromotionProgram.DiscountValue > 0 ? pp.PromotionProgram.DiscountValue : pp.GiaTriGiam,
+                        SoLuongTon = pp.Product.SoLuongTon
+                    })
+                    .ToListAsync();
+
                 viewModel.FeaturedProducts = await _context.Products
                     .AsNoTracking()
                     .Where(p => p.TrangThai && p.MaLoaiSP != 9)
-                    .OrderBy(p => p.TenSP)
+                    .OrderByDescending(p => p.PromotionProducts.Any(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now)))))
+                    .ThenBy(p => p.TenSP)
                     .Take(8)
                     .Select(product => new ShopProductCardViewModel
                     {
@@ -35,6 +64,17 @@ namespace CoffeeShop.Controllers
                         GiaBan = product.Variants.Where(variant => variant.TrangThai)
                             .OrderBy(variant => variant.MaBienThe)
                             .Select(variant => (decimal?)variant.GiaBan)
+                            .FirstOrDefault(),
+                        CoKhuyenMai = product.PromotionProducts.Any(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now)))),
+                        LoaiGiamGia = product.PromotionProducts
+                            .Where(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+                            .OrderBy(pp => pp.MaKMSP)
+                            .Select(pp => (int?)pp.LoaiGiamGia)
+                            .FirstOrDefault(),
+                        GiaTriGiam = product.PromotionProducts
+                            .Where(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+                            .OrderBy(pp => pp.MaKMSP)
+                            .Select(pp => (decimal?)pp.GiaTriGiam)
                             .FirstOrDefault(),
                         SoLuongTon = product.SoLuongTon
                     })
@@ -120,6 +160,7 @@ namespace CoffeeShop.Controllers
             var categories = new List<HomeCategoryViewModel>();
             try
             {
+                var now = DateTime.Now;
                 categories = await _context.Categories
                     .AsNoTracking()
                     .Where(c => c.MaLoaiSP != 9)
@@ -128,7 +169,8 @@ namespace CoffeeShop.Controllers
                     {
                         TenLoaiSP = category.TenLoaiSP,
                         Products = category.Products.Where(product => product.TrangThai)
-                            .OrderBy(product => product.TenSP)
+                            .OrderByDescending(product => product.PromotionProducts.Any(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now)))))
+                            .ThenBy(product => product.TenSP)
                             .Select(product => new ShopProductCardViewModel
                             {
                                 MaSP = product.MaSP,
@@ -138,6 +180,17 @@ namespace CoffeeShop.Controllers
                                 GiaBan = product.Variants.Where(variant => variant.TrangThai)
                                     .OrderBy(variant => variant.MaBienThe)
                                     .Select(variant => (decimal?)variant.GiaBan)
+                                    .FirstOrDefault(),
+                                CoKhuyenMai = product.PromotionProducts.Any(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now)))),
+                                LoaiGiamGia = product.PromotionProducts
+                                    .Where(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+                                    .OrderBy(pp => pp.MaKMSP)
+                                    .Select(pp => (int?)pp.LoaiGiamGia)
+                                    .FirstOrDefault(),
+                                GiaTriGiam = product.PromotionProducts
+                                    .Where(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+                                    .OrderBy(pp => pp.MaKMSP)
+                                    .Select(pp => (decimal?)pp.GiaTriGiam)
                                     .FirstOrDefault(),
                                 SoLuongTon = product.SoLuongTon
                             }).ToList()

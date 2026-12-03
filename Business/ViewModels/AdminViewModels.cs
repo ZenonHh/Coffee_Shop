@@ -406,7 +406,12 @@ namespace CoffeeShop.Business.ViewModels
     public class VoucherListItemViewModel
     {
         public int MaVoucher { get; set; }
+        public int? MaKH { get; set; }
+        public string? CustomerName { get; set; }
+        public int? MaCTKM { get; set; }
+        public string? TenCTKM { get; set; }
         public string MaCode { get; set; } = string.Empty;
+        public int LoaiGiamGia { get; set; } = 1;
         public string PhanLoaiGiam { get; set; } = string.Empty;
         public decimal GiaTriGiam { get; set; }
         public string? TenChuongTrinh { get; set; }
@@ -416,9 +421,80 @@ namespace CoffeeShop.Business.ViewModels
         public decimal? GiamToiDa { get; set; }
         public int SoLuongToiDa { get; set; }
         public int SoLuongDaDung { get; set; }
+        public string UsageType { get; set; } = "multi";
+        public bool IsRedeemableByPoints { get; set; }
+        public int PointsCost { get; set; }
         public bool TrangThai { get; set; }
-        public bool IsSingleUse => SoLuongToiDa == 1;
+        public bool IsSingleUse => string.Equals(UsageType, "single", StringComparison.OrdinalIgnoreCase) || SoLuongToiDa == 1;
         public string UsageTypeLabel => IsSingleUse ? "Dùng 1 lần" : "Dùng nhiều lần";
+        public int EffectiveDiscountType => LoaiGiamGia is 1 or 2 or 3
+            ? LoaiGiamGia
+            : (string.Equals(PhanLoaiGiam, "AMOUNT", StringComparison.OrdinalIgnoreCase) ? 2 : 1);
+    }
+
+    public class VoucherStatisticsViewModel
+    {
+        public int TotalVouchers { get; set; }
+        public int ActiveVouchers { get; set; }
+        public int ActiveProgramsCount { get; set; }
+        public int PromotedProductsCount { get; set; }
+        public int PromoOrdersCount { get; set; }
+        public decimal TotalDiscountAmount { get; set; }
+        public int DisabledVouchers { get; set; }
+        public int ExpiredOrOutOfStockVouchers { get; set; }
+        public int SingleUseCount { get; set; }
+        public int MultiUseCount { get; set; }
+        public int TotalUsedCount { get; set; }
+        public int TotalMaxUsage { get; set; }
+        public int DiscountType1Count { get; set; }
+        public int DiscountType2Count { get; set; }
+        public int DiscountType3Count { get; set; }
+        public List<VoucherUsageChartItem> TopUsedVouchers { get; set; } = new();
+    }
+
+    public class PromotedProductAdminItemViewModel
+    {
+        public int MaKMSP { get; set; }
+        public int MaSP { get; set; }
+        public string TenSP { get; set; } = string.Empty;
+        public string TenLoaiSP { get; set; } = string.Empty;
+        public string? HinhAnh { get; set; }
+        public string? TenCTKM { get; set; }
+        public string? MaCode { get; set; }
+        public int LoaiGiamGia { get; set; }
+        public decimal GiaTriGiam { get; set; }
+        public decimal GiaGoc { get; set; }
+        public decimal GiaSauGiam => LoaiGiamGia switch
+        {
+            1 => Math.Max(0m, Math.Round(GiaGoc * (100m - GiaTriGiam) / 100m, 0)),
+            2 => Math.Max(0m, GiaGoc - GiaTriGiam),
+            3 => Math.Max(0m, Math.Min(GiaGoc, GiaTriGiam)),
+            _ => GiaGoc
+        };
+        public bool ShowOnStorefront { get; set; } = true;
+        public int SortOrder { get; set; }
+        public bool TrangThai { get; set; }
+    }
+
+    public class PromoOrderAdminItemViewModel
+    {
+        public int MaHD { get; set; }
+        public DateTime NgayTao { get; set; }
+        public string HoTenNguoiNhan { get; set; } = string.Empty;
+        public string? MaCode { get; set; }
+        public string? TenCTKM { get; set; }
+        public decimal TongTien { get; set; }
+        public decimal TienGiamGia { get; set; }
+        public string TrangThai { get; set; } = string.Empty;
+    }
+
+    public class VoucherUsageChartItem
+    {
+        public string MaCode { get; set; } = string.Empty;
+        public string? TenChuongTrinh { get; set; }
+        public int SoLuongDaDung { get; set; }
+        public int SoLuongToiDa { get; set; }
+        public int Remaining => Math.Max(0, SoLuongToiDa - SoLuongDaDung);
     }
 
     public class SurveyListItemViewModel

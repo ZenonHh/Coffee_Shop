@@ -3,6 +3,94 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace CoffeeShop.Data.Entities
 {
+    [Table("ChuongTrinhKhuyenMai")]
+    public class PromotionProgram
+    {
+        [Key]
+        public int MaCTKM { get; set; }
+
+        [Required]
+        [MaxLength(150)]
+        public string TenCTKM { get; set; } = string.Empty;
+
+        [MaxLength(500)]
+        public string? MoTa { get; set; }
+
+        public DateTime? NgayBatDau { get; set; }
+
+        public DateTime? NgayKetThuc { get; set; }
+
+        /// <summary>
+        /// draft | active | paused | expired
+        /// </summary>
+        [Required]
+        [MaxLength(20)]
+        public string Status { get; set; } = "active";
+
+        /// <summary>
+        /// percent | fixed | order_threshold
+        /// </summary>
+        [Required]
+        [MaxLength(30)]
+        public string DiscountType { get; set; } = "percent";
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal DiscountValue { get; set; }
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal? MaxDiscountAmount { get; set; }
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal MinOrderAmount { get; set; }
+
+        public bool TrangThai { get; set; } = true;
+
+        public virtual ICollection<Voucher> Vouchers { get; set; } = new List<Voucher>();
+        public virtual ICollection<PromotionProduct> PromotionProducts { get; set; } = new List<PromotionProduct>();
+
+        public bool IsCurrentlyActive(DateTime now) =>
+            string.Equals(Status, "active", StringComparison.OrdinalIgnoreCase)
+            && TrangThai
+            && (!NgayBatDau.HasValue || now >= NgayBatDau.Value)
+            && (!NgayKetThuc.HasValue || now <= NgayKetThuc.Value);
+    }
+
+    [Table("KhuyenMaiSanPham")]
+    public class PromotionProduct
+    {
+        [Key]
+        public int MaKMSP { get; set; }
+
+        public int? MaCTKM { get; set; }
+
+        public int? MaVoucher { get; set; }
+
+        public int MaSP { get; set; }
+
+        /// <summary>
+        /// 1 = Giảm theo phần trăm (%), 2 = Giảm tiền trực tiếp (VNĐ), 3 = Đồng giá (VNĐ)
+        /// </summary>
+        public int LoaiGiamGia { get; set; } = 1;
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal GiaTriGiam { get; set; }
+
+        public bool ShowOnStorefront { get; set; } = true;
+
+        public int SortOrder { get; set; } = 0;
+
+        public bool TrangThai { get; set; } = true;
+
+        [ForeignKey(nameof(MaCTKM))]
+        public virtual PromotionProgram? PromotionProgram { get; set; }
+
+        [ForeignKey(nameof(MaVoucher))]
+        public virtual Voucher? Voucher { get; set; }
+
+        [ForeignKey(nameof(MaSP))]
+        public virtual Product? Product { get; set; }
+    }
+
     [Table("Voucher")]
     public class Voucher
     {
@@ -13,6 +101,16 @@ namespace CoffeeShop.Data.Entities
 
         [ForeignKey(nameof(MaKH))]
         public virtual Customer? Customer { get; set; }
+
+        public int? MaCTKM { get; set; }
+
+        [ForeignKey(nameof(MaCTKM))]
+        public virtual PromotionProgram? PromotionProgram { get; set; }
+
+        /// <summary>
+        /// 1 = Giảm theo phần trăm (%), 2 = Giảm tiền trực tiếp (VNĐ), 3 = Đồng giá / Giảm trực tiếp trên sản phẩm
+        /// </summary>
+        public int LoaiGiamGia { get; set; } = 1;
 
         [Required]
         [MaxLength(50)]
@@ -43,13 +141,38 @@ namespace CoffeeShop.Data.Entities
 
         public int SoLuongDaDung { get; set; }
 
+        /// <summary>
+        /// single | multi
+        /// </summary>
+        [Required]
+        [MaxLength(10)]
+        public string UsageType { get; set; } = "multi";
+
+        public bool IsRedeemableByPoints { get; set; }
+
+        public int PointsCost { get; set; }
+
         public bool TrangThai { get; set; } = true;
 
         [NotMapped]
-        public bool IsSingleUse => SoLuongToiDa == 1;
+        public bool IsSingleUse => string.Equals(UsageType, "single", StringComparison.OrdinalIgnoreCase) || SoLuongToiDa == 1;
 
         [NotMapped]
         public string UsageTypeLabel => IsSingleUse ? "Dùng 1 lần" : "Dùng nhiều lần";
+
+        [NotMapped]
+        public int EffectiveDiscountType => LoaiGiamGia is 1 or 2 or 3
+            ? LoaiGiamGia
+            : (string.Equals(PhanLoaiGiam, "AMOUNT", StringComparison.OrdinalIgnoreCase) ? 2 : 1);
+
+        [NotMapped]
+        public string DiscountTypeLabel => EffectiveDiscountType switch
+        {
+            1 => "Giảm theo %",
+            2 => "Giảm tiền (VNĐ)",
+            3 => "Đồng giá / Theo món",
+            _ => "Giảm theo %"
+        };
     }
 
     [Table("HoaDon")]
@@ -59,6 +182,8 @@ namespace CoffeeShop.Data.Entities
         public int MaHD { get; set; }
 
         public int? MaKH { get; set; }
+
+        public int? MaCTKM { get; set; }
 
         [MaxLength(50)]
         public string LoaiDonHang { get; set; } = "Giao hàng";
@@ -113,6 +238,9 @@ namespace CoffeeShop.Data.Entities
         [ForeignKey("MaVoucher")]
         public virtual Voucher? Voucher { get; set; }
 
+        [ForeignKey("MaCTKM")]
+        public virtual PromotionProgram? PromotionProgram { get; set; }
+
         [ForeignKey("MaNV")]
         public virtual StaffMember? StaffMember { get; set; }
 
@@ -140,6 +268,20 @@ namespace CoffeeShop.Data.Entities
         public decimal ThanhTien { get; set; }
 
         public int TienTopping { get; set; } = 0;
+
+        // Snapshot giá lúc đặt hàng, không tính lại khi xem lịch sử đơn
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal OriginalPrice { get; set; }
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal DiscountAmount { get; set; }
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal FinalPrice { get; set; }
+
+        public int? PromotionId { get; set; }
+
+        public int? VoucherId { get; set; }
 
         [ForeignKey("MaHD")]
         public virtual Order? Order { get; set; }

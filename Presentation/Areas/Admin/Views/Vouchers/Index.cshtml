@@ -1,203 +1,1101 @@
 @model List<CoffeeShop.Business.ViewModels.VoucherListItemViewModel>
 @using System.Globalization
+@using System.Text.Json
 @{
-    ViewData["Title"] = "Quản lý Voucher";
+    ViewData["Title"] = "Quản lý Khuyến mãi & Voucher";
     var editing = ViewBag.EditVoucher as CoffeeShop.Data.Entities.Voucher;
+    var stats = ViewBag.Stats as CoffeeShop.Business.ViewModels.VoucherStatisticsViewModel ?? new CoffeeShop.Business.ViewModels.VoucherStatisticsViewModel();
+    var programs = ViewBag.PromotionPrograms as List<CoffeeShop.Data.Entities.PromotionProgram> ?? new List<CoffeeShop.Data.Entities.PromotionProgram>();
+    var promotedProducts = ViewBag.PromotedProducts as List<CoffeeShop.Business.ViewModels.PromotedProductAdminItemViewModel> ?? new List<CoffeeShop.Business.ViewModels.PromotedProductAdminItemViewModel>();
+    var promoOrders = ViewBag.PromoOrders as List<CoffeeShop.Business.ViewModels.PromoOrderAdminItemViewModel> ?? new List<CoffeeShop.Business.ViewModels.PromoOrderAdminItemViewModel>();
+    var programStatusFilter = ViewBag.ProgramStatusFilter as string ?? "";
+    var programTypeFilter = ViewBag.ProgramTypeFilter as string ?? "";
+    var allProductsJson = JsonSerializer.Serialize(ViewBag.AllProductsForPicker ?? new List<object>());
+
     string DateValue(DateTime? value) => value?.ToString("yyyy-MM-ddTHH:mm") ?? "";
-    var isSingleUse = editing?.SoLuongToiDa == 1;
+    var isSingleUse = editing?.IsSingleUse ?? false;
+    var editDiscountType = editing?.EffectiveDiscountType ?? 1;
+
+    string StatusLabel(string? status) => status switch
+    {
+        "draft" => "Nháp",
+        "active" => "Đang chạy",
+        "paused" => "Tạm dừng",
+        "expired" => "Hết hạn",
+        _ => "Đang chạy"
+    };
+
+    string ShortenCode(string code) =>
+        code.Length > 16 ? $"{code[..11]}…{code[^4..]}" : code;
+
+    var vouchersJson = JsonSerializer.Serialize(Model.Select(v => new
+    {
+        maVoucher = v.MaVoucher,
+        maCTKM = v.MaCTKM,
+        maCode = v.MaCode,
+        tenChuongTrinh = v.TenChuongTrinh ?? "",
+        loaiGiamGia = v.EffectiveDiscountType,
+        phanLoaiGiam = v.PhanLoaiGiam,
+        giaTriGiam = v.GiaTriGiam,
+        ngayBatDauInput = v.NgayBatDau?.ToString("yyyy-MM-ddTHH:mm") ?? "",
+        ngayKetThucInput = v.NgayKetThuc?.ToString("yyyy-MM-ddTHH:mm") ?? "",
+        donToiThieu = v.DonToiThieu,
+        giamToiDa = v.GiamToiDa,
+        soLuongToiDa = v.SoLuongToiDa,
+        usageType = v.UsageType,
+        isRedeemableByPoints = v.IsRedeemableByPoints,
+        pointsCost = v.PointsCost,
+        trangThai = v.TrangThai,
+        isSingleUse = v.IsSingleUse
+    }));
+    var programsJson = JsonSerializer.Serialize(programs.Select(p => new
+    {
+        maCTKM = p.MaCTKM,
+        tenCTKM = p.TenCTKM,
+        discountType = p.DiscountType,
+        discountValue = p.DiscountValue,
+        maxDiscountAmount = p.MaxDiscountAmount,
+        minOrderAmount = p.MinOrderAmount,
+        status = p.Status,
+        ngayBatDau = p.NgayBatDau?.ToString("yyyy-MM-ddTHH:mm") ?? "",
+        ngayKetThuc = p.NgayKetThuc?.ToString("yyyy-MM-ddTHH:mm") ?? "",
+        productIds = p.PromotionProducts.Select(pp => pp.MaSP).ToList()
+    }));
+    var topUsedJson = JsonSerializer.Serialize(stats.TopUsedVouchers);
 }
+
 <style>
-    .btn-active-coffee {
-        background-color: #6f4e37 !important;
-        border-color: #6f4e37 !important;
-        color: #ffffff !important;
-        font-size: 12px !important;
-        font-weight: 600 !important;
-        padding: 4px 12px !important;
-        box-shadow: 0 2px 4px rgba(111, 78, 55, 0.15) !important;
-    }
-    .btn-outline-coffee {
-        background-color: #ffffff !important;
-        border-color: #ded7cf !important;
-        color: #615c54 !important;
-        font-size: 12px !important;
-        font-weight: 500 !important;
-        padding: 4px 12px !important;
-    }
-    .btn-outline-coffee:hover {
-        background-color: #fdfaf7 !important;
-        border-color: #6f4e37 !important;
-        color: #6f4e37 !important;
-    }
-    .voucher-type-btn-group .btn {
-        min-height: 28px !important;
-        line-height: 1.4 !important;
-    }
+    .btn-active-coffee { background-color: #6f4e37 !important; border-color: #6f4e37 !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; padding: 5px 12px !important; }
+    .btn-outline-coffee { background-color: #ffffff !important; border-color: #ded7cf !important; color: #615c54 !important; font-size: 12px !important; font-weight: 500 !important; padding: 5px 12px !important; }
+    .voucher-kpi-card { background: #fdfbf8; border: 1px solid #ede6dd; border-radius: 10px; padding: 10px 12px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+    .voucher-kpi-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #7a7067; margin-bottom: 4px; }
+    .voucher-kpi-num { font-size: 20px; font-weight: 800; color: #28251f; line-height: 1.2; }
+    .badge-discount-1 { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
+    .badge-discount-2 { background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
+    .badge-discount-3 { background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
+    .badge-warn-orphan { background-color: #fef9c3; color: #a16207; border: 1px solid #fde047; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; display: inline-block; margin-top: 3px; }
+    .voucher-nav-tabs { border-bottom: 2px solid #ede6dd; }
+    .voucher-nav-tabs .nav-link { color: #615c54; font-weight: 600; font-size: 13px; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; padding: 10px 14px; background: transparent; }
+    .voucher-nav-tabs .nav-link.active { color: #4d3528; background: #fdfbf8; border-bottom: 2px solid #6f4e37; }
+    .draggable-row { cursor: grab; }
+    .draggable-row.dragging { opacity: 0.5; background: #fcf8f3; }
+    .product-picker-list { max-height: 240px; overflow-y: auto; border: 1px solid #e7dfd5; border-radius: 8px; padding: 8px; background: #fff; }
+    .product-picker-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-bottom: 1px solid #f5f0ea; cursor: pointer; }
+    .product-picker-item:hover { background: #fdfbf8; }
+    .copy-code-btn { border: 1px solid #ded7cf; background: #fff; color: #6f4e37; border-radius: 5px; padding: 2px 6px; font-size: 11px; cursor: pointer; line-height: 1.2; }
+    .copy-code-btn:hover { background: #f5eee8; }
+    .copy-toast { position: fixed; bottom: 24px; right: 24px; background: #4d3528; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; z-index: 9999; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
 </style>
 
-<div class="welcome-row page-title-row"><div><div class="eyebrow">KHUYẾN MÃI</div><h1>Quản lý voucher</h1><p class="page-subtitle">Quản lý mã giảm giá dùng 1 lần hoặc nhiều lần, thời hạn, chương trình và điều kiện áp dụng.</p></div></div>
-@if (ViewBag.FormError != null) { <div class="alert alert-danger">@ViewBag.FormError</div> }
-<div class="dashboard-grid">
-<section class="panel"><div class="panel-heading"><div><h2>@(editing == null ? "Tạo voucher mới" : "Chỉnh sửa voucher")</h2><p>Mã có thể dùng 1 lần duy nhất hoặc nhiều lần với số lượng tối đa.</p></div></div>
-<form asp-action="@(editing == null ? "Create" : "Edit")" method="post" class="dialog-form px-0">
-@Html.AntiForgeryToken()
-@if (editing != null) { <input type="hidden" name="MaVoucher" value="@editing.MaVoucher" /> }
-<label>Mã voucher<input name="MaCode" value="@(editing?.MaCode ?? "")" maxlength="50" required placeholder="VD: COFFEE10" /></label>
-<label>Tên chương trình<input name="TenChuongTrinh" value="@(editing?.TenChuongTrinh ?? "")" maxlength="150" placeholder="VD: Khuyến mãi cuối tuần" /></label>
+<div id="copyToast" class="copy-toast"><i class="fas fa-check mr-1"></i> Đã sao chép</div>
 
-<div class="form-group mb-3">
-    <label class="d-block font-weight-bold mb-1" style="font-size: 13px;">Loại voucher</label>
-    <input type="hidden" id="usageTypeInput" name="usageType" value="@(isSingleUse ? "single" : "multi")" />
-    <div class="btn-group btn-group-sm voucher-type-btn-group" role="group" aria-label="Loại sử dụng voucher">
-        <button type="button" class="btn btn-sm js-type-btn @(isSingleUse ? "btn-active-coffee" : "btn-outline-coffee")" data-type="single" onclick="setUsageType('single')">
-            <i class="fas fa-ticket-alt mr-1"></i> Dùng 1 lần
+<div class="welcome-row page-title-row">
+    <div>
+        <div class="eyebrow">KHUYẾN MÃI &amp; VOUCHER</div>
+        <h1>Quản lý Khuyến mãi &amp; Voucher</h1>
+        <p class="page-subtitle">Theo dõi danh sách chương trình, mã giảm giá và thống kê trực quan theo thời gian thực.</p>
+    </div>
+    <div class="d-flex" style="gap: 8px;">
+        <button type="button" class="button button-outline" onclick="openCreateProgramModal()">
+            <i class="fas fa-tags mr-1"></i> Tạo chương trình mới
         </button>
-        <button type="button" class="btn btn-sm js-type-btn @(!isSingleUse ? "btn-active-coffee" : "btn-outline-coffee")" data-type="multi" onclick="setUsageType('multi')">
-            <i class="fas fa-sync-alt mr-1"></i> Dùng nhiều lần
+        <button type="button" class="button button-primary" onclick="openCreateVoucherModal()">
+            <i class="fas fa-plus mr-1"></i> Tạo voucher mới
         </button>
     </div>
 </div>
 
-<div class="dialog-fields"><label>Loại giảm<select name="PhanLoaiGiam"><option value="PERCENT" selected="@(editing?.PhanLoaiGiam == "PERCENT" || editing == null)">Phần trăm (%)</option><option value="AMOUNT" selected="@(editing?.PhanLoaiGiam == "AMOUNT")">Số tiền (đ)</option></select></label><label>Giá trị giảm<input name="GiaTriGiam" type="number" min="0" step="0.01" value="@(editing?.GiaTriGiam.ToString(CultureInfo.InvariantCulture) ?? "")" required /></label></div>
-<div class="dialog-fields"><label>Bắt đầu<input name="NgayBatDau" type="datetime-local" value="@DateValue(editing?.NgayBatDau)" /></label><label>Kết thúc<input name="NgayKetThuc" type="datetime-local" value="@DateValue(editing?.NgayKetThuc)" /></label></div>
-<label>Đơn tối thiểu (đ)<input name="DonToiThieu" type="number" min="0" step="1000" value="@(editing?.DonToiThieu.ToString(CultureInfo.InvariantCulture) ?? "0")" /></label>
-<div class="dialog-fields">
-    <label>Giảm tối đa (đ)<input name="GiamToiDa" type="number" min="0" step="1000" value="@(editing?.GiamToiDa?.ToString(CultureInfo.InvariantCulture) ?? "")" placeholder="Không bắt buộc" /></label>
-    <label id="maxUsageWrapper">
-        <span id="maxUsageTitle">Số lượt tối đa</span>
-        <input id="soLuongToiDaInput" name="SoLuongToiDa" type="number" min="1" step="1" value="@(editing?.SoLuongToiDa.ToString(CultureInfo.InvariantCulture) ?? "100")" required />
-        <small id="maxUsageHelp" class="text-muted d-block mt-1">
-            @(isSingleUse ? "Voucher chỉ dùng được 1 lần duy nhất." : "Voucher có thể áp dụng cho nhiều đơn hàng đến khi hết số lượt.")
-        </small>
-    </label>
-</div>
-@if (editing != null) { <label class="d-flex flex-row align-items-center" style="gap:8px;"><input name="TrangThai" type="checkbox" value="true" checked="@editing.TrangThai" /> Đang hoạt động</label> }
-else { <input type="hidden" name="TrangThai" value="true" /> }
-<div class="dialog-actions">@if (editing != null) { <a asp-action="Index" class="button button-outline">Hủy</a> }<button class="button button-primary" type="submit">@(editing == null ? "Tạo voucher" : "Lưu thay đổi")</button></div>
-</form></section>
-<section class="panel"><div class="panel-heading"><div><h2>Quy tắc áp dụng</h2><p>Điều kiện được kiểm tra ngay tại giỏ hàng.</p></div></div>
-<div class="category-note mt-4"><strong>🎟️ Voucher 1 lần:</strong> Các mã do khách hàng đổi từ điểm thưởng và mã do admin tạo chọn "Dùng 1 lần" chỉ xài được 1 lần duy nhất cho 1 đơn hàng, dùng xong tự động hết hiệu lực.</div>
-<div class="category-note mt-3"><strong>🔁 Voucher nhiều lần:</strong> Mã do admin tạo với số lượt tối đa, cho phép nhiều đơn hàng áp dụng đến khi chạm số lượt tối đa.</div>
-<div class="category-note mt-3"><strong>Giảm tự động:</strong> đơn từ 200.000đ giảm 5.000đ, từ 300.000đ giảm 15.000đ, từ 500.000đ giảm 30.000đ.</div>
-<div class="category-note mt-3">Có thể sửa, bật/tắt hoặc xóa từng chương trình ở danh sách bên dưới.</div>
-</section>
-</div>
-<section class="panel table-panel"><div class="panel-heading table-heading table-card-header"><div><h2>Danh sách voucher</h2><p>@(((CoffeeShop.Business.ViewModels.PaginationViewModel)ViewBag.Pagination).TotalCount) mã giảm giá trong hệ thống.</p></div></div><div class="table-scroll"><table class="data-table admin-data-table admin-table--vouchers custom-admin-table"><thead><tr><th>MÃ CODE</th><th>CHƯƠNG TRÌNH</th><th>LOẠI</th><th>GIẢM</th><th>THỜI HẠN</th><th>LƯỢT DÙNG</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody>
-@foreach (var voucher in Model)
+@if (ViewBag.FormError != null)
 {
-    var activeTime = (!voucher.NgayBatDau.HasValue || voucher.NgayBatDau <= DateTime.Now)
-        && (!voucher.NgayKetThuc.HasValue || voucher.NgayKetThuc >= DateTime.Now);
-    <tr>
-        <td class="order-id col-center">@voucher.MaCode</td>
-        <td>@(voucher.TenChuongTrinh ?? "—")</td>
-        <td class="col-center">
-            @if (voucher.IsSingleUse)
-            {
-                <span class="badge" style="background: #fdf6ed; color: #8c5b2f; border: 1px solid #edd5be; font-size: 11px; padding: 3px 8px; font-weight: 600; border-radius: 4px;">
-                    🎟️ 1 Lần
-                </span>
-            }
-            else
-            {
-                <span class="badge" style="background: #f5eee8; color: #4d3528; border: 1px solid #d8c7b8; font-size: 11px; padding: 3px 8px; font-weight: 600; border-radius: 4px;">
-                    🔁 Nhiều Lần
-                </span>
-            }
-        </td>
-        <td class="money-cell">@voucher.GiaTriGiam.ToString("N0")@(voucher.PhanLoaiGiam == "PERCENT" ? "%" : " đ")</td>
-        <td>
-            @(voucher.NgayBatDau?.ToString("dd/MM/yyyy HH:mm") ?? "Không giới hạn")
-            <br />
-            <span class="muted-cell">→ @(voucher.NgayKetThuc?.ToString("dd/MM/yyyy HH:mm") ?? "Không giới hạn")</span>
-        </td>
-        <td class="col-center">
-            @if (voucher.IsSingleUse)
-            {
-                if (voucher.SoLuongDaDung >= 1)
-                {
-                    <span class="text-danger font-weight-bold small">
-                        <i class="fas fa-check-circle mr-1"></i>Đã dùng (1/1)
-                    </span>
-                }
-                else
-                {
-                    <span class="text-success font-weight-bold small">
-                        <i class="fas fa-clock mr-1"></i>Chưa dùng (0/1)
-                    </span>
-                }
-            }
-            else
-            {
-                <div><strong>@voucher.SoLuongDaDung / @voucher.SoLuongToiDa</strong></div>
-                @if (voucher.SoLuongDaDung >= voucher.SoLuongToiDa)
-                {
-                    <span class="badge badge-secondary" style="font-size: 10px;">Hết lượt</span>
-                }
-                else
-                {
-                    <span class="muted-cell small">Còn @(voucher.SoLuongToiDa - voucher.SoLuongDaDung) lượt</span>
-                }
-            }
-        </td>
-        <td class="col-center">
-            <span class="status @(voucher.TrangThai && activeTime ? "status-success" : "status-muted")">
-                <i></i>@(voucher.TrangThai ? (activeTime ? "Đang áp dụng" : "Ngoài thời hạn") : "Đang tắt")
-            </span>
-        </td>
-        <td>
-            <div class="table-actions">
-                <a asp-action="Index" asp-route-editId="@voucher.MaVoucher" class="button button-small button-outline">Sửa</a>
-                <form asp-action="ToggleStatus" method="post">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="id" value="@voucher.MaVoucher" />
-                    <button class="button button-small button-outline" type="submit">@(voucher.TrangThai ? "Tắt" : "Bật")</button>
-                </form>
-                <form asp-action="Delete" method="post" onsubmit="return confirm('Xóa voucher này?');">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="id" value="@voucher.MaVoucher" />
-                    <button class="button button-small button-outline text-danger" type="submit">Xóa</button>
-                </form>
-            </div>
-        </td>
-    </tr>
+    <div class="alert alert-danger">@ViewBag.FormError</div>
 }
-@if (!Model.Any()) { <tr><td colspan="8" class="text-center py-4 muted-cell">Chưa có voucher nào.</td></tr> }
-</tbody></table></div><partial name="_Pagination" model="ViewBag.Pagination" /></section>
 
-<script>
-    function setUsageType(val) {
-        var hiddenInput = document.getElementById('usageTypeInput');
-        var input = document.getElementById('soLuongToiDaInput');
-        var help = document.getElementById('maxUsageHelp');
-        if (hiddenInput) hiddenInput.value = val;
+<!-- KHU VỰC CHÍNH: BÊN TRÁI LÀ DANH SÁCH CHƯƠNG TRÌNH / VOUCHER | BÊN PHẢI LÀ SỐ LIỆU & BIỂU ĐỒ -->
+<div class="row mb-4">
+    <!-- BÊN TRÁI (col-lg-7) -->
+    <div class="col-lg-7 mb-4 mb-lg-0">
+        <section class="panel h-100">
+            <div class="d-flex justify-content-between align-items-center flex-wrap mb-3 pb-2 border-bottom" style="gap: 10px;">
+                <div>
+                    <h2 class="mb-0" id="leftListTitle"><i class="fas fa-bullhorn mr-2 text-warning"></i>Danh sách Chương trình khuyến mãi</h2>
+                    <p class="small text-muted mb-0">Chọn chế độ hiển thị danh sách chương trình hoặc danh sách mã voucher.</p>
+                </div>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Chuyển danh sách">
+                    <button type="button" class="btn btn-sm btn-active-coffee js-left-switch" data-target="programs" onclick="switchLeftPanel('programs')">
+                        Chương trình (@programs.Count)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-coffee js-left-switch" data-target="vouchers" onclick="switchLeftPanel('vouchers')">
+                        Mã Voucher (@(((CoffeeShop.Business.ViewModels.PaginationViewModel)ViewBag.Pagination).TotalCount))
+                    </button>
+                </div>
+            </div>
 
-        document.querySelectorAll('.js-type-btn').forEach(function(btn) {
-            if (btn.getAttribute('data-type') === val) {
-                btn.classList.remove('btn-outline-coffee');
-                btn.classList.add('btn-active-coffee');
+            <!-- KHỐI 1: DANH SÁCH CHƯƠNG TRÌNH -->
+            <div id="leftProgramsPanel">
+                <form method="get" asp-action="Index" class="form-row align-items-end mb-3">
+                    <div class="col-sm-4 mb-2 mb-sm-0">
+                        <label class="small font-weight-bold mb-1">Trạng thái</label>
+                        <select name="programStatus" class="form-control form-control-sm">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="draft" selected="@(programStatusFilter == "draft")">Nháp</option>
+                            <option value="active" selected="@(programStatusFilter == "active")">Đang chạy</option>
+                            <option value="paused" selected="@(programStatusFilter == "paused")">Tạm dừng</option>
+                            <option value="expired" selected="@(programStatusFilter == "expired")">Hết hạn</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-4 mb-2 mb-sm-0">
+                        <label class="small font-weight-bold mb-1">Kiểu giảm giá</label>
+                        <select name="programType" class="form-control form-control-sm">
+                            <option value="">Tất cả kiểu</option>
+                            <option value="percent" selected="@(programTypeFilter == "percent")">Giảm %</option>
+                            <option value="fixed" selected="@(programTypeFilter == "fixed")">Giảm số tiền cố định</option>
+                            <option value="order_threshold" selected="@(programTypeFilter == "order_threshold")">Giảm theo hóa đơn</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-4">
+                        <button type="submit" class="button button-small button-primary">Lọc</button>
+                        <a asp-action="Index" class="button button-small button-outline">Đặt lại</a>
+                    </div>
+                </form>
+
+                <div class="table-scroll">
+                    <table class="data-table admin-data-table custom-admin-table">
+                        <thead>
+                            <tr>
+                                <th>TÊN CHƯƠNG TRÌNH</th>
+                                <th>KIỂU GIẢM</th>
+                                <th>THỜI GIAN</th>
+                                <th>TRẠNG THÁI</th>
+                                <th>LƯỢT DÙNG</th>
+                                <th>THAO TÁC</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var pr in programs)
+                            {
+                                var usedTotal = pr.Vouchers.Sum(v => v.SoLuongDaDung);
+                                <tr>
+                                    <td>
+                                        <strong>@pr.TenCTKM</strong>
+                                        <div class="small text-muted">
+                                            @if (pr.DiscountType == "percent")
+                                            {
+                                                <span>Giảm @pr.DiscountValue.ToString("N0")% @(pr.MaxDiscountAmount.HasValue ? $"(tối đa {pr.MaxDiscountAmount.Value:N0} đ)" : "") · @pr.PromotionProducts.Count món</span>
+                                            }
+                                            else if (pr.DiscountType == "fixed")
+                                            {
+                                                <span>Giảm @pr.DiscountValue.ToString("N0") đ/món · @pr.PromotionProducts.Count món</span>
+                                            }
+                                            else
+                                            {
+                                                <span>Đơn từ @pr.MinOrderAmount.ToString("N0") đ giảm @pr.DiscountValue.ToString("N0") đ</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td class="col-center">
+                                        @if (pr.DiscountType == "percent") { <span class="badge-discount-1">Giảm %</span> }
+                                        else if (pr.DiscountType == "fixed") { <span class="badge-discount-2">Giảm số tiền cố định</span> }
+                                        else { <span class="badge-discount-3">Giảm theo hóa đơn</span> }
+                                    </td>
+                                    <td class="small">
+                                        @(pr.NgayBatDau?.ToString("dd/MM/yyyy HH:mm") ?? "Không giới hạn")
+                                        <br /><span class="muted-cell">→ @(pr.NgayKetThuc?.ToString("dd/MM/yyyy HH:mm") ?? "Không giới hạn")</span>
+                                    </td>
+                                    <td class="col-center">
+                                        <span class="badge @(pr.Status == "active" ? "badge-success" : pr.Status == "paused" ? "badge-warning" : "badge-secondary")">@StatusLabel(pr.Status)</span>
+                                    </td>
+                                    <td class="col-center font-weight-bold">@usedTotal lượt</td>
+                                    <td class="col-center">
+                                        <button type="button" class="button button-small button-outline" onclick="openEditProgramModal(@pr.MaCTKM)">Sửa</button>
+                                    </td>
+                                </tr>
+                            }
+                            @if (!programs.Any())
+                            {
+                                <tr>
+                                    <td colspan="6" class="text-center py-5">
+                                        <p class="text-muted mb-2">Chưa có chương trình khuyến mãi nào.</p>
+                                        <button type="button" class="button button-primary" onclick="openCreateProgramModal()">
+                                            <i class="fas fa-plus mr-1"></i> Tạo chương trình đầu tiên
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- KHỐI 2: DANH SÁCH MÃ VOUCHER -->
+            <div id="leftVouchersPanel" style="display:none;">
+                <div class="table-scroll">
+                    <table class="data-table admin-data-table admin-table--vouchers custom-admin-table" style="min-width: 780px;">
+                        <thead>
+                            <tr>
+                                <th>MÃ CODE</th>
+                                <th>LOẠI</th>
+                                <th>ĐÃ DÙNG / TỐI ĐA</th>
+                                <th>TRẠNG THÁI</th>
+                                <th>TÊN / MÔ TẢ</th>
+                                <th>KIỂU GIẢM GIÁ</th>
+                                <th>THAO TÁC</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var voucher in Model)
+                            {
+                                var activeTime = (!voucher.NgayBatDau.HasValue || voucher.NgayBatDau <= DateTime.Now)
+                                    && (!voucher.NgayKetThuc.HasValue || voucher.NgayKetThuc >= DateTime.Now);
+                                var dtype = voucher.EffectiveDiscountType;
+                                var voucherTypeDisplay = voucher.IsRedeemableByPoints || (voucher.TenChuongTrinh?.StartsWith("Đổi điểm thưởng", StringComparison.OrdinalIgnoreCase) == true)
+                                    ? "Đổi điểm thưởng"
+                                    : (voucher.IsSingleUse ? "Dùng 1 lần" : "Dùng nhiều lần");
+                                var maxDisplay = voucher.SoLuongToiDa <= 0 ? "∞" : voucher.SoLuongToiDa.ToString();
+                                <tr>
+                                    <td class="order-id" style="white-space: nowrap;">
+                                        <div class="d-inline-flex align-items-center" style="gap: 6px;">
+                                            <strong title="@voucher.MaCode" style="cursor: help;">@ShortenCode(voucher.MaCode)</strong>
+                                            <button type="button" class="copy-code-btn" title="Sao chép mã @voucher.MaCode" onclick="copyVoucherCode('@voucher.MaCode')">
+                                                <i class="far fa-copy"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td class="col-center" style="white-space: nowrap;">
+                                        <span class="badge badge-light border">@voucherTypeDisplay</span>
+                                    </td>
+                                    <td class="col-center" style="white-space: nowrap;">
+                                        <strong>@voucher.SoLuongDaDung / @maxDisplay</strong>
+                                    </td>
+                                    <td class="col-center" style="white-space: nowrap;">
+                                        <span class="status @(voucher.TrangThai && activeTime ? "status-success" : "status-muted")">
+                                            <i></i>@(voucher.TrangThai ? (activeTime ? "Đang áp dụng" : "Ngoài thời hạn") : "Đang tắt")
+                                        </span>
+                                    </td>
+                                    <td style="min-width: 190px;">
+                                        <div class="font-weight-bold">@(string.IsNullOrWhiteSpace(voucher.TenChuongTrinh) ? "—" : voucher.TenChuongTrinh)</div>
+                                        <div class="small text-muted">Đơn tối thiểu: @voucher.DonToiThieu.ToString("N0") đ</div>
+                                        @if (!voucher.MaCTKM.HasValue)
+                                        {
+                                            <span class="badge-warn-orphan">Chưa gắn chương trình</span>
+                                        }
+                                    </td>
+                                    <td class="col-center" style="white-space: nowrap;">
+                                        @if (dtype == 1) { <span class="badge-discount-1">Giảm % (@voucher.GiaTriGiam.ToString("N0")%)</span> }
+                                        else if (dtype == 2) { <span class="badge-discount-2">Giảm số tiền cố định (@voucher.GiaTriGiam.ToString("N0")đ)</span> }
+                                        else { <span class="badge-discount-3">Giảm theo hóa đơn (@voucher.GiaTriGiam.ToString("N0")đ)</span> }
+                                    </td>
+                                    <td style="white-space: nowrap;">
+                                        <div class="table-actions">
+                                            <button type="button" class="button button-small button-outline" onclick="openEditVoucherModal(@voucher.MaVoucher)">Sửa</button>
+                                            <form asp-action="ToggleStatus" method="post">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@voucher.MaVoucher" />
+                                                <button class="button button-small button-outline" type="submit">@(voucher.TrangThai ? "Tắt" : "Bật")</button>
+                                            </form>
+                                            <form asp-action="Delete" method="post" onsubmit="return confirm('Xóa voucher này?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@voucher.MaVoucher" />
+                                                <button class="button button-small button-outline text-danger" type="submit">Xóa</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                            @if (!Model.Any())
+                            {
+                                <tr><td colspan="7" class="text-center py-4 muted-cell">Chưa có voucher nào.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Pagination" model="ViewBag.Pagination" />
+            </div>
+        </section>
+    </div>
+
+    <!-- BÊN PHẢI (col-lg-5): SỐ LIỆU TỔNG QUAN & BIỂU ĐỒ -->
+    <div class="col-lg-5">
+        <section class="panel h-100 d-flex flex-column justify-content-between">
+            <div>
+                <div class="panel-heading mb-2">
+                    <div>
+                        <h2><i class="fas fa-chart-bar mr-2 text-primary"></i>Thống kê &amp; Biểu đồ</h2>
+                        <p>Tổng quan hiệu quả khuyến mãi và phân bổ lượt dùng.</p>
+                    </div>
+                </div>
+                <div class="row no-gutters mb-3" style="margin: -4px;">
+                    <div class="col-6 p-1">
+                        <div class="voucher-kpi-card">
+                            <div class="voucher-kpi-title">Chương trình đang chạy</div>
+                            <div class="voucher-kpi-num" style="color: #16a34a;">@stats.ActiveProgramsCount</div>
+                        </div>
+                    </div>
+                    <div class="col-6 p-1">
+                        <div class="voucher-kpi-card">
+                            <div class="voucher-kpi-title">Voucher đang hoạt động</div>
+                            <div class="voucher-kpi-num" style="color: #6f4e37;">@stats.ActiveVouchers</div>
+                        </div>
+                    </div>
+                    <div class="col-4 p-1">
+                        <div class="voucher-kpi-card">
+                            <div class="voucher-kpi-title">SP khuyến mãi</div>
+                            <div class="voucher-kpi-num" style="color: #0369a1;">@stats.PromotedProductsCount</div>
+                        </div>
+                    </div>
+                    <div class="col-4 p-1">
+                        <div class="voucher-kpi-card">
+                            <div class="voucher-kpi-title">Hóa đơn KM</div>
+                            <div class="voucher-kpi-num" style="color: #4d3528;">@stats.PromoOrdersCount</div>
+                        </div>
+                    </div>
+                    <div class="col-4 p-1">
+                        <div class="voucher-kpi-card">
+                            <div class="voucher-kpi-title">Tổng tiền giảm</div>
+                            <div class="voucher-kpi-num" style="color: #b45309; font-size: 16px;">@stats.TotalDiscountAmount.ToString("N0") đ</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="rightProgramsChartBox">
+                <div class="small font-weight-bold text-muted mb-2 text-uppercase">Phân bổ 3 kiểu giảm giá</div>
+                <div style="position: relative; height: 280px; width: 100%;"><canvas id="discountTypeChart"></canvas></div>
+            </div>
+            <div id="rightVouchersChartBox" style="display:none;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small font-weight-bold text-muted text-uppercase">Top lượt sử dụng Voucher</span>
+                    @if (stats.TopUsedVouchers.Count > 5)
+                    {
+                        <button type="button" id="toggleAllUsageBtn" class="btn btn-xs btn-link p-0 small" style="color: #6f4e37; font-weight: 600;" onclick="toggleAllUsageChart()">Xem tất cả (@stats.TopUsedVouchers.Count)</button>
+                    }
+                </div>
+                <div style="position: relative; height: 280px; width: 100%;"><canvas id="voucherUsageChart"></canvas></div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<!-- TẦNG DƯỚI: 3 TAB TIỆN ÍCH -->
+<section class="panel table-panel">
+    <ul class="nav nav-tabs voucher-nav-tabs mb-3" id="voucherAdminTabs" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link active" id="tab-products-link" data-toggle="tab" href="#tab-products" role="tab">
+                <i class="fas fa-coffee mr-1"></i> Sản phẩm khuyến mãi (@promotedProducts.Count)
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="tab-orders-link" data-toggle="tab" href="#tab-orders" role="tab">
+                <i class="fas fa-receipt mr-1"></i> Hóa đơn áp dụng khuyến mãi (@promoOrders.Count)
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" id="tab-preview-link" data-toggle="tab" href="#tab-preview" role="tab">
+                <i class="fas fa-calculator mr-1"></i> Tính thử giỏ hàng
+            </a>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="voucherAdminTabsContent">
+        <!-- TAB: SẢN PHẨM KHUYẾN MÃI -->
+        <div class="tab-pane fade show active" id="tab-products" role="tabpanel">
+            @if (promotedProducts.Any())
+            {
+                <div class="alert alert-info py-2 small mb-3">
+                    <i class="fas fa-arrows-alt mr-1"></i> Kéo thả các dòng bên dưới để thay đổi <strong>thứ tự hiển thị</strong> tại khối <strong>"Đang giảm giá"</strong> trên đầu trang khách hàng.
+                </div>
+            }
+            <div class="table-scroll">
+                <table class="data-table admin-data-table custom-admin-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">THỨ TỰ</th>
+                            <th>SẢN PHẨM</th>
+                            <th>CHƯƠNG TRÌNH</th>
+                            <th>KIỂU GIẢM GIÁ</th>
+                            <th>GIÁ GỐC</th>
+                            <th>GIÁ SAU GIẢM</th>
+                            <th>HIỆN ĐẦU TRANG</th>
+                        </tr>
+                    </thead>
+                    <tbody id="promotedProductsSortable">
+                        @foreach (var sp in promotedProducts)
+                        {
+                            <tr class="draggable-row" draggable="true" data-kmsp-id="@sp.MaKMSP">
+                                <td class="col-center text-muted"><i class="fas fa-grip-vertical mr-1"></i><span class="sort-order-num">@sp.SortOrder</span></td>
+                                <td>
+                                    <div class="d-flex align-items-center" style="gap: 10px;">
+                                        @if (!string.IsNullOrEmpty(sp.HinhAnh))
+                                        {
+                                            <img src="~/picture/@sp.HinhAnh" alt="@sp.TenSP" style="width:36px;height:36px;object-fit:cover;border-radius:6px;" />
+                                        }
+                                        <strong>@sp.TenSP</strong>
+                                    </div>
+                                </td>
+                                <td>@(sp.TenCTKM ?? "Khuyến mãi trực tiếp")</td>
+                                <td class="col-center">
+                                    @if (sp.LoaiGiamGia == 1) { <span class="badge-discount-1">Giảm % (@sp.GiaTriGiam.ToString("N0")%)</span> }
+                                    else { <span class="badge-discount-2">Giảm số tiền cố định (@sp.GiaTriGiam.ToString("N0")đ)</span> }
+                                </td>
+                                <td class="money-cell text-muted" style="text-decoration: line-through;">@sp.GiaGoc.ToString("N0") đ</td>
+                                <td class="money-cell font-weight-bold" style="color: #d97706;">@sp.GiaSauGiam.ToString("N0") đ</td>
+                                <td class="col-center">
+                                    <div class="custom-control custom-switch">
+                                        <input type="checkbox" class="custom-control-input" id="sw_@sp.MaKMSP" checked="@sp.ShowOnStorefront" onchange="toggleStorefront(@sp.MaKMSP, this.checked)" />
+                                        <label class="custom-control-label" for="sw_@sp.MaKMSP"></label>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        @if (!promotedProducts.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-4 muted-cell">
+                                    Chưa có sản phẩm nào.
+                                    <button type="button" class="button button-small button-primary ml-2" onclick="openAttachProductModal()">
+                                        Gắn sản phẩm
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB: HÓA ĐƠN ÁP DỤNG KHUYẾN MÃI -->
+        <div class="tab-pane fade" id="tab-orders" role="tabpanel">
+            <div class="table-scroll">
+                <table class="data-table admin-data-table custom-admin-table">
+                    <thead>
+                        <tr>
+                            <th>MÃ ĐƠN</th>
+                            <th>NGÀY ĐẶT</th>
+                            <th>KHÁCH HÀNG</th>
+                            <th>MÃ VOUCHER / CHƯƠNG TRÌNH</th>
+                            <th>TỔNG TIỀN</th>
+                            <th>SỐ TIỀN ĐÃ GIẢM</th>
+                            <th>TRẠNG THÁI</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ord in promoOrders)
+                        {
+                            <tr>
+                                <td class="order-id col-center"><a asp-controller="Orders" asp-action="Details" asp-route-id="@ord.MaHD" class="font-weight-bold">#HD@(ord.MaHD.ToString("D4"))</a></td>
+                                <td>@ord.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@ord.HoTenNguoiNhan</td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(ord.MaCode)) { <span class="badge badge-light border font-weight-bold">@ord.MaCode</span> }
+                                    @if (!string.IsNullOrEmpty(ord.TenCTKM)) { <div class="small text-muted">@ord.TenCTKM</div> }
+                                </td>
+                                <td class="money-cell font-weight-bold">@ord.TongTien.ToString("N0") đ</td>
+                                <td class="money-cell font-weight-bold text-success">-@ord.TienGiamGia.ToString("N0") đ</td>
+                                <td class="col-center"><span class="badge badge-secondary">@ord.TrangThai</span></td>
+                            </tr>
+                        }
+                        @if (!promoOrders.Any())
+                        {
+                            <tr><td colspan="7" class="text-center py-4 muted-cell">Chưa có hóa đơn nào áp dụng khuyến mãi.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB: TÍNH THỬ GIỎ HÀNG -->
+        <div class="tab-pane fade" id="tab-preview" role="tabpanel">
+            <div class="row">
+                <div class="col-lg-6 mb-3">
+                    <h5 class="font-weight-bold mb-2">1. Nhập giỏ hàng mẫu</h5>
+                    <div class="form-row mb-2">
+                        <div class="col-7"><select id="previewProductSelect" class="form-control form-control-sm"></select></div>
+                        <div class="col-2"><input type="number" id="previewQtyInput" class="form-control form-control-sm" value="1" min="1" max="50" /></div>
+                        <div class="col-3"><button type="button" class="button button-small button-primary w-100" onclick="addPreviewLine()">+ Thêm</button></div>
+                    </div>
+                    <div id="previewCartLines" class="border rounded p-2 mb-3 bg-light" style="min-height: 90px;"></div>
+                    <div class="input-group input-group-sm mb-3">
+                        <input type="text" id="previewVoucherCode" class="form-control" placeholder="Nhập mã voucher mẫu (tùy chọn)..." />
+                        <div class="input-group-append"><button type="button" class="btn btn-primary" onclick="runPricingPreview()">Tính thử giá</button></div>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <h5 class="font-weight-bold mb-2">2. Kết quả tính giá theo thứ tự quy định</h5>
+                    <div id="previewResultBox" class="border rounded p-3 bg-white">
+                        <p class="text-muted small mb-0">Thêm sản phẩm vào giỏ hàng mẫu và bấm <strong>Tính thử giá</strong>.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- MODAL TẠO / SỬA CHƯƠNG TRÌNH KHUYẾN MÃI -->
+<div class="modal fade" id="programModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content" style="border-radius: 12px;">
+            <div class="modal-header" style="background: #fdfbf8;">
+                <h5 class="modal-title font-weight-bold" id="programModalTitle">Tạo chương trình khuyến mãi</h5>
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <form asp-action="SaveProgram" method="post" class="dialog-form p-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="progMaCTKM" name="maCTKM" value="0" />
+                <input type="hidden" id="progDiscountType" name="discountType" value="percent" />
+
+                <ul class="nav nav-pills mb-3" id="programTypeTabs" style="gap: 6px;">
+                    <li class="nav-item"><button type="button" class="btn btn-sm btn-active-coffee js-prog-tab" data-ptype="percent" onclick="switchProgramType('percent')">Giảm %</button></li>
+                    <li class="nav-item"><button type="button" class="btn btn-sm btn-outline-coffee js-prog-tab" data-ptype="fixed" onclick="switchProgramType('fixed')">Giảm số tiền cố định</button></li>
+                    <li class="nav-item"><button type="button" class="btn btn-sm btn-outline-coffee js-prog-tab" data-ptype="order_threshold" onclick="switchProgramType('order_threshold')">Giảm theo hóa đơn</button></li>
+                </ul>
+
+                <div id="percentFixedWarning" class="alert alert-warning small py-2">
+                    <i class="fas fa-exclamation-triangle mr-1"></i> Lưu ý: Trong cùng một hóa đơn, <strong>Giảm %</strong> và <strong>Giảm số tiền cố định</strong> không áp dụng cùng lúc. Hệ thống sẽ tự động chọn chương trình có lợi hơn cho khách hàng.
+                </div>
+
+                <div class="dialog-fields">
+                    <label>Tên chương trình *<input id="progTenCTKM" name="tenCTKM" required maxlength="150" placeholder="VD: Ưu đãi cuối tuần" /></label>
+                    <label>Trạng thái
+                        <select id="progStatus" name="status">
+                            <option value="draft">Nháp</option>
+                            <option value="active" selected>Đang chạy</option>
+                            <option value="paused">Tạm dừng</option>
+                            <option value="expired">Hết hạn</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="dialog-fields">
+                    <label>Thời gian bắt đầu<input id="progStart" name="ngayBatDau" type="datetime-local" /></label>
+                    <label>Thời gian kết thúc<input id="progEnd" name="ngayKetThuc" type="datetime-local" /></label>
+                </div>
+
+                <div class="dialog-fields">
+                    <label><span id="progValueLabel">Phần trăm giảm (%)</span>
+                        <input id="progValue" name="discountValue" type="number" min="0" step="0.01" required />
+                    </label>
+                    <label id="progMaxDiscountWrap">Giảm tối đa (VNĐ - tùy chọn)
+                        <input id="progMaxDiscount" name="maxDiscountAmount" type="number" min="0" step="1000" />
+                    </label>
+                    <label id="progMinOrderWrap" style="display:none;">Đơn tối thiểu sau giảm món (VNĐ) *
+                        <input id="progMinOrder" name="minOrderAmount" type="number" min="1" step="1000" value="0" />
+                    </label>
+                </div>
+
+                <div id="progProductPickerWrap" class="mt-2">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-2" style="gap: 8px;">
+                        <div>
+                            <label class="font-weight-bold small mb-0">Chọn sản phẩm áp dụng</label>
+                            <span id="progSelectedCount" class="badge badge-light border ml-1">Đã chọn 0 món</span>
+                        </div>
+                        <div class="d-flex align-items-center" style="gap: 6px;">
+                            <button type="button" class="button button-small button-outline" onclick="selectAllFilteredProducts(true)">Chọn tất cả</button>
+                            <button type="button" class="button button-small button-outline" onclick="selectAllFilteredProducts(false)">Bỏ chọn</button>
+                            <input type="text" id="progProductSearch" class="form-control form-control-sm" style="width: 190px;" placeholder="Tìm tên sản phẩm..." oninput="filterProductPicker(this.value)" />
+                        </div>
+                    </div>
+                    <div id="progProductPickerList" class="product-picker-list"></div>
+                </div>
+
+                <div class="dialog-actions mt-4 pt-3 border-top d-flex justify-content-end" style="gap: 8px;">
+                    <button type="button" class="button button-outline" data-dismiss="modal">Đóng</button>
+                    <button type="submit" class="button button-primary">Lưu chương trình</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TẠO / SỬA VOUCHER -->
+<div class="modal fade" id="voucherModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content" style="border-radius: 12px;">
+            <div class="modal-header" style="background: #fdfbf8;">
+                <h5 class="modal-title font-weight-bold" id="voucherModalTitle">Tạo voucher mới</h5>
+                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+            </div>
+            <form id="voucherModalForm" asp-action="@(editing == null ? "Create" : "Edit")" method="post" class="dialog-form p-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="modalMaVoucher" name="MaVoucher" value="@(editing?.MaVoucher ?? 0)" />
+                <div class="dialog-fields">
+                    <label>Mã voucher (duy nhất) *<input id="modalMaCode" name="MaCode" value="@(editing?.MaCode ?? "")" maxlength="50" required placeholder="VD: COFFEE10" /></label>
+                    <label>Thuộc chương trình KM (tùy chọn)
+                        <select id="modalMaCTKM" name="MaCTKM">
+                            <option value="">-- Chưa gắn chương trình --</option>
+                            @foreach (var pr in programs) { <option value="@pr.MaCTKM" selected="@(editing?.MaCTKM == pr.MaCTKM)">@pr.TenCTKM</option> }
+                        </select>
+                    </label>
+                </div>
+                <label>Tên voucher / mô tả *<input id="modalTenChuongTrinh" name="TenChuongTrinh" value="@(editing?.TenChuongTrinh ?? "")" maxlength="150" required placeholder="VD: Giảm 10% đơn cuối tuần" /></label>
+                <div class="dialog-fields">
+                    <label>Hình thức sử dụng
+                        <select id="usageTypeInput" name="usageType" onchange="setUsageType(this.value)">
+                            <option value="multi" selected="@(!isSingleUse)">Dùng nhiều lần</option>
+                            <option value="single" selected="@(isSingleUse)">Dùng 1 lần</option>
+                        </select>
+                    </label>
+                    <label>Số lượt tối đa
+                        <input id="soLuongToiDaInput" name="SoLuongToiDa" type="number" min="1" value="@(editing?.SoLuongToiDa.ToString(CultureInfo.InvariantCulture) ?? "100")" required />
+                    </label>
+                </div>
+                <div class="dialog-fields">
+                    <label>Kiểu giảm giá
+                        <select id="modalLoaiGiamGia" name="LoaiGiamGia" onchange="onVoucherDiscountTypeChange(this.value)">
+                            <option value="1" selected="@(editDiscountType == 1)">Giảm %</option>
+                            <option value="2" selected="@(editDiscountType == 2)">Giảm số tiền cố định</option>
+                            <option value="3" selected="@(editDiscountType == 3)">Giảm theo hóa đơn</option>
+                        </select>
+                    </label>
+                    <label>Giá trị giảm *
+                        <input id="modalGiaTriGiam" name="GiaTriGiam" type="number" min="0" step="0.01" value="@(editing?.GiaTriGiam.ToString(CultureInfo.InvariantCulture) ?? "")" required />
+                    </label>
+                </div>
+                <div class="dialog-fields">
+                    <label><span id="modalDonToiThieuLabel">Đơn tối thiểu (đ)</span><input id="modalDonToiThieu" name="DonToiThieu" type="number" min="0" step="1000" value="@(editing?.DonToiThieu.ToString(CultureInfo.InvariantCulture) ?? "0")" /></label>
+                    <label>Giảm tối đa (đ)<input id="modalGiamToiDa" name="GiamToiDa" type="number" min="0" step="1000" value="@(editing?.GiamToiDa?.ToString(CultureInfo.InvariantCulture) ?? "")" placeholder="Không bắt buộc" /></label>
+                </div>
+                <div class="dialog-fields">
+                    <label>Thời gian bắt đầu<input id="modalNgayBatDau" name="NgayBatDau" type="datetime-local" value="@DateValue(editing?.NgayBatDau)" /></label>
+                    <label>Thời gian kết thúc<input id="modalNgayKetThuc" name="NgayKetThuc" type="datetime-local" value="@DateValue(editing?.NgayKetThuc)" /></label>
+                </div>
+                <div class="p-2 rounded border bg-light mb-3">
+                    <label class="d-flex align-items-center mb-1" style="gap: 8px; cursor: pointer;">
+                        <input type="checkbox" id="modalIsRedeemable" name="IsRedeemableByPoints" value="true" checked="@(editing?.IsRedeemableByPoints ?? false)" onchange="togglePointsCost(this.checked)" />
+                        <span class="font-weight-bold small">Cho phép khách đổi bằng điểm thưởng</span>
+                    </label>
+                    <div id="pointsCostWrapper" style="@((editing?.IsRedeemableByPoints ?? false) ? "" : "display:none;")">
+                        <label class="mb-0 small">Số điểm cần để đổi
+                            <input id="modalPointsCost" name="PointsCost" type="number" min="0" step="1" value="@(editing?.PointsCost ?? 0)" />
+                        </label>
+                    </div>
+                </div>
+                <div id="modalTrangThaiWrapper" style="@(editing != null ? "" : "display:none;")">
+                    <label class="d-flex align-items-center" style="gap:8px;"><input id="modalTrangThaiCheckbox" name="TrangThai" type="checkbox" value="true" checked="@(editing?.TrangThai ?? true)" /> Đang hoạt động</label>
+                </div>
+                <div class="dialog-actions mt-4 pt-3 border-top d-flex justify-content-end" style="gap: 8px;">
+                    <button type="button" class="button button-outline" data-dismiss="modal">Đóng</button>
+                    <button id="modalSubmitBtn" class="button button-primary" type="submit">@(editing == null ? "Tạo voucher" : "Lưu thay đổi")</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script>
+        var vouchersData = @Html.Raw(vouchersJson);
+        var programsData = @Html.Raw(programsJson);
+        var allProducts = @Html.Raw(allProductsJson);
+        var topUsedData = @Html.Raw(topUsedJson);
+        var previewLines = [];
+        var showAllUsage = false;
+        var usageChartInstance = null;
+
+        function copyVoucherCode(code) {
+            if (navigator.clipboard) navigator.clipboard.writeText(code);
+            var toast = document.getElementById('copyToast');
+            toast.style.display = 'block';
+            setTimeout(function () { toast.style.display = 'none'; }, 1800);
+        }
+
+        function switchLeftPanel(target) {
+            var isPrograms = target === 'programs';
+            document.getElementById('leftProgramsPanel').style.display = isPrograms ? '' : 'none';
+            document.getElementById('leftVouchersPanel').style.display = isPrograms ? 'none' : '';
+            document.getElementById('rightProgramsChartBox').style.display = isPrograms ? '' : 'none';
+            document.getElementById('rightVouchersChartBox').style.display = isPrograms ? 'none' : '';
+            document.getElementById('leftListTitle').innerHTML = isPrograms
+                ? '<i class="fas fa-bullhorn mr-2 text-warning"></i>Danh sách Chương trình khuyến mãi'
+                : '<i class="fas fa-ticket-alt mr-2 text-warning"></i>Danh sách Mã Voucher';
+
+            document.querySelectorAll('.js-left-switch').forEach(function (btn) {
+                var active = btn.getAttribute('data-target') === target;
+                btn.className = 'btn btn-sm js-left-switch ' + (active ? 'btn-active-coffee' : 'btn-outline-coffee');
+            });
+
+            if (!isPrograms) {
+                renderUsageChart();
+            }
+        }
+
+        function togglePointsCost(checked) {
+            document.getElementById('pointsCostWrapper').style.display = checked ? '' : 'none';
+        }
+
+        function setUsageType(val) {
+            var input = document.getElementById('soLuongToiDaInput');
+            if (!input) return;
+            if (val === 'single') { input.value = 1; input.readOnly = true; }
+            else { if (input.value == 1) input.value = 100; input.readOnly = false; }
+        }
+
+        function onVoucherDiscountTypeChange(val) {
+            var minOrderInput = document.getElementById('modalDonToiThieu');
+            var label = document.getElementById('modalDonToiThieuLabel');
+            if (val === '3') {
+                minOrderInput.min = '1';
+                minOrderInput.required = true;
+                label.textContent = 'Đơn tối thiểu (đ) * (> 0)';
             } else {
-                btn.classList.remove('btn-active-coffee');
-                btn.classList.add('btn-outline-coffee');
+                minOrderInput.min = '0';
+                minOrderInput.required = false;
+                label.textContent = 'Đơn tối thiểu (đ)';
+            }
+        }
+
+        function switchProgramType(ptype) {
+            document.getElementById('progDiscountType').value = ptype;
+            document.querySelectorAll('.js-prog-tab').forEach(function (b) {
+                var active = b.getAttribute('data-ptype') === ptype;
+                b.className = 'btn btn-sm js-prog-tab ' + (active ? 'btn-active-coffee' : 'btn-outline-coffee');
+            });
+            document.getElementById('percentFixedWarning').style.display = (ptype === 'percent' || ptype === 'fixed') ? '' : 'none';
+            document.getElementById('progMaxDiscountWrap').style.display = ptype === 'percent' ? '' : 'none';
+            document.getElementById('progMinOrderWrap').style.display = ptype === 'order_threshold' ? '' : 'none';
+            document.getElementById('progMinOrder').required = ptype === 'order_threshold';
+            document.getElementById('progMinOrder').min = ptype === 'order_threshold' ? '1' : '0';
+            document.getElementById('progProductPickerWrap').style.display = (ptype === 'percent' || ptype === 'fixed') ? '' : 'none';
+            document.getElementById('progValueLabel').textContent = ptype === 'percent' ? 'Phần trăm giảm (%)' : 'Số tiền giảm (VNĐ)';
+        }
+
+        var selectedProgramProductIds = new Set();
+
+        function updateSelectedProductCount() {
+            var badge = document.getElementById('progSelectedCount');
+            if (badge) badge.textContent = 'Đã chọn ' + selectedProgramProductIds.size + ' món';
+        }
+
+        function onPickerCheckboxChange(cb) {
+            var id = Number(cb.value);
+            if (cb.checked) selectedProgramProductIds.add(id);
+            else selectedProgramProductIds.delete(id);
+            updateSelectedProductCount();
+        }
+
+        function selectAllFilteredProducts(checked) {
+            document.querySelectorAll('.js-prog-product-cb').forEach(function (cb) {
+                var row = cb.closest('.product-picker-item');
+                if (row && row.style.display === 'none') return;
+                cb.checked = checked;
+                var id = Number(cb.value);
+                if (checked) selectedProgramProductIds.add(id);
+                else selectedProgramProductIds.delete(id);
+            });
+            updateSelectedProductCount();
+        }
+
+        function renderProductPicker(selectedIds, keyword) {
+            if (Array.isArray(selectedIds)) {
+                selectedProgramProductIds = new Set(selectedIds.map(Number));
+            }
+            var list = document.getElementById('progProductPickerList');
+            var kw = (keyword || '').toLowerCase();
+            list.innerHTML = allProducts.map(function (p) {
+                var checked = selectedProgramProductIds.has(p.MaSP) ? 'checked' : '';
+                var img = p.HinhAnh ? '<img src="/picture/' + p.HinhAnh + '" style="width:32px;height:32px;object-fit:cover;border-radius:4px;" />' : '';
+                var hidden = kw && !p.TenSP.toLowerCase().includes(kw) ? ' style="display:none;"' : '';
+                return '<label class="product-picker-item" data-pname="' + p.TenSP.toLowerCase().replace(/"/g, '&quot;') + '"' + hidden + '>' +
+                    '<input type="checkbox" class="js-prog-product-cb" name="selectedProductIds" value="' + p.MaSP + '" ' + checked + ' onchange="onPickerCheckboxChange(this)" />' +
+                    img +
+                    '<span class="flex-grow-1 small font-weight-bold">' + p.TenSP + '</span>' +
+                    '<span class="small text-muted">' + Number(p.GiaBan).toLocaleString('vi-VN') + ' đ</span>' +
+                '</label>';
+            }).join('');
+            updateSelectedProductCount();
+        }
+
+        function filterProductPicker(kw) {
+            var q = (kw || '').toLowerCase();
+            document.querySelectorAll('#progProductPickerList .product-picker-item').forEach(function (row) {
+                var name = row.getAttribute('data-pname') || '';
+                row.style.display = (!q || name.includes(q)) ? 'flex' : 'none';
+            });
+        }
+
+        function openCreateProgramModal() {
+            document.getElementById('programModalTitle').textContent = 'Tạo chương trình khuyến mãi';
+            document.getElementById('progMaCTKM').value = '0';
+            document.getElementById('progTenCTKM').value = '';
+            document.getElementById('progStatus').value = 'active';
+            document.getElementById('progValue').value = '';
+            document.getElementById('progMaxDiscount').value = '';
+            document.getElementById('progMinOrder').value = '0';
+            document.getElementById('progStart').value = '';
+            document.getElementById('progEnd').value = '';
+            switchProgramType('percent');
+            renderProductPicker([], '');
+            $('#programModal').modal('show');
+        }
+
+        function openEditProgramModal(id) {
+            var p = programsData.find(function (x) { return x.maCTKM === id; });
+            if (!p) return;
+            document.getElementById('programModalTitle').textContent = 'Sửa chương trình: ' + p.tenCTKM;
+            document.getElementById('progMaCTKM').value = p.maCTKM;
+            document.getElementById('progTenCTKM').value = p.tenCTKM;
+            document.getElementById('progStatus').value = p.status;
+            document.getElementById('progValue').value = p.discountValue;
+            document.getElementById('progMaxDiscount').value = p.maxDiscountAmount ?? '';
+            document.getElementById('progMinOrder').value = p.minOrderAmount;
+            document.getElementById('progStart').value = p.ngayBatDau;
+            document.getElementById('progEnd').value = p.ngayKetThuc;
+            switchProgramType(p.discountType);
+            renderProductPicker(p.productIds, '');
+            $('#programModal').modal('show');
+        }
+
+        function openAttachProductModal() {
+            var targetProg = programsData.find(function (p) { return p.discountType === 'percent' || p.discountType === 'fixed'; });
+            if (targetProg) openEditProgramModal(targetProg.maCTKM);
+            else openCreateProgramModal();
+        }
+
+        function openCreateVoucherModal() {
+            var form = document.getElementById('voucherModalForm');
+            form.action = '@Url.Action("Create", "Vouchers", new { area = "Admin" })';
+            document.getElementById('voucherModalTitle').textContent = 'Tạo voucher mới';
+            document.getElementById('modalSubmitBtn').textContent = 'Tạo voucher';
+            document.getElementById('modalMaVoucher').value = '0';
+            document.getElementById('modalMaCode').value = '';
+            document.getElementById('modalMaCTKM').value = '';
+            document.getElementById('modalTenChuongTrinh').value = '';
+            document.getElementById('modalLoaiGiamGia').value = '1';
+            onVoucherDiscountTypeChange('1');
+            document.getElementById('modalGiaTriGiam').value = '';
+            document.getElementById('modalDonToiThieu').value = '0';
+            document.getElementById('modalGiamToiDa').value = '';
+            document.getElementById('usageTypeInput').value = 'multi';
+            setUsageType('multi');
+            document.getElementById('modalIsRedeemable').checked = false;
+            document.getElementById('modalPointsCost').value = '0';
+            togglePointsCost(false);
+            document.getElementById('modalTrangThaiWrapper').style.display = 'none';
+            $('#voucherModal').modal('show');
+        }
+
+        function openEditVoucherModal(id) {
+            var v = vouchersData.find(function (item) { return item.maVoucher === id; });
+            if (!v) return;
+            var form = document.getElementById('voucherModalForm');
+            form.action = '@Url.Action("Edit", "Vouchers", new { area = "Admin" })';
+            document.getElementById('voucherModalTitle').textContent = 'Chỉnh sửa voucher ' + v.maCode;
+            document.getElementById('modalSubmitBtn').textContent = 'Lưu thay đổi';
+            document.getElementById('modalMaVoucher').value = v.maVoucher;
+            document.getElementById('modalMaCode').value = v.maCode;
+            document.getElementById('modalMaCTKM').value = v.maCTKM ? String(v.maCTKM) : '';
+            document.getElementById('modalTenChuongTrinh').value = v.tenChuongTrinh || '';
+            document.getElementById('modalLoaiGiamGia').value = String(v.loaiGiamGia || 1);
+            onVoucherDiscountTypeChange(String(v.loaiGiamGia || 1));
+            document.getElementById('modalGiaTriGiam').value = v.giaTriGiam;
+            document.getElementById('modalNgayBatDau').value = v.ngayBatDauInput || '';
+            document.getElementById('modalNgayKetThuc').value = v.ngayKetThucInput || '';
+            document.getElementById('modalDonToiThieu').value = v.donToiThieu;
+            document.getElementById('modalGiamToiDa').value = v.giamToiDa !== null ? v.giamToiDa : '';
+            document.getElementById('usageTypeInput').value = v.isSingleUse ? 'single' : 'multi';
+            document.getElementById('soLuongToiDaInput').value = v.soLuongToiDa;
+            setUsageType(v.isSingleUse ? 'single' : 'multi');
+            document.getElementById('modalIsRedeemable').checked = !!v.isRedeemableByPoints;
+            document.getElementById('modalPointsCost').value = v.pointsCost || 0;
+            togglePointsCost(!!v.isRedeemableByPoints);
+            document.getElementById('modalTrangThaiWrapper').style.display = '';
+            document.getElementById('modalTrangThaiCheckbox').checked = v.trangThai;
+            $('#voucherModal').modal('show');
+        }
+
+        function toggleStorefront(id, show) {
+            fetch('@Url.Action("ToggleStorefront", "Vouchers", new { area = "Admin" })?id=' + id + '&show=' + show, { method: 'POST' });
+        }
+
+        (function initDragDrop() {
+            var tbody = document.getElementById('promotedProductsSortable');
+            if (!tbody) return;
+            var draggedRow = null;
+            tbody.addEventListener('dragstart', function (e) {
+                draggedRow = e.target.closest('tr');
+                if (draggedRow) draggedRow.classList.add('dragging');
+            });
+            tbody.addEventListener('dragend', function () {
+                if (draggedRow) draggedRow.classList.remove('dragging');
+                draggedRow = null;
+                var ids = Array.from(tbody.querySelectorAll('tr[data-kmsp-id]')).map(function (r, idx) {
+                    r.querySelector('.sort-order-num').textContent = idx + 1;
+                    return Number(r.getAttribute('data-kmsp-id'));
+                });
+                fetch('@Url.Action("UpdateProductOrder", "Vouchers", new { area = "Admin" })', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(ids)
+                });
+            });
+            tbody.addEventListener('dragover', function (e) {
+                e.preventDefault();
+                var target = e.target.closest('tr');
+                if (target && draggedRow && target !== draggedRow) {
+                    var rect = target.getBoundingClientRect();
+                    var next = (e.clientY - rect.top) > (rect.height / 2);
+                    tbody.insertBefore(draggedRow, next ? target.nextSibling : target);
+                }
+            });
+        })();
+
+        function addPreviewLine() {
+            var sel = document.getElementById('previewProductSelect');
+            var qty = Math.max(1, Number(document.getElementById('previewQtyInput').value) || 1);
+            var sp = allProducts.find(function (p) { return p.MaSP == sel.value; });
+            if (!sp) return;
+            var existing = previewLines.find(function (l) { return l.productId === sp.MaSP; });
+            if (existing) existing.quantity += qty;
+            else previewLines.push({ productId: sp.MaSP, productName: sp.TenSP, unitPrice: sp.GiaBan, quantity: qty });
+            renderPreviewLines();
+        }
+        function renderPreviewLines() {
+            var box = document.getElementById('previewCartLines');
+            if (!previewLines.length) { box.innerHTML = '<span class="small text-muted">Chưa có món nào.</span>'; return; }
+            box.innerHTML = previewLines.map(function (l, i) {
+                return '<div class="d-flex justify-content-between align-items-center small py-1 border-bottom">' +
+                    '<span><strong>' + l.productName + '</strong> x ' + l.quantity + ' (' + Number(l.unitPrice).toLocaleString('vi-VN') + ' đ)</span>' +
+                    '<button type="button" class="btn btn-xs btn-link text-danger p-0" onclick="previewLines.splice(' + i + ',1);renderPreviewLines();">Xóa</button></div>';
+            }).join('');
+        }
+        function runPricingPreview() {
+            fetch('@Url.Action("PreviewPricing", "Vouchers", new { area = "Admin" })', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items: previewLines, voucherCode: document.getElementById('previewVoucherCode').value })
+            }).then(function (r) { return r.json(); }).then(function (d) {
+                var modeLabel = d.selectedProductDiscountMode === 'percent' ? 'Giảm %' : (d.selectedProductDiscountMode === 'fixed' ? 'Giảm số tiền cố định' : 'Không áp dụng');
+                var html = '<div class="small">' +
+                    '<div class="d-flex justify-content-between py-1"><span>Tạm tính gốc:</span><strong>' + Number(d.originalSubTotal).toLocaleString('vi-VN') + ' đ</strong></div>' +
+                    '<div class="d-flex justify-content-between py-1 text-primary"><span>Bước 1 — Giảm sản phẩm (' + modeLabel + '):</span><strong>-' + Number(d.productDiscountAmount).toLocaleString('vi-VN') + ' đ</strong></div>' +
+                    '<div class="d-flex justify-content-between py-1"><span>Bước 2 — Tổng sau giảm món:</span><strong>' + Number(d.subTotalAfterProductDiscount).toLocaleString('vi-VN') + ' đ</strong></div>' +
+                    '<div class="d-flex justify-content-between py-1 text-success"><span>Bước 3 — Giảm theo hóa đơn (' + (d.orderThresholdPromotionName || 'không') + '):</span><strong>-' + Number(d.orderThresholdDiscountAmount).toLocaleString('vi-VN') + ' đ</strong></div>' +
+                    '<div class="d-flex justify-content-between py-1 text-warning"><span>Bước 4 — Mã Voucher (' + (d.appliedVoucherCode || 'không') + '):</span><strong>-' + Number(d.voucherDiscountAmount).toLocaleString('vi-VN') + ' đ</strong></div>' +
+                    (d.voucherMessage ? '<div class="text-danger small mt-1">' + d.voucherMessage + '</div>' : '') +
+                    '<hr class="my-2" /><div class="d-flex justify-content-between h6 mb-0"><span>Tổng cộng sau giảm:</span><strong style="color:#6f4e37;">' + Number(d.grandTotal).toLocaleString('vi-VN') + ' đ</strong></div></div>';
+                document.getElementById('previewResultBox').innerHTML = html;
+            });
+        }
+
+        function shortChartLabel(item) {
+            var code = item.MaCode || '';
+            if (code.length > 14) return code.slice(0, 8) + '…' + code.slice(-4);
+            return code;
+        }
+
+        function renderUsageChart() {
+            var usageEl = document.getElementById('voucherUsageChart');
+            if (!usageEl || typeof Chart === 'undefined') return;
+            if (usageChartInstance) usageChartInstance.destroy();
+
+            var slice = showAllUsage ? topUsedData : topUsedData.slice(0, 5);
+            var endLabelPlugin = {
+                id: 'barEndRatioLabel',
+                afterDatasetsDraw: function (chart) {
+                    var ctx = chart.ctx;
+                    ctx.save();
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.fillStyle = '#4d3528';
+                    ctx.textBaseline = 'middle';
+                    var meta = chart.getDatasetMeta(0);
+                    meta.data.forEach(function (bar, i) {
+                        var item = slice[i];
+                        if (!item) return;
+                        var maxTxt = item.SoLuongToiDa <= 0 ? '∞' : item.SoLuongToiDa;
+                        var text = item.SoLuongDaDung + ' / ' + maxTxt;
+                        ctx.fillText(text, bar.x + 6, bar.y);
+                    });
+                    ctx.restore();
+                }
+            };
+
+            usageChartInstance = new Chart(usageEl, {
+                type: 'bar',
+                data: {
+                    labels: slice.length ? slice.map(shortChartLabel) : ['Chưa có'],
+                    datasets: [{
+                        label: 'Lượt đã dùng',
+                        data: slice.length ? slice.map(function (x) { return x.SoLuongDaDung; }) : [0],
+                        backgroundColor: '#6f4e37',
+                        borderRadius: 4,
+                        barThickness: 16
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    layout: { padding: { right: 44, left: 4 } },
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, font: { size: 11 } } },
+                        y: { grid: { display: false }, ticks: { font: { size: 11, weight: 'bold' } } }
+                    }
+                },
+                plugins: [endLabelPlugin]
+            });
+        }
+
+        function toggleAllUsageChart() {
+            showAllUsage = !showAllUsage;
+            var btn = document.getElementById('toggleAllUsageBtn');
+            if (btn) btn.textContent = showAllUsage ? 'Thu gọn Top 5' : 'Xem tất cả (' + topUsedData.length + ')';
+            renderUsageChart();
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            var pSel = document.getElementById('previewProductSelect');
+            if (pSel) {
+                pSel.innerHTML = allProducts.map(function (p) {
+                    return '<option value="' + p.MaSP + '">' + p.TenSP + ' (' + Number(p.GiaBan).toLocaleString('vi-VN') + ' đ)</option>';
+                }).join('');
+                renderPreviewLines();
+            }
+            @if (editing != null || ViewBag.FormError != null) { <text>switchLeftPanel('vouchers'); $('#voucherModal').modal('show');</text> }
+
+            renderUsageChart();
+
+            if (typeof Chart !== 'undefined') {
+                var typeEl = document.getElementById('discountTypeChart');
+                if (typeEl) {
+                    var counts = [@stats.DiscountType1Count, @stats.DiscountType2Count, @stats.DiscountType3Count];
+                    var totalTypes = counts.reduce(function (a, b) { return a + b; }, 0);
+                    var baseLabels = ['Giảm %', 'Giảm số tiền cố định', 'Giảm theo hóa đơn'];
+                    var colors = ['#0369a1', '#15803d', '#b45309'];
+                    new Chart(typeEl, {
+                        type: 'doughnut',
+                        data: {
+                            labels: baseLabels,
+                            datasets: [{ data: counts, backgroundColor: colors }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '58%',
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        boxWidth: 12,
+                                        font: { size: 11 },
+                                        generateLabels: function () {
+                                            return baseLabels.map(function (lbl, idx) {
+                                                var c = counts[idx];
+                                                var pct = totalTypes > 0 ? Math.round((c * 100) / totalTypes) : 0;
+                                                return {
+                                                    text: lbl + ': ' + c + ' (' + pct + '%)',
+                                                    fillStyle: colors[idx],
+                                                    strokeStyle: colors[idx],
+                                                    index: idx
+                                                };
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
             }
         });
-
-        if (!input) return;
-        if (val === 'single') {
-            input.value = 1;
-            input.readOnly = true;
-            input.style.backgroundColor = '#f1f5f9';
-            if (help) help.textContent = 'Voucher chỉ dùng được 1 lần duy nhất.';
-        } else {
-            if (input.value == 1) input.value = 100;
-            input.readOnly = false;
-            input.style.backgroundColor = '#fff';
-            if (help) help.textContent = 'Voucher có thể áp dụng cho nhiều đơn hàng đến khi hết số lượt.';
-        }
-    }
-    document.addEventListener('DOMContentLoaded', function() {
-        var currentType = document.getElementById('usageTypeInput')?.value || 'multi';
-        if (currentType === 'single') {
-            setUsageType('single');
-        }
-    });
-</script>
+    </script>
+}

@@ -14,11 +14,49 @@ namespace CoffeeShop.Controllers
     {
         private readonly CoffeeShopDbContext _context;
         private readonly PersistentCartStore _cartStore;
+        private readonly PromotionPricingService _pricingService;
 
-        public CheckoutController(CoffeeShopDbContext context, PersistentCartStore cartStore)
+        public CheckoutController(
+            CoffeeShopDbContext context,
+            PersistentCartStore cartStore,
+            PromotionPricingService pricingService)
         {
             _context = context;
             _cartStore = cartStore;
+            _pricingService = pricingService;
+        }
+
+        private async Task<PricingCalculationResult> ApplyPricingToCartAsync(CartViewModel cart, Customer? customer, Voucher? voucher, DateTime now)
+        {
+            var activePromos = await _context.PromotionPrograms.AsNoTracking()
+                .Where(p => p.TrangThai && p.Status == "active")
+                .ToListAsync();
+            var activePromoProducts = await _context.PromotionProducts.AsNoTracking()
+                .Where(pp => pp.TrangThai)
+                .ToListAsync();
+
+            var lineInputs = cart.Items.Select(i => new PricingCartLineInput
+            {
+                ProductId = i.ProductId,
+                ProductName = i.ProductName,
+                UnitPrice = i.UnitPrice,
+                Quantity = i.Quantity
+            }).ToList();
+
+            var pricing = _pricingService.Calculate(lineInputs, activePromos, activePromoProducts, voucher, now);
+            cart.ProductDiscountAmount = pricing.ProductDiscountAmount;
+            cart.AutomaticDiscountAmount = pricing.OrderThresholdDiscountAmount;
+            cart.VoucherDiscountAmount = pricing.VoucherDiscountAmount;
+            cart.SelectedProductDiscountMode = pricing.SelectedProductDiscountMode;
+            cart.OrderThresholdPromotionName = pricing.OrderThresholdPromotionName;
+
+            for (int i = 0; i < cart.Items.Count && i < pricing.Lines.Count; i++)
+            {
+                cart.Items[i].ProductDiscountAmount = pricing.Lines[i].DiscountAmount;
+                cart.Items[i].AppliedPromotionId = pricing.Lines[i].PromotionId;
+            }
+
+            return pricing;
         }
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
@@ -29,22 +67,40 @@ namespace CoffeeShop.Controllers
                 return RedirectToAction("Index", "Shop");
             }
 
+            Customer? customer = null;
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                customer = await FindCurrentCustomerAsync(tracking: false, cancellationToken);
+            }
+
+            Voucher? voucher = null;
+            var now = DateTime.Now;
+            if (!string.IsNullOrWhiteSpace(cart.VoucherCode))
+            {
+                var code = cart.VoucherCode.Trim().ToUpperInvariant();
+                var candidate = await _context.Vouchers.AsNoTracking()
+                    .Include(v => v.PromotionProgram)
+                    .FirstOrDefaultAsync(v => v.MaCode == code, cancellationToken);
+                var prePricing = await ApplyPricingToCartAsync(cart, customer, null, now);
+                var validation = _pricingService.ValidateVoucher(candidate, candidate?.PromotionProgram, customer, prePricing.SubTotalAfterProductDiscount, now);
+                if (validation.IsValid) voucher = candidate;
+                else cart.VoucherCode = null;
+            }
+
+            await ApplyPricingToCartAsync(cart, customer, voucher, now);
+
             var viewModel = new CheckoutViewModel
             {
                 Cart = cart,
                 VoucherCode = cart.VoucherCode
             };
 
-            if (User.Identity?.IsAuthenticated == true)
+            if (customer != null)
             {
-                var customer = await FindCurrentCustomerAsync(tracking: false, cancellationToken);
-                if (customer != null)
-                {
-                    viewModel.FullName = customer.HoTen;
-                    viewModel.Phone = customer.Sdt;
-                    viewModel.Email = customer.Email;
-                    viewModel.DeliveryAddress = customer.DiaChi ?? string.Empty;
-                }
+                viewModel.FullName = customer.HoTen;
+                viewModel.Phone = customer.Sdt;
+                viewModel.Email = customer.Email;
+                viewModel.DeliveryAddress = customer.DiaChi ?? string.Empty;
             }
 
             return View(viewModel);
@@ -90,46 +146,37 @@ namespace CoffeeShop.Controllers
                 return View("Index", model);
             }
 
-            cart.AutomaticDiscountAmount = Math.Min(CartViewModel.CalculateAutomaticDiscount(cart.SubTotal), cart.SubTotal);
+            var now = DateTime.Now;
             Customer? customerForOrder = null;
             if (User.Identity?.IsAuthenticated == true)
                 customerForOrder = await FindCurrentCustomerAsync(tracking: true, cancellationToken);
             var customerId = customerForOrder?.MaKH;
 
+            // Tính bước 1-3 trước để lấy SubTotalAfterProductDiscount kiểm tra điều kiện voucher
+            var prePricing = await ApplyPricingToCartAsync(cart, customerForOrder, null, now);
+
             Voucher? voucher = null;
             if (!string.IsNullOrWhiteSpace(cart.VoucherCode))
             {
                 var code = cart.VoucherCode.Trim().ToUpperInvariant();
-                voucher = await _context.Vouchers.FirstOrDefaultAsync(v => v.MaCode == code && v.TrangThai);
-                var now = DateTime.Now;
-                if (voucher == null || voucher.SoLuongDaDung >= voucher.SoLuongToiDa
-                    || (voucher.NgayBatDau.HasValue && now < voucher.NgayBatDau.Value)
-                    || (voucher.NgayKetThuc.HasValue && now > voucher.NgayKetThuc.Value)
-                    || (voucher.MaKH.HasValue
-                        ? !customerId.HasValue || voucher.MaKH.Value != customerId.Value
-                        : IsPersonalVoucher(voucher.TenChuongTrinh))
-                    || cart.SubTotal < voucher.DonToiThieu)
+                voucher = await _context.Vouchers
+                    .Include(v => v.PromotionProgram)
+                    .FirstOrDefaultAsync(v => v.MaCode == code, cancellationToken);
+                var validation = _pricingService.ValidateVoucher(
+                    voucher,
+                    voucher?.PromotionProgram,
+                    customerForOrder,
+                    prePricing.SubTotalAfterProductDiscount,
+                    now);
+                if (!validation.IsValid)
                 {
-                    var msg = voucher != null && voucher.SoLuongToiDa == 1
-                        ? "Voucher dùng 1 lần này đã được sử dụng. Vui lòng kiểm tra lại đơn hàng."
-                        : "Voucher không còn hợp lệ hoặc đã hết lượt. Vui lòng áp dụng lại mã giảm giá.";
-                    ModelState.AddModelError(string.Empty, msg);
+                    ModelState.AddModelError(string.Empty, validation.ErrorMessage);
                     model.Cart = cart;
                     return View("Index", model);
                 }
+            }
 
-                var isPercent = voucher.PhanLoaiGiam.Equals("PERCENT", StringComparison.OrdinalIgnoreCase);
-                var voucherDiscount = isPercent
-                    ? cart.SubTotal * voucher.GiaTriGiam / 100m
-                    : voucher.GiaTriGiam;
-                if (isPercent && voucher.GiamToiDa.HasValue)
-                    voucherDiscount = Math.Min(voucherDiscount, voucher.GiamToiDa.Value);
-                cart.VoucherDiscountAmount = Math.Min(Math.Max(0, voucherDiscount), Math.Max(0, cart.SubTotal - cart.AutomaticDiscountAmount));
-            }
-            else
-            {
-                cart.VoucherDiscountAmount = 0;
-            }
+            var pricing = await ApplyPricingToCartAsync(cart, customerForOrder, voucher, now);
 
             var order = new Order();
             await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
@@ -177,35 +224,58 @@ namespace CoffeeShop.Controllers
 
                 if (voucher != null)
                 {
+                    // Cập nhật used_count nguyên tử để tránh race condition khi 2 khách dùng cùng lúc
                     var currentTime = DateTime.Now;
                     var affected = await _context.Vouchers
                         .Where(v => v.MaVoucher == voucher.MaVoucher && v.TrangThai && v.SoLuongDaDung < v.SoLuongToiDa
                             && (!v.NgayBatDau.HasValue || v.NgayBatDau <= currentTime)
-                            && (!v.NgayKetThuc.HasValue || v.NgayKetThuc >= currentTime)
-                            && cart.SubTotal >= v.DonToiThieu)
+                            && (!v.NgayKetThuc.HasValue || v.NgayKetThuc >= currentTime))
                         .ExecuteUpdateAsync(setters => setters
                             .SetProperty(v => v.SoLuongDaDung, v => v.SoLuongDaDung + 1)
-                            .SetProperty(v => v.TrangThai, v => v.SoLuongDaDung + 1 >= v.SoLuongToiDa ? false : v.TrangThai));
+                            .SetProperty(v => v.TrangThai, v => v.SoLuongDaDung + 1 >= v.SoLuongToiDa ? false : v.TrangThai), cancellationToken);
                     if (affected == 0)
                     {
-                        await transaction.RollbackAsync();
-                        var msg = voucher.SoLuongToiDa == 1
+                        await transaction.RollbackAsync(cancellationToken);
+                        var msg = voucher.IsSingleUse
                             ? "Voucher dùng 1 lần vừa được sử dụng ở đơn hàng khác. Vui lòng kiểm tra lại đơn hàng."
                             : "Voucher vừa hết lượt sử dụng. Vui lòng kiểm tra lại đơn hàng.";
                         ModelState.AddModelError(string.Empty, msg);
                         model.Cart = cart;
                         return View("Index", model);
                     }
+
+                    // Nếu là voucher đổi điểm trực tiếp (chưa gắn MaKH): trừ điểm nguyên tử lúc đặt hàng
+                    if (voucher.IsRedeemableByPoints && !voucher.MaKH.HasValue && voucher.PointsCost > 0 && customerForOrder != null)
+                    {
+                        var pointsUpdated = await _context.Customers
+                            .Where(c => c.MaKH == customerForOrder.MaKH && c.DiemTichLuy >= voucher.PointsCost)
+                            .ExecuteUpdateAsync(s => s.SetProperty(c => c.DiemTichLuy, c => c.DiemTichLuy - voucher.PointsCost), cancellationToken);
+                        if (pointsUpdated == 0)
+                        {
+                            await transaction.RollbackAsync(cancellationToken);
+                            ModelState.AddModelError(string.Empty, $"Bạn không đủ {voucher.PointsCost} điểm để sử dụng voucher này.");
+                            model.Cart = cart;
+                            return View("Index", model);
+                        }
+                        _context.PointHistories.Add(new PointHistory
+                        {
+                            MaKH = customerForOrder.MaKH,
+                            DiemThayDoi = -voucher.PointsCost,
+                            LyDo = $"Dùng voucher đổi điểm {voucher.MaCode}",
+                            NgayThucHien = DateTime.Now
+                        });
+                    }
                 }
 
                 var isPaid = model.PaymentMethod == "Transfer";
                 order.MaKH = customerId;
                 order.MaVoucher = voucher?.MaVoucher;
+                order.MaCTKM = pricing.OrderThresholdPromotionId ?? pricing.Lines.FirstOrDefault(l => l.PromotionId.HasValue)?.PromotionId;
                 order.LoaiDonHang = "Giao hàng";
-                order.TamTinh = (int)cart.SubTotal;
-                order.TienGiamGia = cart.DiscountAmount;
+                order.TamTinh = (int)pricing.OriginalSubTotal;
+                order.TienGiamGia = pricing.TotalDiscountAmount;
                 order.PhiGiao = (int)cart.ShippingFee;
-                order.TongTien = cart.GrandTotal;
+                order.TongTien = pricing.GrandTotal;
                 order.TrangThai = OrderStatuses.WaitingForConfirmation;
                 order.PhuongThucThanhToan = isPaid ? "Chuyển khoản (Đã thanh toán)" : "COD";
                 order.NguoiXuLy = "Khách hàng đặt hàng trực tuyến";
@@ -217,17 +287,27 @@ namespace CoffeeShop.Controllers
                 order.GhiChu = model.Note;
 
                 _context.Orders.Add(order);
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync(cancellationToken);
 
-                var orderDetails = cart.Items.Select(item => new OrderDetail
+                // Lưu snapshot giá (OriginalPrice, DiscountAmount, FinalPrice, PromotionId, VoucherId) vào từng dòng hóa đơn
+                var orderDetails = cart.Items.Select((item, idx) =>
                 {
-                    MaHD = order.MaHD,
-                    MaSP = item.ProductId,
-                    MaBienThe = item.VariantId,
-                    SoLuong = item.Quantity,
-                    GiaBan = item.BasePrice,
-                    TienTopping = (int)item.ToppingPrice,
-                    ThanhTien = item.TotalPrice
+                    var snap = idx < pricing.Lines.Count ? pricing.Lines[idx] : null;
+                    return new OrderDetail
+                    {
+                        MaHD = order.MaHD,
+                        MaSP = item.ProductId,
+                        MaBienThe = item.VariantId,
+                        SoLuong = item.Quantity,
+                        GiaBan = item.BasePrice,
+                        TienTopping = (int)item.ToppingPrice,
+                        OriginalPrice = snap?.OriginalPrice ?? item.TotalPrice,
+                        DiscountAmount = snap?.DiscountAmount ?? 0m,
+                        FinalPrice = snap?.FinalPrice ?? item.TotalPrice,
+                        PromotionId = snap?.PromotionId,
+                        VoucherId = snap?.VoucherId,
+                        ThanhTien = snap?.FinalPrice ?? item.TotalPrice
+                    };
                 }).ToList();
                 _context.OrderDetails.AddRange(orderDetails);
                 await _context.SaveChangesAsync();

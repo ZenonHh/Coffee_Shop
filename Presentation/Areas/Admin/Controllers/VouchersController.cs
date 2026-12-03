@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using CoffeeShop.Data;
 using CoffeeShop.Data.Entities;
 using CoffeeShop.Business.ViewModels;
+using CoffeeShop.Business.Services;
 
 namespace CoffeeShop.Areas.Admin.Controllers;
 
@@ -12,15 +13,51 @@ namespace CoffeeShop.Areas.Admin.Controllers;
 public class VouchersController : Controller
 {
     private readonly CoffeeShopDbContext _context;
-    public VouchersController(CoffeeShopDbContext context) => _context = context;
+    private readonly PromotionPricingService _pricingService;
 
-    public async Task<IActionResult> Index(int? editId, int page = 1)
+    public VouchersController(CoffeeShopDbContext context, PromotionPricingService pricingService)
+    {
+        _context = context;
+        _pricingService = pricingService;
+    }
+
+    public async Task<IActionResult> Index(int? editId, int page = 1, string? programStatus = null, string? programType = null)
     {
         const int pageSize = 10;
         var totalCount = await _context.Vouchers.CountAsync();
         page = Math.Clamp(page, 1, Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize)));
         var vouchers = await GetVouchersAsync(page, pageSize);
         ViewBag.Pagination = new PaginationViewModel { PageNumber = page, PageSize = pageSize, TotalCount = totalCount };
+        ViewBag.Stats = await GetStatisticsAsync();
+
+        var programsQuery = _context.PromotionPrograms
+            .Include(p => p.Vouchers)
+            .Include(p => p.PromotionProducts)
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(programStatus))
+            programsQuery = programsQuery.Where(p => p.Status == programStatus);
+        if (!string.IsNullOrWhiteSpace(programType))
+            programsQuery = programsQuery.Where(p => p.DiscountType == programType);
+
+        ViewBag.ProgramStatusFilter = programStatus;
+        ViewBag.ProgramTypeFilter = programType;
+        ViewBag.PromotionPrograms = await programsQuery.OrderByDescending(p => p.MaCTKM).ToListAsync();
+        ViewBag.AllProductsForPicker = await _context.Products
+            .AsNoTracking()
+            .Where(p => p.TrangThai && p.MaLoaiSP != 9)
+            .OrderBy(p => p.TenSP)
+            .Select(p => new
+            {
+                p.MaSP,
+                p.TenSP,
+                p.HinhAnh,
+                GiaBan = p.Variants.Where(v => v.TrangThai).OrderBy(v => v.MaBienThe).Select(v => (decimal?)v.GiaBan).FirstOrDefault() ?? 0m
+            })
+            .ToListAsync();
+        ViewBag.PromotedProducts = await GetPromotedProductsAsync();
+        ViewBag.PromoOrders = await GetPromoOrdersAsync();
         if (editId.HasValue)
             ViewBag.EditVoucher = await _context.Vouchers.AsNoTracking().FirstOrDefaultAsync(voucher => voucher.MaVoucher == editId.Value);
         return View(vouchers);
@@ -29,14 +66,16 @@ public class VouchersController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Voucher voucher, string? usageType = null)
     {
-        if (usageType == "single")
+        voucher.UsageType = usageType == "single" ? "single" : "multi";
+        if (voucher.UsageType == "single")
         {
             voucher.SoLuongToiDa = 1;
         }
-        else if (usageType == "multi" && voucher.SoLuongToiDa <= 1)
+        else if (voucher.SoLuongToiDa <= 1)
         {
             voucher.SoLuongToiDa = 100;
         }
+        if (!voucher.IsRedeemableByPoints) voucher.PointsCost = 0;
         Normalize(voucher);
         ValidateVoucher(voucher);
         if (await _context.Vouchers.AnyAsync(v => v.MaCode == voucher.MaCode)) ModelState.AddModelError(nameof(Voucher.MaCode), "Mã voucher đã tồn tại.");
@@ -50,14 +89,16 @@ public class VouchersController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(Voucher voucher, string? usageType = null)
     {
-        if (usageType == "single")
+        voucher.UsageType = usageType == "single" ? "single" : "multi";
+        if (voucher.UsageType == "single")
         {
             voucher.SoLuongToiDa = 1;
         }
-        else if (usageType == "multi" && voucher.SoLuongToiDa <= 1)
+        else if (voucher.SoLuongToiDa <= 1)
         {
             voucher.SoLuongToiDa = 100;
         }
+        if (!voucher.IsRedeemableByPoints) voucher.PointsCost = 0;
         Normalize(voucher);
         var existing = await _context.Vouchers.FindAsync(voucher.MaVoucher);
         if (existing == null) return NotFound();
@@ -68,6 +109,8 @@ public class VouchersController : Controller
         if (!ModelState.IsValid) return await InvalidFormAsync(voucher);
 
         existing.MaCode = voucher.MaCode;
+        existing.MaCTKM = voucher.MaCTKM;
+        existing.LoaiGiamGia = voucher.LoaiGiamGia;
         existing.PhanLoaiGiam = voucher.PhanLoaiGiam;
         existing.GiaTriGiam = voucher.GiaTriGiam;
         existing.TenChuongTrinh = voucher.TenChuongTrinh;
@@ -75,12 +118,183 @@ public class VouchersController : Controller
         existing.NgayKetThuc = voucher.NgayKetThuc;
         existing.DonToiThieu = voucher.DonToiThieu;
         existing.GiamToiDa = voucher.GiamToiDa;
+        existing.UsageType = voucher.UsageType;
+        existing.IsRedeemableByPoints = voucher.IsRedeemableByPoints;
+        existing.PointsCost = voucher.PointsCost;
         existing.SoLuongToiDa = voucher.SoLuongToiDa;
         existing.TrangThai = voucher.TrangThai;
         await _context.SaveChangesAsync();
         TempData["Success"] = $"Đã cập nhật voucher {voucher.MaCode} ({voucher.UsageTypeLabel}).";
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveProgram(
+        int maCTKM,
+        string tenCTKM,
+        string discountType,
+        decimal discountValue,
+        decimal? maxDiscountAmount,
+        decimal minOrderAmount,
+        string status,
+        DateTime? ngayBatDau,
+        DateTime? ngayKetThuc,
+        List<int>? selectedProductIds)
+    {
+        if (string.IsNullOrWhiteSpace(tenCTKM))
+        {
+            TempData["Error"] = "Tên chương trình khuyến mãi không được để trống.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        discountType = discountType is "percent" or "fixed" or "order_threshold" ? discountType : "percent";
+        if (discountType == "order_threshold" && minOrderAmount <= 0)
+        {
+            TempData["Error"] = "Với loại Giảm theo hóa đơn, đơn tối thiểu phải lớn hơn 0 đ.";
+            return RedirectToAction(nameof(Index));
+        }
+        status = status is "draft" or "active" or "paused" or "expired" ? status : "active";
+
+        PromotionProgram program;
+        if (maCTKM > 0)
+        {
+            program = await _context.PromotionPrograms.Include(p => p.PromotionProducts).FirstOrDefaultAsync(p => p.MaCTKM == maCTKM)
+                ?? new PromotionProgram();
+        }
+        else
+        {
+            program = new PromotionProgram();
+            _context.PromotionPrograms.Add(program);
+        }
+
+        program.TenCTKM = tenCTKM.Trim();
+        program.DiscountType = discountType;
+        program.DiscountValue = Math.Max(0m, discountValue);
+        program.MaxDiscountAmount = discountType == "percent" ? maxDiscountAmount : null;
+        program.MinOrderAmount = discountType == "order_threshold" ? Math.Max(0m, minOrderAmount) : 0m;
+        program.Status = status;
+        program.TrangThai = status == "active";
+        program.NgayBatDau = ngayBatDau;
+        program.NgayKetThuc = ngayKetThuc;
+
+        await _context.SaveChangesAsync();
+
+        // Cập nhật danh sách sản phẩm gắn với chương trình (nếu là percent hoặc fixed)
+        if (discountType is "percent" or "fixed")
+        {
+            var targetIds = (selectedProductIds ?? new List<int>()).Distinct().ToHashSet();
+            var existingLinks = await _context.PromotionProducts.Where(pp => pp.MaCTKM == program.MaCTKM).ToListAsync();
+            var toRemove = existingLinks.Where(pp => !targetIds.Contains(pp.MaSP)).ToList();
+            if (toRemove.Any()) _context.PromotionProducts.RemoveRange(toRemove);
+
+            var existingProductIds = existingLinks.Select(pp => pp.MaSP).ToHashSet();
+            var maxSort = await _context.PromotionProducts.MaxAsync(pp => (int?)pp.SortOrder) ?? 0;
+            foreach (var spId in targetIds)
+            {
+                var existing = existingLinks.FirstOrDefault(pp => pp.MaSP == spId);
+                if (existing != null)
+                {
+                    existing.LoaiGiamGia = discountType == "percent" ? 1 : 2;
+                    existing.GiaTriGiam = program.DiscountValue;
+                    existing.TrangThai = program.TrangThai;
+                }
+                else
+                {
+                    maxSort++;
+                    _context.PromotionProducts.Add(new PromotionProduct
+                    {
+                        MaCTKM = program.MaCTKM,
+                        MaSP = spId,
+                        LoaiGiamGia = discountType == "percent" ? 1 : 2,
+                        GiaTriGiam = program.DiscountValue,
+                        ShowOnStorefront = true,
+                        SortOrder = maxSort,
+                        TrangThai = program.TrangThai
+                    });
+                }
+            }
+            await _context.SaveChangesAsync();
+        }
+
+        TempData["Success"] = $"Đã lưu chương trình \"{program.TenCTKM}\" ({program.DiscountType}).";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> ToggleStorefront(int id, bool show)
+    {
+        var item = await _context.PromotionProducts.FindAsync(id);
+        if (item == null) return NotFound();
+        item.ShowOnStorefront = show;
+        await _context.SaveChangesAsync();
+        return Json(new { success = true, show });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> UpdateProductOrder([FromBody] List<int> orderedIds)
+    {
+        if (orderedIds == null || orderedIds.Count == 0) return BadRequest();
+        var items = await _context.PromotionProducts.Where(pp => orderedIds.Contains(pp.MaKMSP)).ToListAsync();
+        for (int i = 0; i < orderedIds.Count; i++)
+        {
+            var match = items.FirstOrDefault(x => x.MaKMSP == orderedIds[i]);
+            if (match != null) match.SortOrder = i + 1;
+        }
+        await _context.SaveChangesAsync();
+        return Json(new { success = true });
+    }
+
+    public class PreviewCartRequest
+    {
+        public List<PricingCartLineInput> Items { get; set; } = new();
+        public string? VoucherCode { get; set; }
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> PreviewPricing([FromBody] PreviewCartRequest request)
+    {
+        var now = DateTime.Now;
+        var activePromos = await _context.PromotionPrograms.AsNoTracking()
+            .Where(p => p.TrangThai && p.Status == "active")
+            .ToListAsync();
+        var activePromoProducts = await _context.PromotionProducts.AsNoTracking()
+            .Where(pp => pp.TrangThai)
+            .ToListAsync();
+
+        var prePricing = _pricingService.Calculate(request.Items, activePromos, activePromoProducts, null, now);
+        Voucher? voucher = null;
+        string? voucherMessage = null;
+        if (!string.IsNullOrWhiteSpace(request.VoucherCode))
+        {
+            var code = request.VoucherCode.Trim().ToUpperInvariant();
+            var candidate = await _context.Vouchers.AsNoTracking()
+                .Include(v => v.PromotionProgram)
+                .FirstOrDefaultAsync(v => v.MaCode == code);
+            var validation = _pricingService.ValidateVoucher(candidate, candidate?.PromotionProgram, null, prePricing.SubTotalAfterProductDiscount, now);
+            if (validation.IsValid) voucher = candidate;
+            else voucherMessage = validation.ErrorMessage;
+        }
+
+        var result = _pricingService.Calculate(request.Items, activePromos, activePromoProducts, voucher, now);
+        return Json(new
+        {
+            success = true,
+            originalSubTotal = result.OriginalSubTotal,
+            productDiscountAmount = result.ProductDiscountAmount,
+            selectedProductDiscountMode = result.SelectedProductDiscountMode,
+            subTotalAfterProductDiscount = result.SubTotalAfterProductDiscount,
+            orderThresholdDiscountAmount = result.OrderThresholdDiscountAmount,
+            orderThresholdPromotionName = result.OrderThresholdPromotionName,
+            voucherDiscountAmount = result.VoucherDiscountAmount,
+            appliedVoucherCode = result.AppliedVoucherCode,
+            voucherMessage,
+            grandTotal = result.GrandTotal,
+            lines = result.Lines
+        });
+    }
+
+    [HttpGet]
+    public IActionResult RunSelfTests() => Json(PromotionPricingUnitTests.RunAll());
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleStatus(int id)
@@ -112,6 +326,10 @@ public class VouchersController : Controller
     {
         ViewBag.EditVoucher = voucher.MaVoucher > 0 ? voucher : null;
         ViewBag.FormError = "Vui lòng kiểm tra lại thông tin voucher.";
+        ViewBag.Stats = await GetStatisticsAsync();
+        ViewBag.PromotionPrograms = await _context.PromotionPrograms.AsNoTracking().OrderByDescending(p => p.MaCTKM).ToListAsync();
+        ViewBag.PromotedProducts = await GetPromotedProductsAsync();
+        ViewBag.PromoOrders = await GetPromoOrdersAsync();
         var totalCount = await _context.Vouchers.CountAsync();
         ViewBag.Pagination = new PaginationViewModel
         {
@@ -122,7 +340,131 @@ public class VouchersController : Controller
         return View("Index", await GetVouchersAsync(1, 10));
     }
 
+    private async Task<VoucherStatisticsViewModel> GetStatisticsAsync()
+    {
+        var all = await _context.Vouchers.AsNoTracking().ToListAsync();
+        var now = DateTime.Now;
+        var active = all.Count(v =>
+            v.TrangThai
+            && (!v.NgayBatDau.HasValue || v.NgayBatDau <= now)
+            && (!v.NgayKetThuc.HasValue || v.NgayKetThuc >= now)
+            && v.SoLuongDaDung < v.SoLuongToiDa);
+        var disabled = all.Count(v => !v.TrangThai);
+        var expiredOrOut = all.Count(v =>
+            v.TrangThai
+            && ((v.NgayBatDau.HasValue && v.NgayBatDau > now)
+                || (v.NgayKetThuc.HasValue && v.NgayKetThuc < now)
+                || v.SoLuongDaDung >= v.SoLuongToiDa));
+
+        var activeProgramsCount = await _context.PromotionPrograms
+            .AsNoTracking()
+            .CountAsync(p => p.TrangThai
+                && (!p.NgayBatDau.HasValue || p.NgayBatDau <= now)
+                && (!p.NgayKetThuc.HasValue || p.NgayKetThuc >= now));
+
+        var promotedProductsCount = await _context.PromotionProducts
+            .AsNoTracking()
+            .Where(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai
+                && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now)
+                && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+            .Select(pp => pp.MaSP)
+            .Distinct()
+            .CountAsync();
+
+        var promoOrdersQuery = _context.Orders
+            .AsNoTracking()
+            .Where(o => o.TrangThai != "Đã hủy" && (o.MaVoucher != null || o.MaCTKM != null || o.TienGiamGia > 0));
+        var promoOrdersCount = await promoOrdersQuery.CountAsync();
+        var totalDiscountAmount = await promoOrdersQuery.SumAsync(o => (decimal?)o.TienGiamGia) ?? 0m;
+
+        return new VoucherStatisticsViewModel
+        {
+            TotalVouchers = all.Count,
+            ActiveVouchers = active,
+            ActiveProgramsCount = activeProgramsCount,
+            PromotedProductsCount = promotedProductsCount,
+            PromoOrdersCount = promoOrdersCount,
+            TotalDiscountAmount = totalDiscountAmount,
+            DisabledVouchers = disabled,
+            ExpiredOrOutOfStockVouchers = expiredOrOut,
+            SingleUseCount = all.Count(v => v.SoLuongToiDa == 1),
+            MultiUseCount = all.Count(v => v.SoLuongToiDa != 1),
+            TotalUsedCount = all.Sum(v => v.SoLuongDaDung),
+            TotalMaxUsage = all.Sum(v => v.SoLuongToiDa),
+            DiscountType1Count = all.Count(v => v.EffectiveDiscountType == 1),
+            DiscountType2Count = all.Count(v => v.EffectiveDiscountType == 2),
+            DiscountType3Count = all.Count(v => v.EffectiveDiscountType == 3),
+            TopUsedVouchers = all
+                .OrderByDescending(v => v.SoLuongDaDung)
+                .ThenByDescending(v => v.MaVoucher)
+                .Select(v => new VoucherUsageChartItem
+                {
+                    MaCode = v.MaCode,
+                    TenChuongTrinh = v.TenChuongTrinh,
+                    SoLuongDaDung = v.SoLuongDaDung,
+                    SoLuongToiDa = v.SoLuongToiDa
+                })
+                .ToList()
+        };
+    }
+
+    private async Task<List<PromotedProductAdminItemViewModel>> GetPromotedProductsAsync()
+    {
+        return await _context.PromotionProducts
+            .AsNoTracking()
+            .Include(pp => pp.Product).ThenInclude(p => p!.Category)
+            .Include(pp => pp.Product).ThenInclude(p => p!.Variants)
+            .Include(pp => pp.PromotionProgram)
+            .Include(pp => pp.Voucher)
+            .OrderBy(pp => pp.SortOrder)
+            .ThenByDescending(pp => pp.MaKMSP)
+            .Select(pp => new PromotedProductAdminItemViewModel
+            {
+                MaKMSP = pp.MaKMSP,
+                MaSP = pp.MaSP,
+                TenSP = pp.Product != null ? pp.Product.TenSP : ("SP #" + pp.MaSP),
+                TenLoaiSP = pp.Product != null && pp.Product.Category != null ? pp.Product.Category.TenLoaiSP : "—",
+                HinhAnh = pp.Product != null ? pp.Product.HinhAnh : null,
+                TenCTKM = pp.PromotionProgram != null ? pp.PromotionProgram.TenCTKM : null,
+                MaCode = pp.Voucher != null ? pp.Voucher.MaCode : null,
+                LoaiGiamGia = pp.PromotionProgram != null ? (pp.PromotionProgram.DiscountType == "fixed" ? 2 : 1) : pp.LoaiGiamGia,
+                GiaTriGiam = pp.PromotionProgram != null && pp.PromotionProgram.DiscountValue > 0 ? pp.PromotionProgram.DiscountValue : pp.GiaTriGiam,
+                GiaGoc = pp.Product != null
+                    ? (pp.Product.Variants.Where(v => v.TrangThai).OrderBy(v => v.MaBienThe).Select(v => (decimal?)v.GiaBan).FirstOrDefault() ?? 0m)
+                    : 0m,
+                ShowOnStorefront = pp.ShowOnStorefront,
+                SortOrder = pp.SortOrder,
+                TrangThai = pp.TrangThai
+            })
+            .ToListAsync();
+    }
+
+    private async Task<List<PromoOrderAdminItemViewModel>> GetPromoOrdersAsync()
+    {
+        return await _context.Orders
+            .AsNoTracking()
+            .Include(o => o.Voucher)
+            .Include(o => o.PromotionProgram)
+            .Where(o => o.MaVoucher != null || o.MaCTKM != null || o.TienGiamGia > 0)
+            .OrderByDescending(o => o.NgayTao)
+            .Take(50)
+            .Select(o => new PromoOrderAdminItemViewModel
+            {
+                MaHD = o.MaHD,
+                NgayTao = o.NgayTao,
+                HoTenNguoiNhan = o.HoTenNguoiNhan,
+                MaCode = o.Voucher != null ? o.Voucher.MaCode : null,
+                TenCTKM = o.PromotionProgram != null ? o.PromotionProgram.TenCTKM : (o.Voucher != null ? o.Voucher.TenChuongTrinh : null),
+                TongTien = o.TongTien,
+                TienGiamGia = o.TienGiamGia,
+                TrangThai = o.TrangThai
+            })
+            .ToListAsync();
+    }
+
     private Task<List<VoucherListItemViewModel>> GetVouchersAsync(int page, int pageSize) => _context.Vouchers
+        .Include(voucher => voucher.Customer)
+        .Include(voucher => voucher.PromotionProgram)
         .AsNoTracking()
         .OrderByDescending(voucher => voucher.MaVoucher)
         .Skip((page - 1) * pageSize)
@@ -130,7 +472,12 @@ public class VouchersController : Controller
         .Select(voucher => new VoucherListItemViewModel
         {
             MaVoucher = voucher.MaVoucher,
+            MaKH = voucher.MaKH,
+            CustomerName = voucher.Customer != null ? voucher.Customer.HoTen : null,
+            MaCTKM = voucher.MaCTKM,
+            TenCTKM = voucher.PromotionProgram != null ? voucher.PromotionProgram.TenCTKM : null,
             MaCode = voucher.MaCode,
+            LoaiGiamGia = voucher.LoaiGiamGia,
             PhanLoaiGiam = voucher.PhanLoaiGiam,
             GiaTriGiam = voucher.GiaTriGiam,
             TenChuongTrinh = voucher.TenChuongTrinh,
@@ -140,15 +487,20 @@ public class VouchersController : Controller
             GiamToiDa = voucher.GiamToiDa,
             SoLuongToiDa = voucher.SoLuongToiDa,
             SoLuongDaDung = voucher.SoLuongDaDung,
+            UsageType = voucher.UsageType,
+            IsRedeemableByPoints = voucher.IsRedeemableByPoints,
+            PointsCost = voucher.PointsCost,
             TrangThai = voucher.TrangThai
         })
         .ToListAsync();
 
     private void ValidateVoucher(Voucher voucher)
     {
+        if (string.IsNullOrWhiteSpace(voucher.TenChuongTrinh)) ModelState.AddModelError(nameof(Voucher.TenChuongTrinh), "Vui lòng nhập tên voucher / mô tả.");
         if (voucher.PhanLoaiGiam == "PERCENT" && voucher.GiaTriGiam > 100) ModelState.AddModelError(nameof(Voucher.GiaTriGiam), "Phần trăm giảm không được vượt quá 100.");
         if (voucher.GiaTriGiam < 0) ModelState.AddModelError(nameof(Voucher.GiaTriGiam), "Giá trị giảm không được âm.");
         if (voucher.DonToiThieu < 0) ModelState.AddModelError(nameof(Voucher.DonToiThieu), "Đơn tối thiểu không được âm.");
+        if (voucher.LoaiGiamGia == 3 && voucher.DonToiThieu <= 0) ModelState.AddModelError(nameof(Voucher.DonToiThieu), "Với loại Giảm theo hóa đơn, đơn tối thiểu phải lớn hơn 0 đ.");
         if (voucher.GiamToiDa < 0) ModelState.AddModelError(nameof(Voucher.GiamToiDa), "Mức giảm tối đa không được âm.");
         if (voucher.SoLuongToiDa < 1) ModelState.AddModelError(nameof(Voucher.SoLuongToiDa), "Số lượt tối đa phải ít nhất là 1.");
         if (voucher.SoLuongDaDung < 0 || voucher.SoLuongDaDung > voucher.SoLuongToiDa) ModelState.AddModelError(nameof(Voucher.SoLuongDaDung), "Số lượt đã dùng không hợp lệ.");
@@ -158,7 +510,11 @@ public class VouchersController : Controller
     private static void Normalize(Voucher voucher)
     {
         voucher.MaCode = (voucher.MaCode ?? string.Empty).Trim().ToUpperInvariant();
-        voucher.PhanLoaiGiam = (voucher.PhanLoaiGiam ?? "PERCENT").Trim().ToUpperInvariant() == "AMOUNT" ? "AMOUNT" : "PERCENT";
+        if (voucher.LoaiGiamGia is not (1 or 2 or 3))
+        {
+            voucher.LoaiGiamGia = string.Equals((voucher.PhanLoaiGiam ?? "PERCENT").Trim(), "AMOUNT", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+        }
+        voucher.PhanLoaiGiam = voucher.LoaiGiamGia == 1 ? "PERCENT" : "AMOUNT";
         voucher.TenChuongTrinh = string.IsNullOrWhiteSpace(voucher.TenChuongTrinh) ? null : voucher.TenChuongTrinh.Trim();
     }
 }

@@ -108,6 +108,7 @@ namespace CoffeeShop.Controllers
                         _ => query
                     };
 
+                    var now = DateTime.Now;
                     var products = await query
                         .Select(product => new ShopProductCardViewModel
                         {
@@ -120,6 +121,17 @@ namespace CoffeeShop.Controllers
                                     && (sizes.Count == 0 || sizes.Contains(variant.KichCo)))
                                 .Select(variant => (decimal?)variant.GiaBan)
                                 .Min(),
+                            CoKhuyenMai = product.PromotionProducts.Any(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now)))),
+                            LoaiGiamGia = product.PromotionProducts
+                                .Where(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+                                .OrderBy(pp => pp.MaKMSP)
+                                .Select(pp => (int?)pp.LoaiGiamGia)
+                                .FirstOrDefault(),
+                            GiaTriGiam = product.PromotionProducts
+                                .Where(pp => pp.TrangThai && (pp.PromotionProgram == null || (pp.PromotionProgram.TrangThai && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now) && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+                                .OrderBy(pp => pp.MaKMSP)
+                                .Select(pp => (decimal?)pp.GiaTriGiam)
+                                .FirstOrDefault(),
                             SelectedVariantId = product.Variants
                                 .Where(variant => variant.TrangThai
                                     && (sizes.Count == 0 || sizes.Contains(variant.KichCo)))
@@ -175,14 +187,14 @@ namespace CoffeeShop.Controllers
 
             productsQuery = sortOrder switch
             {
-                "name-desc" => productsQuery.OrderByDescending(product => product.TenSP),
-                "price-asc" => productsQuery.OrderBy(product => product.GiaBan == null).ThenBy(product => product.GiaBan),
-                "price-desc" => productsQuery.OrderBy(product => product.GiaBan == null).ThenByDescending(product => product.GiaBan),
-                "best-selling" => productsQuery.OrderByDescending(product => product.SoLuongDaBan).ThenBy(product => product.TenSP),
-                "rating-desc" => productsQuery.OrderByDescending(product => product.DiemDanhGia.HasValue)
+                "name-desc" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenByDescending(product => product.TenSP),
+                "price-asc" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenBy(product => product.GiaSauGiam == null).ThenBy(product => product.GiaSauGiam),
+                "price-desc" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenBy(product => product.GiaSauGiam == null).ThenByDescending(product => product.GiaSauGiam),
+                "best-selling" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenByDescending(product => product.SoLuongDaBan).ThenBy(product => product.TenSP),
+                "rating-desc" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenByDescending(product => product.DiemDanhGia.HasValue)
                     .ThenByDescending(product => product.DiemDanhGia)
                     .ThenBy(product => product.TenSP),
-                _ => productsQuery.OrderBy(product => product.TenSP)
+                _ => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenBy(product => product.TenSP)
             };
 
             var products = productsQuery.ToList();

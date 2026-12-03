@@ -18,6 +18,8 @@ namespace CoffeeShop.Data
         public DbSet<Customer> Customers { get; set; } = null!;
         public DbSet<PointHistory> PointHistories { get; set; } = null!;
         public DbSet<Voucher> Vouchers { get; set; } = null!;
+        public DbSet<PromotionProgram> PromotionPrograms { get; set; } = null!;
+        public DbSet<PromotionProduct> PromotionProducts { get; set; } = null!;
         public DbSet<Order> Orders { get; set; } = null!;
         public DbSet<OrderDetail> OrderDetails { get; set; } = null!;
         public DbSet<OrderDetailTopping> OrderDetailToppings { get; set; } = null!;
@@ -182,6 +184,30 @@ namespace CoffeeShop.Data
                 .WithMany(response => response.Answers)
                 .HasForeignKey(answer => answer.MaLuotTraLoi)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Voucher>()
+                .HasOne(v => v.PromotionProgram)
+                .WithMany(p => p.Vouchers)
+                .HasForeignKey(v => v.MaCTKM)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<PromotionProduct>()
+                .HasOne(pp => pp.PromotionProgram)
+                .WithMany(p => p.PromotionProducts)
+                .HasForeignKey(pp => pp.MaCTKM)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<PromotionProduct>()
+                .HasOne(pp => pp.Voucher)
+                .WithMany()
+                .HasForeignKey(pp => pp.MaVoucher)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            modelBuilder.Entity<PromotionProduct>()
+                .HasOne(pp => pp.Product)
+                .WithMany(p => p.PromotionProducts)
+                .HasForeignKey(pp => pp.MaSP)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

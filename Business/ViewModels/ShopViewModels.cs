@@ -4,6 +4,7 @@ namespace CoffeeShop.Business.ViewModels
 {
     public class HomeViewModel
     {
+        public List<ShopProductCardViewModel> StorefrontDiscountProducts { get; set; } = new();
         public List<ShopProductCardViewModel> FeaturedProducts { get; set; } = new();
         public List<ShopCategoryViewModel> Categories { get; set; } = new();
         public List<ProductReviewViewModel> CustomerReviews { get; set; } = new();
@@ -46,6 +47,46 @@ namespace CoffeeShop.Business.ViewModels
         public string? HinhAnh { get; set; }
         public string TenLoaiSP { get; set; } = string.Empty;
         public decimal? GiaBan { get; set; }
+        public int? LoaiGiamGia { get; set; }
+        public decimal? GiaTriGiam { get; set; }
+        public bool CoKhuyenMai { get; set; }
+
+        public decimal? GiaSauGiam
+        {
+            get
+            {
+                if (!CoKhuyenMai || !GiaBan.HasValue || !GiaTriGiam.HasValue)
+                {
+                    return GiaBan;
+                }
+
+                return LoaiGiamGia switch
+                {
+                    1 => Math.Max(0m, Math.Round(GiaBan.Value * (100m - GiaTriGiam.Value) / 100m, 0)),
+                    2 => Math.Max(0m, GiaBan.Value - GiaTriGiam.Value),
+                    3 => Math.Max(0m, Math.Min(GiaBan.Value, GiaTriGiam.Value)),
+                    _ => GiaBan
+                };
+            }
+        }
+
+        public string? PromotionBadgeText
+        {
+            get
+            {
+                if (!CoKhuyenMai || !GiaTriGiam.HasValue) return null;
+                return LoaiGiamGia switch
+                {
+                    1 => $"-{GiaTriGiam.Value:N0}%",
+                    2 => $"-{GiaTriGiam.Value:N0}đ",
+                    3 => GiaTriGiam.Value % 1000m == 0m
+                        ? $"Đồng giá {(GiaTriGiam.Value / 1000m):N0}K"
+                        : $"Đồng giá {GiaTriGiam.Value:N0}đ",
+                    _ => null
+                };
+            }
+        }
+
         public int? SelectedVariantId { get; set; }
         public List<ProductVariantOptionViewModel> Variants { get; set; } = new();
         public int SoLuongTon { get; set; }
@@ -110,47 +151,36 @@ namespace CoffeeShop.Business.ViewModels
         public List<string> SelectedToppingNames { get; set; } = new();
         public decimal ToppingPrice { get; set; }
 
+        // Snapshot từ PromotionPricingService
+        public decimal ProductDiscountAmount { get; set; }
+        public int? AppliedPromotionId { get; set; }
+
         public decimal UnitPrice => BasePrice + ToppingPrice;
         public decimal TotalPrice => UnitPrice * Quantity;
+        public decimal FinalLinePrice => Math.Max(0m, TotalPrice - ProductDiscountAmount);
         public string ItemKey => $"{ProductId}_{VariantId}_{string.Join("-", SelectedToppingIds.OrderBy(x => x))}";
     }
 
     public class CartViewModel
     {
-        private const decimal FirstDiscountThreshold = 200000m;
-        private const decimal SecondDiscountThreshold = 300000m;
-        private const decimal ThirdDiscountThreshold = 500000m;
-
         public List<CartItemViewModel> Items { get; set; } = new();
         public decimal SubTotal => Items.Sum(i => i.TotalPrice);
         public decimal ShippingFee { get; set; } = 0;
-        public decimal AutomaticDiscountAmount { get; set; } = 0;
+
+        // 3 khoản giảm tách biệt theo đúng quy tắc
+        public decimal ProductDiscountAmount { get; set; } = 0;
+        public decimal AutomaticDiscountAmount { get; set; } = 0; // order_threshold
         public decimal VoucherDiscountAmount { get; set; } = 0;
-        public decimal DiscountAmount => AutomaticDiscountAmount + VoucherDiscountAmount;
+
+        public string? SelectedProductDiscountMode { get; set; }
+        public string? OrderThresholdPromotionName { get; set; }
+        public bool ShowVoucherInput { get; set; } = true;
+
+        public decimal DiscountAmount => ProductDiscountAmount + AutomaticDiscountAmount + VoucherDiscountAmount;
         public string? VoucherCode { get; set; }
         public decimal GrandTotal => Math.Max(0, SubTotal + ShippingFee - DiscountAmount);
-        public decimal? NextAutomaticDiscountThreshold => SubTotal < FirstDiscountThreshold
-            ? FirstDiscountThreshold
-            : SubTotal < SecondDiscountThreshold
-                ? SecondDiscountThreshold
-                : SubTotal < ThirdDiscountThreshold
-                    ? ThirdDiscountThreshold
-                    : null;
-        public decimal? NextAutomaticDiscountAmount => SubTotal < FirstDiscountThreshold
-            ? 5000m
-            : SubTotal < SecondDiscountThreshold
-                ? 10000m
-                : SubTotal < ThirdDiscountThreshold
-                    ? 15000m
-                    : null;
-
-        public static decimal CalculateAutomaticDiscount(decimal subtotal) => subtotal switch
-        {
-            >= ThirdDiscountThreshold => 30000m,
-            >= SecondDiscountThreshold => 15000m,
-            >= FirstDiscountThreshold => 5000m,
-            _ => 0m
-        };
+        public decimal? NextAutomaticDiscountThreshold { get; set; }
+        public decimal? NextAutomaticDiscountAmount { get; set; }
     }
 
     public class CheckoutViewModel

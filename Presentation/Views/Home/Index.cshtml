@@ -80,6 +80,53 @@
     </div>
 </section>
 
+@if (Model.StorefrontDiscountProducts.Any())
+{
+    <section class="ftco-section pb-3" id="on-sale-section">
+        <div class="container">
+            <div class="row justify-content-center mb-4">
+                <div class="col-md-7 heading-section text-center ftco-animate">
+                    <span class="subheading">Ưu đãi hấp dẫn</span>
+                    <h2 class="mb-2">Đang giảm giá</h2>
+                    <p>Các món uống ưu đãi nổi bật được tuyển chọn hôm nay.</p>
+                </div>
+            </div>
+            <div class="row">
+                @foreach (var product in Model.StorefrontDiscountProducts)
+                {
+                    var orig = product.GiaBan?.ToString("N0") ?? "Liên hệ";
+                    var sale = product.GiaSauGiam?.ToString("N0") ?? orig;
+                    <div class="col-md-3 col-sm-6 mb-4">
+                        <div class="menu-entry position-relative">
+                            @if (!string.IsNullOrEmpty(product.PromotionBadgeText))
+                            {
+                                <span class="badge badge-danger position-absolute" style="top:12px; left:12px; z-index:2; padding:5px 10px; font-size:11px; font-weight:700;">@product.PromotionBadgeText</span>
+                            }
+                            <a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP" class="img" style="background-image: url(/picture/@product.HinhAnh);"></a>
+                            <div class="text text-center pt-4">
+                                <h3><a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP">@product.TenSP</a></h3>
+                                <p class="text-muted small mb-1">@product.TenLoaiSP</p>
+                                <div class="price d-flex flex-column align-items-center mb-2">
+                                    @if (product.GiaBan.HasValue && product.GiaSauGiam.HasValue && product.GiaSauGiam < product.GiaBan)
+                                    {
+                                        <span class="text-muted" style="text-decoration: line-through; font-size: 12px; opacity: 0.75; line-height: 1.2;">@orig đ</span>
+                                        <span class="font-weight-bold" style="color: #e67e22; font-size: 20px; line-height: 1.3;">@sale đ</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="font-weight-bold" style="font-size: 18px;">@orig đ</span>
+                                    }
+                                </div>
+                                <p><a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP" class="btn btn-primary btn-outline-primary">Chi tiết / Chọn món</a></p>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
 <section class="ftco-section">
     <div class="container">
         <div class="row justify-content-center mb-5 pb-3">
@@ -120,6 +167,53 @@
         </div>
     </div>
 </section>
+
+@if (Model.StorefrontDiscountProducts.Any())
+{
+    <section class="ftco-section pb-3" id="on-sale-section">
+        <div class="container">
+            <div class="row justify-content-center mb-4">
+                <div class="col-md-7 heading-section text-center ftco-animate">
+                    <span class="subheading">Ưu đãi hấp dẫn</span>
+                    <h2 class="mb-2">Đang giảm giá</h2>
+                    <p>Các món uống ưu đãi nổi bật được tuyển chọn hôm nay.</p>
+                </div>
+            </div>
+            <div class="row">
+                @foreach (var product in Model.StorefrontDiscountProducts)
+                {
+                    var orig = product.GiaBan?.ToString("N0") ?? "Liên hệ";
+                    var sale = product.GiaSauGiam?.ToString("N0") ?? orig;
+                    <div class="col-md-3 col-sm-6 mb-4">
+                        <div class="menu-entry position-relative">
+                            @if (!string.IsNullOrEmpty(product.PromotionBadgeText))
+                            {
+                                <span class="badge badge-danger position-absolute" style="top:12px; left:12px; z-index:2; padding:5px 10px; font-size:11px; font-weight:700;">@product.PromotionBadgeText</span>
+                            }
+                            <a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP" class="img" style="background-image: url(/picture/@product.HinhAnh);"></a>
+                            <div class="text text-center pt-4">
+                                <h3><a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP">@product.TenSP</a></h3>
+                                <p class="text-muted small mb-1">@product.TenLoaiSP</p>
+                                <div class="price d-flex flex-column align-items-center mb-2">
+                                    @if (product.GiaBan.HasValue && product.GiaSauGiam.HasValue && product.GiaSauGiam < product.GiaBan)
+                                    {
+                                        <span class="text-muted" style="text-decoration: line-through; font-size: 12px; opacity: 0.75; line-height: 1.2;">@orig đ</span>
+                                        <span class="font-weight-bold" style="color: #e67e22; font-size: 20px; line-height: 1.3;">@sale đ</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="font-weight-bold" style="font-size: 18px;">@orig đ</span>
+                                    }
+                                </div>
+                                <p><a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP" class="btn btn-primary btn-outline-primary">Chi tiết / Chọn món</a></p>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
 
 <section class="ftco-section">
     <div class="container">
@@ -177,6 +271,53 @@
     </div>
 </section>
 
+@if (Model.StorefrontDiscountProducts.Any())
+{
+    <section class="ftco-section pb-3" id="on-sale-section">
+        <div class="container">
+            <div class="row justify-content-center mb-4">
+                <div class="col-md-7 heading-section text-center ftco-animate">
+                    <span class="subheading">Ưu đãi hấp dẫn</span>
+                    <h2 class="mb-2">Đang giảm giá</h2>
+                    <p>Các món uống ưu đãi nổi bật được tuyển chọn hôm nay.</p>
+                </div>
+            </div>
+            <div class="row">
+                @foreach (var product in Model.StorefrontDiscountProducts)
+                {
+                    var orig = product.GiaBan?.ToString("N0") ?? "Liên hệ";
+                    var sale = product.GiaSauGiam?.ToString("N0") ?? orig;
+                    <div class="col-md-3 col-sm-6 mb-4">
+                        <div class="menu-entry position-relative">
+                            @if (!string.IsNullOrEmpty(product.PromotionBadgeText))
+                            {
+                                <span class="badge badge-danger position-absolute" style="top:12px; left:12px; z-index:2; padding:5px 10px; font-size:11px; font-weight:700;">@product.PromotionBadgeText</span>
+                            }
+                            <a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP" class="img" style="background-image: url(/picture/@product.HinhAnh);"></a>
+                            <div class="text text-center pt-4">
+                                <h3><a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP">@product.TenSP</a></h3>
+                                <p class="text-muted small mb-1">@product.TenLoaiSP</p>
+                                <div class="price d-flex flex-column align-items-center mb-2">
+                                    @if (product.GiaBan.HasValue && product.GiaSauGiam.HasValue && product.GiaSauGiam < product.GiaBan)
+                                    {
+                                        <span class="text-muted" style="text-decoration: line-through; font-size: 12px; opacity: 0.75; line-height: 1.2;">@orig đ</span>
+                                        <span class="font-weight-bold" style="color: #e67e22; font-size: 20px; line-height: 1.3;">@sale đ</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="font-weight-bold" style="font-size: 18px;">@orig đ</span>
+                                    }
+                                </div>
+                                <p><a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP" class="btn btn-primary btn-outline-primary">Chi tiết / Chọn món</a></p>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
 <section class="ftco-section">
     <div class="container">
         <div class="row justify-content-center mb-5 pb-3">
@@ -192,13 +333,28 @@
                 foreach (var product in Model.FeaturedProducts)
                 {
                     var price = product.GiaBan?.ToString("N0") ?? "Liên hệ";
+                    var salePrice = product.GiaSauGiam?.ToString("N0") ?? price;
                     <div class="col-md-3">
-                        <div class="menu-entry">
+                        <div class="menu-entry position-relative">
+                            @if (product.CoKhuyenMai && !string.IsNullOrEmpty(product.PromotionBadgeText))
+                            {
+                                <span class="badge badge-danger position-absolute" style="top:12px; left:12px; z-index:2; padding:5px 10px; font-size:11px; font-weight:700;">@product.PromotionBadgeText</span>
+                            }
                             <a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP" class="img" style="background-image: url(/picture/@product.HinhAnh);"></a>
                             <div class="text text-center pt-4">
                                 <h3><a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP">@product.TenSP</a></h3>
                                 <p class="text-muted small">@product.TenLoaiSP</p>
-                                <p class="price"><span>@price đ</span></p>
+                                <div class="price d-flex flex-column align-items-center mb-2">
+                                    @if (product.CoKhuyenMai && product.GiaBan.HasValue && product.GiaSauGiam.HasValue && product.GiaSauGiam < product.GiaBan)
+                                    {
+                                        <span class="text-muted" style="text-decoration: line-through; font-size: 12px; opacity: 0.75; line-height: 1.2;">@price đ</span>
+                                        <span class="font-weight-bold" style="color: #e67e22; font-size: 20px; line-height: 1.3;">@salePrice đ</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@price đ</span>
+                                    }
+                                </div>
                                 <p><a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.MaSP" class="btn btn-primary btn-outline-primary">Chi tiết / Chọn món</a></p>
                             </div>
                         </div>

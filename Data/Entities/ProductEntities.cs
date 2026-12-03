@@ -42,6 +42,7 @@ namespace CoffeeShop.Data.Entities
 
         public virtual ICollection<ProductVariant> Variants { get; set; } = new List<ProductVariant>();
         public virtual ICollection<Feedback> Feedbacks { get; set; } = new List<Feedback>();
+        public virtual ICollection<PromotionProduct> PromotionProducts { get; set; } = new List<PromotionProduct>();
     }
 
     [Table("BienTheSanPham")]

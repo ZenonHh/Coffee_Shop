@@ -109,7 +109,19 @@
                                     <span>@Model.Cart.SubTotal.ToString("N0") đ</span>
                                 </p>
                                 <p class="d-flex justify-content-between text-white">
-                                    <span>Giảm giá</span>
+                                    <span>Giảm sản phẩm</span>
+                                    <span class="text-success">-@Model.Cart.ProductDiscountAmount.ToString("N0") đ</span>
+                                </p>
+                                <p class="d-flex justify-content-between text-white">
+                                    <span>Giảm theo đơn hàng</span>
+                                    <span class="text-success">-@Model.Cart.AutomaticDiscountAmount.ToString("N0") đ</span>
+                                </p>
+                                <p class="d-flex justify-content-between text-white">
+                                    <span>Voucher @(string.IsNullOrWhiteSpace(Model.Cart.VoucherCode) ? "" : $"({Model.Cart.VoucherCode})")</span>
+                                    <span class="text-success">-@Model.Cart.VoucherDiscountAmount.ToString("N0") đ</span>
+                                </p>
+                                <p class="d-flex justify-content-between text-white font-weight-bold">
+                                    <span>Tổng giảm giá</span>
                                     <span class="text-success">-@Model.Cart.DiscountAmount.ToString("N0") đ</span>
                                 </p>
                                 <p class="d-flex justify-content-between text-white">
