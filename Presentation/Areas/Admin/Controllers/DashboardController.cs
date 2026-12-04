@@ -19,13 +19,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
             _context = context;
         }
 
-        public async Task<IActionResult> Index(
-            string productPeriod = "quarter",
-            int? productYear = null,
-            int? productQuarter = null,
-            int? productMonth = null,
-            DateTime? productFromDate = null,
-            DateTime? productToDate = null)
+        public async Task<IActionResult> Index(int? productYear = null)
         {
             var now = DateTime.Now;
             var today = DateTime.Today;
@@ -114,94 +108,106 @@ namespace CoffeeShop.Areas.Admin.Controllers
                 viewModel.PendingOrderCount = await _context.Orders.CountAsync(order =>
                     order.TrangThai == OrderStatuses.WaitingForConfirmation);
 
-                var period = (productPeriod ?? string.Empty).ToLowerInvariant();
-                if (period is not ("quarter" or "month" or "year" or "custom"))
-                {
-                    ModelState.AddModelError(string.Empty, "Kiểu thời gian không hợp lệ. Đã chuyển về quý hiện tại.");
-                    period = "quarter";
-                }
-
-                var productRevenueYears = await _context.OrderDetails.AsNoTracking()
+                var completedStatuses = new[] { OrderStatuses.Completed, OrderStatuses.LegacyCompleted };
+                var productSalesYears = await _context.OrderDetails.AsNoTracking()
                     .Where(detail => detail.Order != null
-                        && detail.Order.TrangThai != OrderStatuses.Cancelled
+                        && completedStatuses.Contains(detail.Order.TrangThai)
                         && detail.Product != null)
                     .Select(detail => detail.Order!.NgayTao.Year)
                     .Distinct()
                     .OrderByDescending(year => year)
                     .ToListAsync();
-                if (productRevenueYears.Count == 0)
+                if (productSalesYears.Count == 0)
                 {
-                    productRevenueYears.Add(today.Year);
+                    productSalesYears.Add(today.Year);
                 }
 
                 var selectedYear = productYear
-                    ?? (productRevenueYears.Contains(today.Year) ? today.Year : productRevenueYears[0]);
+                    ?? (productSalesYears.Contains(today.Year) ? today.Year : productSalesYears[0]);
                 if (selectedYear < 2000 || selectedYear > today.Year)
                 {
                     ModelState.AddModelError(string.Empty, $"Năm phải nằm trong khoảng 2000 đến {today.Year}.");
-                    selectedYear = productRevenueYears[0];
+                    selectedYear = productSalesYears[0];
                 }
-                else if (!productRevenueYears.Contains(selectedYear))
+                else if (!productSalesYears.Contains(selectedYear))
                 {
-                    ModelState.AddModelError(string.Empty, "Vui lòng chọn năm có dữ liệu doanh thu.");
-                    selectedYear = productRevenueYears[0];
-                }
-
-                var selectedQuarter = productQuarter ?? ((today.Month - 1) / 3 + 1);
-                if (selectedQuarter < 1 || selectedQuarter > 4)
-                {
-                    ModelState.AddModelError(string.Empty, "Quý phải nằm trong khoảng từ 1 đến 4.");
-                    selectedQuarter = Math.Clamp(selectedQuarter, 1, 4);
+                    ModelState.AddModelError(string.Empty, "Vui lòng chọn năm có dữ liệu đơn hoàn thành.");
+                    selectedYear = productSalesYears[0];
                 }
 
-                var selectedMonth = productMonth ?? today.Month;
-                if (selectedMonth < 1 || selectedMonth > 12)
-                {
-                    ModelState.AddModelError(string.Empty, "Tháng phải nằm trong khoảng từ 1 đến 12.");
-                    selectedMonth = Math.Clamp(selectedMonth, 1, 12);
-                }
-
-                var rangeStart = new DateTime(selectedYear, (selectedQuarter - 1) * 3 + 1, 1);
-                var rangeEnd = rangeStart.AddMonths(3);
-                var periodLabel = $"Quý {selectedQuarter}/{selectedYear} · {rangeStart:dd/MM} đến {rangeEnd.AddDays(-1):dd/MM/yyyy}";
-
-                if (period == "month")
-                {
-                    rangeStart = new DateTime(selectedYear, selectedMonth, 1);
-                    rangeEnd = rangeStart.AddMonths(1);
-                    periodLabel = $"Tháng {selectedMonth:00}/{selectedYear} · {rangeStart:dd/MM} đến {rangeEnd.AddDays(-1):dd/MM/yyyy}";
-                }
-                else if (period == "year")
-                {
-                    rangeStart = new DateTime(selectedYear, 1, 1);
-                    rangeEnd = rangeStart.AddYears(1);
-                    periodLabel = $"Năm {selectedYear} · {rangeStart:dd/MM} đến {rangeEnd.AddDays(-1):dd/MM/yyyy}";
-                }
-                else if (period == "custom")
-                {
-                    if (productFromDate.HasValue
-                        && productToDate.HasValue
-                        && productFromDate.Value.Date <= productToDate.Value.Date)
+                var yearStart = new DateTime(selectedYear, 1, 1);
+                var yearEnd = yearStart.AddYears(1);
+                var topSellingProducts = await _context.OrderDetails.AsNoTracking()
+                    .Where(detail => detail.Order != null
+                        && completedStatuses.Contains(detail.Order.TrangThai)
+                        && detail.Product != null
+                        && detail.Order.NgayTao >= yearStart
+                        && detail.Order.NgayTao < yearEnd)
+                    .GroupBy(detail => new { detail.MaSP, detail.Product!.TenSP })
+                    .Select(group => new
                     {
-                        rangeStart = productFromDate.Value.Date;
-                        rangeEnd = productToDate.Value.Date.AddDays(1);
-                        periodLabel = $"Từ {rangeStart:dd/MM/yyyy} đến {rangeEnd.AddDays(-1):dd/MM/yyyy}";
-                    }
-                    else
+                        ProductId = group.Key.MaSP,
+                        ProductName = group.Key.TenSP,
+                        Quantity = group.Sum(detail => detail.SoLuong),
+                        Revenue = group.Sum(detail => detail.ThanhTien)
+                    })
+                    .OrderByDescending(product => product.Quantity)
+                    .ThenByDescending(product => product.Revenue)
+                    .Take(5)
+                    .ToListAsync();
+
+                var topProductIds = topSellingProducts.Select(product => product.ProductId).ToList();
+                var quarterlySalesLookup = new Dictionary<(int ProductId, int Quarter), (int Quantity, decimal Revenue)>();
+                if (topProductIds.Count > 0)
+                {
+                    var quarterlySales = await _context.OrderDetails.AsNoTracking()
+                        .Where(detail => detail.Order != null
+                            && completedStatuses.Contains(detail.Order.TrangThai)
+                            && detail.Product != null
+                            && topProductIds.Contains(detail.MaSP)
+                            && detail.Order.NgayTao >= yearStart
+                            && detail.Order.NgayTao < yearEnd)
+                        .GroupBy(detail => new
+                        {
+                            detail.MaSP,
+                            Quarter = ((detail.Order!.NgayTao.Month - 1) / 3) + 1
+                        })
+                        .Select(group => new
+                        {
+                            ProductId = group.Key.MaSP,
+                            group.Key.Quarter,
+                            Quantity = group.Sum(detail => detail.SoLuong),
+                            Revenue = group.Sum(detail => detail.ThanhTien)
+                        })
+                        .ToListAsync();
+
+                    foreach (var sales in quarterlySales)
                     {
-                        ModelState.AddModelError(string.Empty, "Vui lòng chọn khoảng ngày hợp lệ (từ ngày không lớn hơn đến ngày). Đã chuyển về quý đã chọn.");
-                        period = "quarter";
+                        quarterlySalesLookup[(sales.ProductId, sales.Quarter)] = (sales.Quantity, sales.Revenue);
                     }
                 }
 
-                viewModel.ProductRevenuePeriod = period;
-                viewModel.ProductRevenueYear = selectedYear;
-                viewModel.ProductRevenueQuarter = selectedQuarter;
-                viewModel.ProductRevenueMonth = selectedMonth;
-                viewModel.ProductRevenueFromDate = productFromDate?.Date;
-                viewModel.ProductRevenueToDate = productToDate?.Date;
-                viewModel.ProductRevenueYears = productRevenueYears;
-                viewModel.ProductRevenuePeriodLabel = periodLabel;
+                viewModel.ProductSalesYear = selectedYear;
+                viewModel.ProductSalesYears = productSalesYears;
+                viewModel.TopSellingProducts = topSellingProducts.Select(product => new DashboardTopSellingProductViewModel
+                {
+                    ProductId = product.ProductId,
+                    ProductName = product.ProductName,
+                    QuantitySold = product.Quantity,
+                    TotalRevenue = product.Revenue,
+                    QuarterlySales = Enumerable.Range(1, 4)
+                        .Select(quarter => quarterlySalesLookup.TryGetValue((product.ProductId, quarter), out var sales)
+                            ? new DashboardProductQuarterSalesViewModel
+                            {
+                                Quarter = quarter,
+                                QuantitySold = sales.Quantity,
+                                TotalRevenue = sales.Revenue
+                            }
+                            : new DashboardProductQuarterSalesViewModel { Quarter = quarter })
+                        .ToList()
+                }).ToList();
+                viewModel.ProductSalesTotalQuantity = viewModel.TopSellingProducts.Sum(product => product.QuantitySold);
+                viewModel.ProductSalesTopFiveRevenue = viewModel.TopSellingProducts.Sum(product => product.TotalRevenue);
 
                 // Cơ cấu trạng thái đơn hàng: Chuẩn hóa đồng nhất 5 trạng thái theo đúng phân hệ Quản lý đơn hàng
                 var allOrderStatuses = await _context.Orders.AsNoTracking()
@@ -248,40 +254,6 @@ namespace CoffeeShop.Areas.Admin.Controllers
                     })
                     .ToList();
 
-                var topRevenueProducts = await _context.OrderDetails.AsNoTracking()
-                    .Where(detail => detail.Order != null
-                        && detail.Order.TrangThai != OrderStatuses.Cancelled
-                        && detail.Product != null
-                        && detail.Order.NgayTao >= rangeStart
-                        && detail.Order.NgayTao < rangeEnd)
-                    .GroupBy(detail => new { detail.MaSP, detail.Product!.TenSP })
-                    .Select(group => new
-                    {
-                        ProductId = group.Key.MaSP,
-                        ProductName = group.Key.TenSP,
-                        Quantity = group.Sum(detail => detail.SoLuong),
-                        Revenue = group.Sum(detail => detail.ThanhTien)
-                    })
-                    .OrderByDescending(item => item.Revenue)
-                    .ThenByDescending(item => item.Quantity)
-                    .Take(10)
-                    .ToListAsync();
-
-                viewModel.ProductRevenueTotal = await _context.OrderDetails.AsNoTracking()
-                    .Where(detail => detail.Order != null
-                        && detail.Order.TrangThai != OrderStatuses.Cancelled
-                        && detail.Product != null
-                        && detail.Order.NgayTao >= rangeStart
-                        && detail.Order.NgayTao < rangeEnd)
-                    .SumAsync(detail => detail.ThanhTien);
-
-                viewModel.TopRevenueProducts = topRevenueProducts.Select(product => new DashboardTopRevenueProductViewModel
-                {
-                    ProductId = product.ProductId,
-                    ProductName = product.ProductName,
-                    QuantitySold = product.Quantity,
-                    TotalRevenue = product.Revenue
-                }).ToList();
             }
 
             return View(viewModel);

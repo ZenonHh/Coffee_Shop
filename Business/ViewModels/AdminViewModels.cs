@@ -13,16 +13,11 @@ namespace CoffeeShop.Business.ViewModels
         public int ActiveSurveyCount { get; set; }
 
         public List<DashboardOrderStatusViewModel> OrderStatusesList { get; set; } = new();
-        public List<DashboardTopRevenueProductViewModel> TopRevenueProducts { get; set; } = new();
-        public string ProductRevenuePeriod { get; set; } = "quarter";
-        public int ProductRevenueYear { get; set; }
-        public int ProductRevenueQuarter { get; set; }
-        public int ProductRevenueMonth { get; set; }
-        public DateTime? ProductRevenueFromDate { get; set; }
-        public DateTime? ProductRevenueToDate { get; set; }
-        public decimal ProductRevenueTotal { get; set; }
-        public List<int> ProductRevenueYears { get; set; } = new();
-        public string ProductRevenuePeriodLabel { get; set; } = string.Empty;
+        public List<DashboardTopSellingProductViewModel> TopSellingProducts { get; set; } = new();
+        public int ProductSalesYear { get; set; }
+        public List<int> ProductSalesYears { get; set; } = new();
+        public int ProductSalesTotalQuantity { get; set; }
+        public decimal ProductSalesTopFiveRevenue { get; set; }
         public List<DashboardCustomerTrendViewModel> CustomerTrend { get; set; } = new();
         public List<DashboardRatingViewModel> SatisfactionRatings { get; set; } = new();
         public decimal? AverageSatisfaction { get; set; }
@@ -57,10 +52,18 @@ namespace CoffeeShop.Business.ViewModels
         public string Color { get; set; } = string.Empty;
     }
 
-    public class DashboardTopRevenueProductViewModel
+    public class DashboardTopSellingProductViewModel
     {
         public int ProductId { get; set; }
         public string ProductName { get; set; } = string.Empty;
+        public int QuantitySold { get; set; }
+        public decimal TotalRevenue { get; set; }
+        public List<DashboardProductQuarterSalesViewModel> QuarterlySales { get; set; } = new();
+    }
+
+    public class DashboardProductQuarterSalesViewModel
+    {
+        public int Quarter { get; set; }
         public int QuantitySold { get; set; }
         public decimal TotalRevenue { get; set; }
     }

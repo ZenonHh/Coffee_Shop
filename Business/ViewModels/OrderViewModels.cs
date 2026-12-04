@@ -12,6 +12,7 @@ namespace CoffeeShop.Business.ViewModels
         public DateTime? FromDate { get; set; }
         public DateTime? ToDate { get; set; }
         public Dictionary<string, int> StatusCounts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public bool HideDetailPanel { get; set; }
         public OrderDetailViewModel? SelectedOrder { get; set; }
         public PaginationViewModel Pagination { get; set; } = new();
     }
@@ -39,6 +40,7 @@ namespace CoffeeShop.Business.ViewModels
         public int MaHD { get; set; }
         public DateTime NgayTao { get; set; }
         public string TrangThai { get; set; } = string.Empty;
+        public string? VoucherCode { get; set; }
         public string PhuongThucThanhToan { get; set; } = string.Empty;
         public string? NguoiXuLy { get; set; }
         public DateTime? NgayCapNhat { get; set; }
@@ -66,6 +68,7 @@ namespace CoffeeShop.Business.ViewModels
     public class OrderDetailLineViewModel
     {
         public string TenSP { get; set; } = string.Empty;
+        public string? HinhAnh { get; set; }
         public string KichCo { get; set; } = string.Empty;
         public int SoLuong { get; set; }
         public decimal GiaBan { get; set; }
