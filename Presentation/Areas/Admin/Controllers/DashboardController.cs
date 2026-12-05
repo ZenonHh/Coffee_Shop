@@ -102,8 +102,13 @@ namespace CoffeeShop.Areas.Admin.Controllers
 
             if (User.IsInRole("Admin"))
             {
+                var completedStatusesForRevenue = new[] { OrderStatuses.Completed, OrderStatuses.LegacyCompleted };
+                var revenueYearStart = new DateTime(today.Year, 1, 1);
+                var revenueYearEnd = revenueYearStart.AddYears(1);
                 viewModel.TotalRevenue = await _context.Orders
-                    .Where(order => order.TrangThai != OrderStatuses.Cancelled)
+                    .Where(order => completedStatusesForRevenue.Contains(order.TrangThai)
+                        && order.NgayTao >= revenueYearStart
+                        && order.NgayTao < revenueYearEnd)
                     .SumAsync(order => order.TongTien);
                 viewModel.PendingOrderCount = await _context.Orders.CountAsync(order =>
                     order.TrangThai == OrderStatuses.WaitingForConfirmation);

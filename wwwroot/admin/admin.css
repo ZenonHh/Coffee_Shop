@@ -3731,6 +3731,34 @@ body {
 }
 
 .statistics-page-heading {
+  margin-bottom: 20px;
+}
+
+.statistics-invoice-summary {
+  margin: 0;
+  padding: 14px 18px;
+  border-bottom: 1px solid #ece6df;
+  background: #fff;
+}
+
+.statistics-invoice-summary > [class*="col-"] {
+  padding: 6px;
+}
+
+.statistics-invoice-summary .stat-card {
+  min-height: 112px;
+  padding: 14px 16px;
+}
+
+.statistics-invoice-summary .stat-value {
+  font-size: 22px;
+}
+
+.statistics-invoice-summary .stat-foot {
+  color: #74695e;
+}
+
+.statistics-page-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3893,6 +3921,108 @@ body {
   border-bottom: 0;
 }
 
+.statistics-period-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 4px;
+  border: 1px solid #ded7cf;
+  border-radius: 8px;
+  background: #f7f3ef;
+}
+
+.statistics-period-switch button {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #62574c;
+  font: inherit;
+  font-weight: 600;
+}
+
+.statistics-period-switch button.active {
+  background: #6f4e37;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(40, 37, 31, .15);
+}
+
+.statistics-period-switch button:focus-visible {
+  outline: 2px solid #c49b63;
+  outline-offset: 2px;
+}
+
+.statistics-finance-chart {
+  position: relative;
+  min-height: 320px;
+  height: 100%;
+}
+
+.invoice-daily-chart {
+  height: 300px;
+  margin: 20px 24px;
+}
+
+.statistics-product-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.statistics-product-filters label {
+  margin: 0;
+  color: #62574c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.statistics-product-filters .form-control {
+  min-width: 130px;
+}
+
+.statistics-date-display {
+  min-width: 130px;
+}
+
+.statistics-finance-table,
+#finance-products .data-table {
+  font-size: 13px;
+}
+
+.statistics-finance-table th,
+#finance-products .data-table th,
+.statistics-finance-table td,
+#finance-products .data-table td {
+  white-space: nowrap;
+}
+
+.statistics-number.is-zero {
+  color: #aaa39b;
+  font-weight: 400;
+}
+
+.statistics-finance-table th:not(:first-child) {
+  text-align: right;
+}
+
+@media (max-width: 767px) {
+  .statistics-product-filters {
+    width: 100%;
+  }
+
+  .statistics-finance-chart {
+    min-height: 280px;
+  }
+
+  .statistics-period-switch button {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+}
+
 .statistics-product-row small {
   color: #62574c;
 }
@@ -3995,6 +4125,232 @@ body {
   color: #4d3528;
   font-size: 12px;
   font-weight: 600;
+}
+
+.statistics-filter {
+  position: static;
+  padding: 14px 18px;
+}
+
+.statistics-filter-form {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.statistics-filter-form .form-group {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.statistics-filter-form > .finance-year-field {
+  flex: 0 0 150px;
+  max-width: 150px;
+}
+
+.statistics-filter-form > .finance-period-field {
+  flex: 1 1 380px;
+  max-width: 440px;
+}
+
+.statistics-filter-form .finance-custom-field {
+  flex: 0 1 170px;
+  max-width: 190px;
+}
+
+.statistics-filter-form label {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.statistics-filter-form .form-control {
+  height: 36px;
+  margin-top: 0;
+  font-size: 13px;
+}
+
+.statistics-filter-form .statistics-date-display {
+  min-width: 130px;
+}
+
+.statistics-filter-form ~ p {
+  display: none;
+}
+
+.statistics-finance-tabs {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.statistics-finance-tabs .admin-tab {
+  min-height: 34px;
+  padding: 7px 14px;
+  border: 1px solid #e8dfd5;
+  border-radius: 999px;
+  background: #fff;
+  color: #6b5b4c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.statistics-finance-tabs .admin-tab.active {
+  border-color: #6f4e37;
+  background: #6f4e37;
+  color: #fff;
+}
+
+.statistics-summary-cards .stat-card {
+  min-height: 116px;
+  padding: 16px 18px;
+}
+
+.statistics-summary-cards .stat-foot {
+  line-height: 1.4;
+}
+
+.statistics-stat-name {
+  overflow: hidden;
+  font-size: 20px !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#finance-periods .row,
+#finance-staff .row,
+#finance-products .row {
+  margin-right: 0;
+  margin-left: 0;
+}
+
+#finance-periods .row > [class*="col-"],
+#finance-staff .row > [class*="col-"],
+#finance-products .row > [class*="col-"] {
+  padding-right: 12px;
+  padding-left: 12px;
+}
+
+#finance-periods .table-scroll,
+#finance-staff .table-scroll,
+#finance-products .table-scroll {
+  border: 0;
+  border-top: 1px solid #f1efec;
+  border-radius: 0;
+}
+
+.statistics-finance-table th,
+.statistics-finance-table td,
+#finance-products .data-table th,
+#finance-products .data-table td {
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.statistics-finance-table th:first-child,
+.statistics-finance-table td:first-child,
+#finance-products .data-table th:first-child,
+#finance-products .data-table td:first-child {
+  text-align: left;
+}
+
+.statistics-finance-table th:last-child,
+.statistics-finance-table td:last-child,
+#finance-products .data-table th:last-child,
+#finance-products .data-table td:last-child {
+  text-align: right;
+}
+
+.statistics-finance-table tbody th,
+#finance-products .data-table tbody th {
+  background: transparent;
+}
+
+.statistics-finance-table tbody tr:last-child,
+.statistics-finance-table tfoot tr,
+#finance-products .data-table tfoot tr {
+  border-top: 2px solid #d9cbbd;
+  font-weight: 700;
+}
+
+.statistics-finance-chart {
+  height: 330px;
+  min-height: 0;
+  padding: 8px 6px 4px;
+}
+
+.invoice-daily-chart {
+  height: 300px;
+}
+
+.statistics-product-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 140px;
+}
+
+.statistics-product-filter-group label {
+  color: #62574c;
+  font-size: 11px;
+}
+
+.statistics-product-filter-group .form-control {
+  min-width: 140px;
+}
+
+.statistics-unassigned-note {
+  padding: 11px 15px;
+  border-top: 1px solid #e9e1d8;
+  background: #faf8f5;
+  color: #74695e;
+  font-size: 12px;
+}
+
+.statistics-money,
+.statistics-invoice-summary {
+  color: #4d3528 !important;
+}
+
+.statistics-invoice-sort-form .form-group {
+  margin-bottom: 0;
+}
+
+#finance-invoices .data-table th:last-child,
+#finance-invoices .data-table td:last-child,
+#finance-invoices tfoot td:last-child {
+  text-align: right;
+}
+
+#finance-invoices .data-table tbody tr:hover {
+  background: #fbf8f4;
+}
+
+@media (max-width: 991px) {
+  .statistics-filter {
+    position: static;
+  }
+
+  .statistics-filter-form {
+    flex-wrap: wrap;
+  }
+
+  .statistics-filter-form > .finance-year-field,
+  .statistics-filter-form > .finance-period-field,
+  .statistics-filter-form .finance-custom-field {
+    flex: 1 1 220px;
+    max-width: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .statistics-finance-chart {
+    height: 320px;
+  }
+
+  .statistics-summary-cards .stat-card {
+    min-height: 0;
+  }
 }
 
 .customer-detail-list {
@@ -4537,5 +4893,204 @@ body {
 
   .purchase-detail-card {
     padding: 14px;
+  }
+}
+
+.statistics-product-panel .panel-heading {
+  align-items: center;
+  padding: 18px 24px 12px;
+}
+
+.statistics-product-panel .panel-heading h2 {
+  margin-bottom: 4px;
+  color: #44372d;
+  font-size: 20px;
+}
+
+.statistics-product-panel .panel-heading p {
+  margin: 0;
+  color: #81766d;
+  font-size: 12px;
+}
+
+.statistics-product-filters {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.statistics-product-filters .statistics-product-filter-group {
+  min-width: 105px;
+}
+
+.statistics-product-filters .statistics-product-filter-group:nth-of-type(2) {
+  min-width: 145px;
+}
+
+.statistics-product-filters .statistics-product-filter-group label {
+  margin-bottom: 4px;
+  color: #6f6258;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.statistics-product-filters .form-control {
+  min-height: 34px;
+  height: 34px;
+  padding: 5px 9px;
+  border-color: #ded3c8;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.statistics-product-apply {
+  min-height: 34px;
+  padding: 6px 13px;
+  color: #6f4e37;
+  font-size: 12px;
+}
+
+.dashboard-product-report-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.dashboard-product-report-table-wrap {
+  overflow-x: auto;
+}
+
+.dashboard-product-report-table {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.dashboard-product-report-table thead th {
+  background: #f6f8fa;
+  border-top: 0;
+  color: #505b66;
+  font-size: 11px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dashboard-product-report-table th,
+.dashboard-product-report-table td {
+  padding: 12px 8px;
+  vertical-align: middle;
+  font-size: 12px;
+}
+
+.dashboard-product-report-table .dashboard-product-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dashboard-product-report-table .dashboard-product-name {
+  display: inline-block;
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dashboard-product-report-table .dashboard-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #62574e;
+  font-weight: 600;
+}
+
+.dashboard-product-report-table .dashboard-rank.is-top {
+  background: #f3e5d4;
+  color: #6f4e37;
+  font-weight: 700;
+}
+
+.dashboard-product-rank-meta {
+  display: block;
+  margin-top: 3px;
+  padding-left: 30px;
+  color: #6c757d;
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.dashboard-product-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 14px;
+}
+
+.dashboard-product-summary-item {
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: #eff8fc;
+}
+
+.dashboard-product-summary-item.is-revenue {
+  background: #fff3f1;
+}
+
+.dashboard-product-summary-item span {
+  display: block;
+  color: #68737d;
+  font-size: 12px;
+}
+
+.dashboard-product-summary-item strong {
+  display: block;
+  margin-top: 2px;
+  color: #0876a7;
+  font-size: 21px;
+}
+
+.dashboard-product-summary-item.is-revenue strong {
+  color: #b33016;
+}
+
+.dashboard-product-sales-chart {
+  position: relative;
+  width: 100%;
+  height: 330px;
+}
+
+@media (max-width: 991px) {
+  .statistics-product-panel .panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .statistics-product-filters {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 767px) {
+  .dashboard-product-report-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .dashboard-product-sales-chart {
+    height: 300px;
   }
 }

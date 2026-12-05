@@ -301,7 +301,7 @@
                         <i class="fas fa-money-bill-wave opacity-50 dashboard-card-revenue-icon" aria-hidden="true"></i>
                     </div>
                     <h3 class="font-weight-bold mb-0">@Model.TotalRevenue.ToString("N0") đ</h3>
-                    <small class="dashboard-card-foot">Toàn thời gian · không gồm đơn hủy</small>
+                    <small class="dashboard-card-foot">Năm @DateTime.Today.Year · chỉ đơn Hoàn thành</small>
                 </div>
             </a>
         </div>
@@ -410,7 +410,7 @@
                                                 <th>Sản phẩm</th>
                                                 @for (var quarter = 1; quarter <= 4; quarter++)
                                                 {
-                                                    <th class="text-right">Q@quarter</th>
+                                                    <th class="text-right">Q@(quarter)</th>
                                                 }
                                                 <th class="text-right">Tổng cộng</th>
                                             </tr>
@@ -428,9 +428,9 @@
                                                     </td>
                                                     @foreach (var quarter in product.QuarterlySales)
                                                     {
-                                                        <td class="text-right text-nowrap">@quarter.TotalRevenue.ToString("N0") đ</td>
+                                                        <td class="text-right text-nowrap @(quarter.TotalRevenue == 0 ? "text-muted" : "")">@(quarter.TotalRevenue == 0 ? "—" : quarter.TotalRevenue.ToString("N0") + " đ")</td>
                                                     }
-                                                    <td class="text-right text-nowrap font-weight-bold">@product.TotalRevenue.ToString("N0") đ</td>
+                                                    <td class="text-right text-nowrap font-weight-bold @(product.TotalRevenue == 0 ? "text-muted" : "")">@(product.TotalRevenue == 0 ? "—" : product.TotalRevenue.ToString("N0") + " đ")</td>
                                                 </tr>
                                             }
                                         </tbody>

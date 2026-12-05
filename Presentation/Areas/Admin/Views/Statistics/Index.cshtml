@@ -1,11 +1,10 @@
 @model CoffeeShop.Business.ViewModels.CrmStatisticsViewModel
 @using System.Text.Json
+@using CoffeeShop.Business.Services
 @{
     ViewData["Title"] = "Thống kê";
     var fromDate = Model.FromDate.ToString("yyyy-MM-dd");
     var toDate = Model.ToDate.ToString("yyyy-MM-dd");
-    var invFromDate = Model.InvoiceFromDate.ToString("yyyy-MM-dd");
-    var invToDate = Model.InvoiceToDate.ToString("yyyy-MM-dd");
     var feedbackRate = Model.TotalCustomers == 0 ? 0
         : Model.RespondedCustomerCount * 100d / Model.TotalCustomers;
 
@@ -15,13 +14,44 @@
     var ratingsJson = JsonSerializer.Serialize(Model.Ratings);
     var monthlyRatingsJson = JsonSerializer.Serialize(Model.MonthlyRatings);
     var surveysJson = JsonSerializer.Serialize(Model.Surveys);
+    var productPeriodColumns = Model.Period == "custom"
+        ? new List<string> { "Khoảng thời gian" }
+        : Model.FinancePeriod == "month"
+            ? Enumerable.Range(1, 12).Select(month => $"T{month}").ToList()
+            : Model.FinancePeriod == "year"
+                ? Enumerable.Range(Math.Max(2000, Model.FinanceYear - 2), Model.FinanceYear - Math.Max(2000, Model.FinanceYear - 2) + 1).Select(reportYear => reportYear.ToString()).ToList()
+                : Enumerable.Range(1, 4).Select(quarter => $"Q{quarter}").ToList();
+    var productPeriodKeys = Model.Period == "custom"
+        ? new List<int> { 0 }
+        : Model.FinancePeriod == "month"
+            ? Enumerable.Range(1, 12).ToList()
+            : Model.FinancePeriod == "year"
+                ? Enumerable.Range(Math.Max(2000, Model.FinanceYear - 2), Model.FinanceYear - Math.Max(2000, Model.FinanceYear - 2) + 1).ToList()
+                : Enumerable.Range(1, 4).ToList();
+    var productPivot = StatisticsTableBuilder.Pivot(Model.StatisticsRows, productPeriodColumns);
+    var productPeriodColumnsJson = JsonSerializer.Serialize(productPeriodColumns);
+    var productQuantityStatisticsJson = JsonSerializer.Serialize(Model.ProductQuarterRevenue.Select(product => new
+    {
+        product.Name,
+        Values = productPeriodKeys.Select(period => product.QuantityByQuarter.GetValueOrDefault(period))
+    }));
+    var productTopFiveQuantity = Model.ProductQuarterRevenue.Sum(product => product.QuantityByQuarter.Values.Sum());
+    var productTopFiveRevenue = Model.ProductQuarterRevenue.Sum(product => product.Total);
+    var financePeriodsJson = JsonSerializer.Serialize(Model.FinancialPeriods);
+    var staffStatisticsJson = JsonSerializer.Serialize(Model.StaffRevenue);
+    var staffYearsJson = JsonSerializer.Serialize(Model.StaffReportYears);
+    var invoiceDailyJson = JsonSerializer.Serialize(Model.InvoiceDailyRevenue);
     var currentYear = DateTime.Today.Year;
+    Func<decimal, bool, string> displayNumber = (value, currency) => value == 0
+        ? "—"
+        : currency ? $"{value:N0} đ" : value.ToString("N0");
     var financePeriodLabel = Model.FinancePeriod switch
     {
         "month" => "tháng",
         "year" => "năm",
         _ => "quý"
     };
+    var productPeriodLabel = Model.Period == "custom" ? "khoảng ngày" : financePeriodLabel;
 }
 
 <div class="page-heading statistics-page-heading">
@@ -32,9 +62,9 @@
     @if (Model.RangeIsValid)
     {
         <div class="statistics-export-actions">
-            <button type="button" class="button button-primary" data-toggle="modal" data-target="#invoicePrintPreviewModal">
-                <i class="fas fa-file-invoice mr-2" aria-hidden="true"></i> Xem trước báo cáo &amp; Xuất file
-            </button>
+            <a class="button button-outline" asp-action="ExportExcel" asp-route-tab="@Model.Tab" asp-route-period="@Model.Period" asp-route-fromDate="@fromDate" asp-route-toDate="@toDate" asp-route-year="@Model.FinanceYear" asp-route-financePeriod="@Model.FinancePeriod" asp-route-invoiceSortOrder="@Model.InvoiceSortOrder" asp-route-productMetric="@Model.ProductValueMode" asp-route-productCategory="@Model.ProductCategory"><i class="fas fa-file-excel" aria-hidden="true"></i> Xuất Excel</a>
+            <a class="button button-outline" asp-action="ExportPdf" asp-route-tab="@Model.Tab" asp-route-period="@Model.Period" asp-route-fromDate="@fromDate" asp-route-toDate="@toDate" asp-route-year="@Model.FinanceYear" asp-route-financePeriod="@Model.FinancePeriod" asp-route-invoiceSortOrder="@Model.InvoiceSortOrder" asp-route-productMetric="@Model.ProductValueMode" asp-route-productCategory="@Model.ProductCategory"><i class="fas fa-file-pdf" aria-hidden="true"></i> Xuất PDF</a>
+            <button type="button" class="button button-primary" data-toggle="modal" data-target="#invoicePrintPreviewModal"><i class="fas fa-print" aria-hidden="true"></i> In</button>
         </div>
     }
 </div>
@@ -42,37 +72,38 @@
 <section class="panel statistics-filter mb-4">
     @if (Model.Tab == "finance")
     {
-        <form asp-action="Index" method="get" class="form-row align-items-end">
+        <form asp-action="Index" method="get" class="form-row align-items-end statistics-filter-form">
             <input type="hidden" name="tab" value="finance" />
-            <div class="form-group col-lg-3 col-md-4">
-                <label for="financeMode">Chế độ xem</label>
-                <select id="financeMode" name="period" class="form-control" onchange="toggleFinanceFilterMode(this.value)">
-                    <option value="quarter" selected="@(Model.Period != "custom")">Theo năm &amp; kỳ</option>
-                    <option value="custom" selected="@(Model.Period == "custom")">Theo khoảng ngày (Từ A đến B)</option>
-                </select>
-            </div>
-            <div class="form-group col-lg-3 col-md-4 finance-year-field" style="@(Model.Period == "custom" ? "display:none;" : "")">
+            <input type="hidden" name="financeSection" value="@Model.FinanceSection" />
+            <input type="hidden" id="financeMode" name="period" value="@(Model.Period == "custom" ? "custom" : "quarter")" />
+            <div class="form-group col-lg-2 col-md-4 finance-year-field">
                 <label for="year">Năm thống kê</label>
-                <input id="year" name="year" type="number" class="form-control" min="2000" max="@currentYear" value="@Model.FinanceYear" />
-            </div>
-            <div class="form-group col-lg-3 col-md-4 finance-year-field" style="@(Model.Period == "custom" ? "display:none;" : "")">
-                <label for="financePeriod">Xem theo</label>
-                <select id="financePeriod" name="financePeriod" class="form-control">
-                    <option value="month" selected="@(Model.FinancePeriod == "month")">Tháng</option>
-                    <option value="quarter" selected="@(Model.FinancePeriod == "quarter")">Quý</option>
-                    <option value="year" selected="@(Model.FinancePeriod == "year")">Năm</option>
+                <select id="year" name="year" class="form-control">
+                    @for (var reportYear = currentYear; reportYear >= 2000; reportYear--)
+                    {
+                        <option value="@reportYear" selected="@(Model.FinanceYear == reportYear)">@reportYear</option>
+                    }
                 </select>
             </div>
-            <div class="form-group col-lg-3 col-md-4 finance-custom-field" style="@(Model.Period != "custom" ? "display:none;" : "")">
-                <label for="finFromDate">Từ ngày (A)</label>
-                <input id="finFromDate" name="fromDate" type="date" class="form-control" value="@fromDate" />
+            <div class="form-group col-lg-5 col-md-8 finance-period-field">
+                <label>Kỳ thống kê</label>
+                <input type="hidden" id="financePeriod" name="financePeriod" value="@Model.FinancePeriod" />
+                <div class="statistics-period-switch" role="group" aria-label="Kỳ thống kê">
+                    <button type="button" data-period="month" class="@(Model.Period != "custom" && Model.FinancePeriod == "month" ? "active" : "")">Tháng</button>
+                    <button type="button" data-period="quarter" class="@(Model.Period != "custom" && Model.FinancePeriod == "quarter" ? "active" : "")">Quý</button>
+                    <button type="button" data-period="year" class="@(Model.Period != "custom" && Model.FinancePeriod == "year" ? "active" : "")">Năm</button>
+                    <button type="button" data-period="custom" class="@(Model.Period == "custom" ? "active" : "")">Tùy chọn</button>
+                </div>
             </div>
-            <div class="form-group col-lg-3 col-md-4 finance-custom-field" style="@(Model.Period != "custom" ? "display:none;" : "")">
-                <label for="finToDate">Đến ngày (B)</label>
-                <input id="finToDate" name="toDate" type="date" class="form-control" value="@toDate" />
+            <div class="form-group col-lg-2 col-md-4 finance-custom-field" style="@(Model.Period != "custom" ? "display:none;" : "")">
+                <label for="finFromDisplay">Từ ngày (A)</label>
+                <input id="finFromDisplay" type="text" class="form-control statistics-date-display" value="@Model.FromDate.ToString("dd/MM/yyyy")" placeholder="dd/mm/yyyy" inputmode="numeric" pattern="[0-3][0-9]/[0-1][0-9]/[0-9]{4}" />
+                <input id="finFromDate" name="fromDate" type="hidden" value="@fromDate" />
             </div>
-            <div class="form-group col-lg-3 col-md-4">
-                <button type="submit" class="button button-primary">Áp dụng</button>
+            <div class="form-group col-lg-2 col-md-4 finance-custom-field" style="@(Model.Period != "custom" ? "display:none;" : "")">
+                <label for="finToDisplay">Đến ngày (B)</label>
+                <input id="finToDisplay" type="text" class="form-control statistics-date-display" value="@Model.ToDate.ToString("dd/MM/yyyy")" placeholder="dd/mm/yyyy" inputmode="numeric" pattern="[0-3][0-9]/[0-1][0-9]/[0-9]{4}" />
+                <input id="finToDate" name="toDate" type="hidden" value="@toDate" />
             </div>
         </form>
         @if (Model.Period == "custom")
@@ -139,157 +170,339 @@ else
 
 @if (Model.Tab == "finance")
 {
-    <div class="row mb-3">
+    <nav class="admin-tabs statistics-tabs statistics-finance-tabs mb-4" aria-label="Thẻ thống kê doanh thu">
+        <a class="admin-tab @(Model.FinanceSection == "periods" ? "active" : "")" asp-action="Index" asp-route-tab="finance" asp-route-financeSection="periods" asp-route-year="@Model.FinanceYear" asp-route-period="@Model.Period" asp-route-fromDate="@fromDate" asp-route-toDate="@toDate" asp-route-financePeriod="@Model.FinancePeriod">Thu – chi – lợi nhuận</a>
+        <a class="admin-tab @(Model.FinanceSection == "staff" ? "active" : "")" asp-action="Index" asp-route-tab="finance" asp-route-financeSection="staff" asp-route-year="@Model.FinanceYear" asp-route-period="@Model.Period" asp-route-fromDate="@fromDate" asp-route-toDate="@toDate" asp-route-financePeriod="@Model.FinancePeriod">Theo nhân viên</a>
+        <a class="admin-tab @(Model.FinanceSection == "products" ? "active" : "")" asp-action="Index" asp-route-tab="finance" asp-route-financeSection="products" asp-route-year="@Model.FinanceYear" asp-route-period="@Model.Period" asp-route-fromDate="@fromDate" asp-route-toDate="@toDate" asp-route-financePeriod="@Model.FinancePeriod" asp-route-productMetric="@Model.ProductValueMode" asp-route-productCategory="@Model.ProductCategory">Theo sản phẩm</a>
+        <a class="admin-tab @(Model.FinanceSection == "invoices" ? "active" : "")" asp-action="Index" asp-route-tab="finance" asp-route-financeSection="invoices" asp-route-year="@Model.FinanceYear" asp-route-period="@Model.Period" asp-route-fromDate="@fromDate" asp-route-toDate="@toDate" asp-route-financePeriod="@Model.FinancePeriod">Hóa đơn A → B</a>
+    </nav>
+
+    @if (Model.FinanceSection == "periods")
+    {
+    <div class="row mb-3 statistics-summary-cards">
         <div class="col-md-4 mb-3">
-            <a class="stat-card h-100 statistics-summary-link" href="#finance-periods">
-                <div class="stat-top">DOANH THU HÓA ĐƠN HOÀN THÀNH</div>
-                <div class="stat-value">@Model.TotalCompletedRevenue.ToString("N0") ₫</div>
-                <div class="stat-foot">@Model.CompletedInvoiceCount hóa đơn trong năm @Model.FinanceYear</div>
-            </a>
+            <section class="stat-card h-100">
+                <div class="stat-top">TỔNG DOANH THU</div>
+                <div class="stat-value">@displayNumber(Model.TotalCompletedRevenue, true)</div>
+                @if (Model.HasPreviousRevenueData)
+                {
+                    var revenueChange = Model.TotalCompletedRevenue - Model.PreviousRevenue;
+                    <div class="stat-foot @(revenueChange < 0 ? "text-danger" : "text-success")">@Model.CompletedInvoiceCount đơn Hoàn thành · @(revenueChange >= 0 ? "+" : "")@displayNumber(revenueChange, true) so với kỳ trước</div>
+                }
+                else
+                {
+                    <div class="stat-foot">Chưa có kỳ trước để so sánh · @Model.CompletedInvoiceCount đơn Hoàn thành</div>
+                }
+            </section>
         </div>
         <div class="col-md-4 mb-3">
-            <a class="stat-card h-100 statistics-summary-link" href="#finance-periods">
+            <section class="stat-card h-100">
                 <div class="stat-top">CHI PHÍ PHIẾU NHẬP ĐÃ DUYỆT</div>
-                <div class="stat-value">@Model.TotalApprovedPurchases.ToString("N0") ₫</div>
-                <div class="stat-foot">Tính theo ngày duyệt phiếu nhập</div>
-            </a>
+                <div class="stat-value">@displayNumber(Model.TotalApprovedPurchases, true)</div>
+                @if (Model.HasPreviousPurchaseData)
+                {
+                    var purchaseChange = Model.TotalApprovedPurchases - Model.PreviousPurchases;
+                    <div class="stat-foot text-muted">Phiếu nhập đã duyệt · @(purchaseChange >= 0 ? "+" : "")@displayNumber(purchaseChange, true) so với kỳ trước</div>
+                }
+                else
+                {
+                    <div class="stat-foot">Chưa có kỳ trước để so sánh</div>
+                }
+            </section>
         </div>
         <div class="col-md-4 mb-3">
-            <a class="stat-card h-100 statistics-summary-link" href="#finance-periods">
-                <div class="stat-top">CHÊNH LỆCH THU - CHI NHẬP HÀNG</div>
-                <div class="stat-value">@Model.RevenueMinusPurchases.ToString("N0") ₫</div>
-                <div class="stat-foot">Doanh thu trừ chi phí nhập hàng</div>
-            </a>
+            <section class="stat-card h-100">
+                <div class="stat-top">LỢI NHUẬN (THU − CHI)</div>
+                <div class="stat-value @(Model.RevenueMinusPurchases < 0 ? "text-danger" : "text-success")">@displayNumber(Model.RevenueMinusPurchases, true)</div>
+                @if (Model.HasPreviousPeriodData)
+                {
+                    var profitChange = Model.RevenueMinusPurchases - Model.PreviousDifference;
+                    <div class="stat-foot @(profitChange < 0 ? "text-danger" : "text-success")">@(profitChange >= 0 ? "+" : "")@displayNumber(profitChange, true) so với kỳ trước</div>
+                }
+                else
+                {
+                    <div class="stat-foot">Chưa có kỳ trước để so sánh</div>
+                }
+            </section>
         </div>
     </div>
-
-    <section id="finance-periods" class="panel table-panel mb-4">
+    }
+    else if (Model.FinanceSection == "staff")
+    {
+        var assignedStaffRevenue = Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").Sum(staff => staff.Total);
+        <div class="row mb-3 statistics-summary-cards">
+            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">DOANH THU ĐÃ GÁN NHÂN VIÊN</div><div class="stat-value">@displayNumber(assignedStaffRevenue, true)</div><div class="stat-foot">Đơn hoàn thành trong kỳ chọn</div></section></div>
+            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">NHÂN VIÊN DOANH THU CAO NHẤT</div><div class="stat-value statistics-stat-name">@Model.TopStaffName</div><div class="stat-foot">@displayNumber(Model.TopStaffRevenue, true)</div></section></div>
+            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">CHƯA GÁN NHÂN VIÊN</div><div class="stat-value">@displayNumber(Model.UnassignedStaffRevenue, true)</div><div class="stat-foot">@Model.UnassignedStaffRevenuePercentage.ToString("N1")% doanh thu nhân viên</div></section></div>
+        </div>
+    }
+    @if (Model.FinanceSection == "periods")
+    {
+    var totalPeriodRevenue = Model.FinancialPeriods.Sum(item => item.Revenue);
+    var totalPeriodPurchases = Model.FinancialPeriods.Sum(item => item.Purchases);
+    <section id="finance-periods" class="panel table-panel mb-4 statistics-product-panel">
         <div class="panel-heading table-heading">
             <div>
-                <h2>Doanh thu, chi phí và chênh lệch theo @financePeriodLabel</h2>
+                <h2><i class="fas fa-chart-line mr-2"></i>Doanh thu, chi phí và chênh lệch theo @financePeriodLabel</h2>
                 <p>Chỉ tính hóa đơn hoàn thành và phiếu nhập đã duyệt.@(Model.FinancePeriod == "year" ? " Bảng năm so sánh ba năm tính đến năm đã chọn." : "")</p>
             </div>
         </div>
-        <div class="table-scroll">
-            <table class="data-table admin-data-table">
-                <thead>
-                    <tr>
-                        <th>Chỉ tiêu</th>
-                        @foreach (var financialPeriod in Model.FinancialPeriods)
-                        {
-                            <th>@financialPeriod.Label</th>
-                        }
-                        <th>@Model.FinanceTotalLabel</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <th>Doanh thu</th>
-                        @foreach (var financialPeriod in Model.FinancialPeriods) { <td>@financialPeriod.Revenue.ToString("N0") ₫</td> }
-                        <td><strong>@Model.FinancialPeriods.Sum(item => item.Revenue).ToString("N0") ₫</strong></td>
-                    </tr>
-                    <tr>
-                        <th>Chi phí nhập hàng</th>
-                        @foreach (var financialPeriod in Model.FinancialPeriods) { <td>@financialPeriod.Purchases.ToString("N0") ₫</td> }
-                        <td><strong>@Model.FinancialPeriods.Sum(item => item.Purchases).ToString("N0") ₫</strong></td>
-                    </tr>
-                    <tr>
-                        <th>Chênh lệch thu - chi</th>
-                        @foreach (var financialPeriod in Model.FinancialPeriods) { <td>@financialPeriod.Difference.ToString("N0") ₫</td> }
-                        <td><strong>@Model.FinancialPeriods.Sum(item => item.Difference).ToString("N0") ₫</strong></td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <p class="muted-cell mt-3 mb-0">Đây là chênh lệch giữa doanh thu hóa đơn và tiền nhập hàng, chưa phải lợi nhuận kế toán (chưa trừ các chi phí vận hành khác).</p>
-    </section>
-
-    <section id="finance-staff" class="panel table-panel mb-4">
-        <div class="panel-heading table-heading">
+        <div class="dashboard-product-report-grid mt-4">
             <div>
-                <h2>Doanh thu theo nhân viên và năm</h2>
-                <p>Ghi nhận nhân viên đầu tiên xác nhận đơn hàng; doanh thu chưa được gán nhân viên được thể hiện riêng.</p>
+                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                    <h6 class="mb-0 font-weight-bold text-dark">Bảng tổng hợp theo @financePeriodLabel</h6>
+                    <span class="small text-muted">@Model.FinancialPeriods.Count kỳ</span>
+                </div>
+                <div class="dashboard-product-report-table-wrap">
+                    <table class="table table-hover dashboard-product-report-table statistics-finance-table">
+                        <thead>
+                            <tr>
+                                <th>Chỉ tiêu</th>
+                                @foreach (var financialPeriod in Model.FinancialPeriods)
+                                {
+                                    <th class="text-right">@financialPeriod.Label</th>
+                                }
+                                <th class="text-right">@Model.FinanceTotalLabel</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th>Doanh thu</th>
+                                @foreach (var financialPeriod in Model.FinancialPeriods) { <td class="text-right statistics-number @(financialPeriod.Revenue == 0 ? "is-zero" : "")">@displayNumber(financialPeriod.Revenue, true)</td> }
+                                <td class="text-right"><strong>@displayNumber(totalPeriodRevenue, true)</strong></td>
+                            </tr>
+                            <tr>
+                                <th>Chi phí nhập hàng</th>
+                                @foreach (var financialPeriod in Model.FinancialPeriods) { <td class="text-right statistics-number @(financialPeriod.Purchases == 0 ? "is-zero" : "")">@displayNumber(financialPeriod.Purchases, true)</td> }
+                                <td class="text-right"><strong>@displayNumber(totalPeriodPurchases, true)</strong></td>
+                            </tr>
+                            <tr>
+                                <th>Chênh lệch thu - chi</th>
+                                @foreach (var financialPeriod in Model.FinancialPeriods) { <td class="text-right statistics-number @(financialPeriod.Difference == 0 ? "is-zero" : "")">@displayNumber(financialPeriod.Difference, true)</td> }
+                                <td class="text-right"><strong>@displayNumber(Model.FinancialPeriods.Sum(item => item.Difference), true)</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div>
+                <h6 class="font-weight-bold mb-0">Biểu đồ thu – chi – lợi nhuận</h6>
+                <div class="text-danger small font-weight-bold">Đơn Hoàn thành &amp; phiếu nhập đã duyệt</div>
+                <div class="dashboard-product-summary">
+                    <div class="dashboard-product-summary-item">
+                        <span>Tổng thu</span>
+                        <strong>@displayNumber(totalPeriodRevenue, true)</strong>
+                    </div>
+                    <div class="dashboard-product-summary-item is-revenue">
+                        <span>Tổng chi nhập hàng</span>
+                        <strong>@displayNumber(totalPeriodPurchases, true)</strong>
+                    </div>
+                </div>
+                <div class="dashboard-product-sales-chart">
+                    <canvas id="financePeriodsChart" aria-label="Biểu đồ thu chi lợi nhuận"></canvas>
+                </div>
+                <div class="text-center small text-muted mt-2">Thu – chi – lợi nhuận · @(Model.Period == "custom" ? $"{Model.FromDate:dd/MM/yyyy} – {Model.ToDate:dd/MM/yyyy}" : $"năm {Model.FinanceYear}")</div>
             </div>
         </div>
-        <div class="table-scroll">
-            <table class="data-table admin-data-table">
-                <thead>
-                    <tr><th>Nhân viên</th>@foreach (var reportYear in Model.StaffReportYears) { <th>@reportYear</th> }<th>Tổng</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var staff in Model.StaffRevenue)
-                    {
-                        <tr>
-                            <th>@staff.Name</th>
-                            @foreach (var reportYear in Model.StaffReportYears)
-                            {
-                                <td>@staff.RevenueByYear.GetValueOrDefault(reportYear).ToString("N0") ₫</td>
-                            }
-                            <td><strong>@staff.Total.ToString("N0") ₫</strong></td>
-                        </tr>
-                    }
-                    <tr>
-                        <th>Tổng nhân viên</th>
-                        @foreach (var reportYear in Model.StaffReportYears)
-                        {
-                            <td><strong>@Model.StaffRevenue.Sum(staff => staff.RevenueByYear.GetValueOrDefault(reportYear)).ToString("N0") ₫</strong></td>
-                        }
-                        <td><strong>@Model.StaffRevenue.Sum(staff => staff.Total).ToString("N0") ₫</strong></td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <p class="muted-cell mt-3 mb-0">Doanh thu là đơn Hoàn thành; chi phí là phiếu nhập đã duyệt; bỏ đơn hủy. Lợi nhuận = thu − chi nhập hàng, chưa trừ chi phí vận hành.</p>
     </section>
+    }
 
-    <section id="finance-products" class="panel table-panel mb-4">
+    @if (Model.FinanceSection == "staff")
+    {
+    var assignedStaffList = Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").ToList();
+    var assignedStaffTotal = assignedStaffList.Sum(staff => staff.Total);
+    <section id="finance-staff" class="panel table-panel mb-4 statistics-product-panel">
         <div class="panel-heading table-heading">
             <div>
-                <h2>Doanh thu theo sản phẩm và quý</h2>
-                <p>Tính theo thành tiền chi tiết sản phẩm của hóa đơn hoàn thành trong năm @Model.FinanceYear.</p>
+                <h2><i class="fas fa-user-tie mr-2"></i>Doanh thu theo nhân viên</h2>
+                <p>Đơn Hoàn thành trong @((Model.Period == "custom") ? "khoảng ngày đã chọn" : $"năm {Model.FinanceYear}"); doanh thu chưa gán được tách riêng bên dưới.</p>
             </div>
         </div>
-        <div class="table-scroll">
-            <table class="data-table admin-data-table">
-                <thead><tr><th>Sản phẩm</th><th>Quý 1</th><th>Quý 2</th><th>Quý 3</th><th>Quý 4</th><th>Tổng năm</th></tr></thead>
-                <tbody>
-                    @foreach (var product in Model.ProductQuarterRevenue)
-                    {
-                        <tr>
-                            <th>@product.Name</th>
-                            @for (var quarter = 1; quarter <= 4; quarter++)
+        <div class="dashboard-product-report-grid mt-4">
+            <div>
+                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                    <h6 class="mb-0 font-weight-bold text-dark">Bảng doanh thu nhân viên</h6>
+                    <span class="small text-muted">@assignedStaffList.Count nhân viên</span>
+                </div>
+                <div class="dashboard-product-report-table-wrap">
+                    <table class="table table-hover dashboard-product-report-table statistics-finance-table">
+                        <thead>
+                            <tr><th>Nhân viên</th>@foreach (var reportYear in Model.StaffReportYears) { <th class="text-right">@(reportYear == 0 ? "Khoảng ngày" : reportYear.ToString())</th> }<th class="text-right">Tổng</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var staff in assignedStaffList)
                             {
-                                <td>@product.RevenueByQuarter.GetValueOrDefault(quarter).ToString("N0") ₫</td>
+                                <tr>
+                                    <th>@staff.Name</th>
+                                    @foreach (var reportYear in Model.StaffReportYears)
+                                    {
+                                        <td class="text-right statistics-number @(staff.RevenueByYear.GetValueOrDefault(reportYear) == 0 ? "is-zero" : "")">@displayNumber(staff.RevenueByYear.GetValueOrDefault(reportYear), true)</td>
+                                    }
+                                    <td class="text-right"><strong>@displayNumber(staff.Total, true)</strong></td>
+                                </tr>
                             }
-                            <td><strong>@product.Total.ToString("N0") ₫</strong></td>
-                        </tr>
-                    }
-                    @if (Model.ProductQuarterRevenue.Count == 0)
-                    {
-                        <tr><td colspan="6" class="text-center py-4 muted-cell">Chưa có hóa đơn hoàn thành trong năm này.</td></tr>
-                    }
-                    else
-                    {
-                        <tr>
-                            <th>Tổng sản phẩm</th>
-                            @for (var quarter = 1; quarter <= 4; quarter++)
-                            {
-                                <td><strong>@Model.ProductQuarterRevenue.Sum(product => product.RevenueByQuarter.GetValueOrDefault(quarter)).ToString("N0") ₫</strong></td>
-                            }
-                            <td><strong>@Model.ProductQuarterRevenue.Sum(product => product.Total).ToString("N0") ₫</strong></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                            <tr>
+                                <th>Tổng nhân viên</th>
+                                @foreach (var reportYear in Model.StaffReportYears)
+                                {
+                                    <td class="text-right"><strong>@displayNumber(assignedStaffList.Sum(staff => staff.RevenueByYear.GetValueOrDefault(reportYear)), true)</strong></td>
+                                }
+                                <td class="text-right"><strong>@displayNumber(assignedStaffTotal, true)</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="statistics-unassigned-note">
+                    <strong>Chưa gán nhân viên:</strong> @displayNumber(Model.UnassignedStaffRevenue, true)
+                    (@Model.UnassignedStaffRevenuePercentage.ToString("N1")% doanh thu nhân viên trong kỳ).
+                </div>
+            </div>
+            <div>
+                <h6 class="font-weight-bold mb-0">So sánh doanh thu nhân viên</h6>
+                <div class="text-danger small font-weight-bold">Đơn Hoàn thành đã gán nhân viên</div>
+                <div class="dashboard-product-summary">
+                    <div class="dashboard-product-summary-item">
+                        <span>Doanh thu đã gán</span>
+                        <strong>@displayNumber(assignedStaffTotal, true)</strong>
+                    </div>
+                    <div class="dashboard-product-summary-item is-revenue">
+                        <span>Dẫn đầu (@Model.TopStaffName)</span>
+                        <strong>@displayNumber(Model.TopStaffRevenue, true)</strong>
+                    </div>
+                </div>
+                <div class="dashboard-product-sales-chart">
+                    <canvas id="staffStatisticsChart" aria-label="Biểu đồ doanh thu theo nhân viên"></canvas>
+                    <p id="staffChartEmpty" class="muted-cell text-center mt-4" style="display:none;">Chưa có doanh thu nhân viên trong kỳ đã chọn.</p>
+                </div>
+                <div class="text-center small text-muted mt-2">Doanh thu nhân viên · @(Model.Period == "custom" ? $"{Model.FromDate:dd/MM/yyyy} – {Model.ToDate:dd/MM/yyyy}" : $"năm {Model.FinanceYear}")</div>
+            </div>
         </div>
-        <p class="muted-cell mt-3 mb-0">Thành tiền theo sản phẩm chưa phân bổ giảm giá hóa đơn và phí giao hàng.</p>
     </section>
+    }
+
+    @if (Model.FinanceSection == "products")
+    {
+    <section id="finance-products" class="panel table-panel mb-4 statistics-product-panel">
+        <div class="panel-heading table-heading">
+            <div>
+                <h2><i class="fas fa-chart-bar mr-2"></i>Thống kê sản phẩm theo @productPeriodLabel</h2>
+                <p>Top 5 theo số lượng bán · @(Model.Period == "custom" ? $"{Model.FromDate:dd/MM/yyyy} – {Model.ToDate:dd/MM/yyyy}" : $"năm {Model.FinanceYear}") · chỉ tính đơn Hoàn thành.</p>
+            </div>
+            <form asp-action="Index" method="get" class="statistics-product-filters">
+                <input type="hidden" name="tab" value="finance" />
+                <input type="hidden" name="financeSection" value="products" />
+                <input type="hidden" name="period" value="@Model.Period" />
+                <input type="hidden" name="financePeriod" value="@Model.FinancePeriod" />
+                <input type="hidden" name="fromDate" value="@fromDate" />
+                <input type="hidden" name="toDate" value="@toDate" />
+                <div class="statistics-product-filter-group">
+                    <label for="productYear">Năm</label>
+                    <select id="productYear" name="year" class="form-control">
+                        @for (var reportYear = currentYear; reportYear >= 2000; reportYear--)
+                        {
+                            <option value="@reportYear" selected="@(Model.FinanceYear == reportYear)">@reportYear</option>
+                        }
+                    </select>
+                </div>
+                <div class="statistics-product-filter-group">
+                    <label for="productCategory">Loại sản phẩm</label>
+                    <select id="productCategory" name="productCategory" class="form-control">
+                        <option value="">Tất cả loại</option>
+                        @foreach (var category in Model.ProductCategories)
+                        {
+                            <option value="@category" selected="@(Model.ProductCategory == category)">@category</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="button button-outline statistics-product-apply">Xem</button>
+            </form>
+        </div>
+        <div class="dashboard-product-report-grid mt-4">
+            <div>
+                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                    <h6 class="mb-0 font-weight-bold text-dark">Top 5 sản phẩm</h6>
+                    <span class="small text-muted">@Model.ProductQuarterRevenue.Count sản phẩm</span>
+                </div>
+                <div class="dashboard-product-report-table-wrap">
+                    <table class="table table-hover dashboard-product-report-table">
+                        <thead>
+                            <tr>
+                                <th>Sản phẩm</th>
+                                @foreach (var periodColumn in productPeriodColumns)
+                                {
+                                    <th class="text-right">@periodColumn</th>
+                                }
+                                <th class="text-right">Tổng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var index = 0; index < Model.ProductQuarterRevenue.Count; index++)
+                            {
+                                var product = Model.ProductQuarterRevenue[index];
+                                var productQuantity = product.QuantityByQuarter.Values.Sum();
+                                var productRankClass = index < 3 ? "dashboard-rank is-top" : "dashboard-rank";
+                                <tr>
+                                    <td>
+                                        <div class="dashboard-product-title-row">
+                                            <span class="@productRankClass">@(index + 1)</span>
+                                            <span class="dashboard-product-name" title="@product.Name">@product.Name</span>
+                                        </div>
+                                        <small class="dashboard-product-rank-meta">Đã bán: @productQuantity.ToString("N0")</small>
+                                    </td>
+                                    @for (var periodIndex = 0; periodIndex < productPeriodColumns.Count; periodIndex++)
+                                    {
+                                        var value = product.RevenueByQuarter.GetValueOrDefault(productPeriodKeys[periodIndex]);
+                                        <td class="text-right statistics-number @(value == 0 ? "is-zero" : "")">@displayNumber(value, true)</td>
+                                    }
+                                    <td class="text-right"><strong>@displayNumber(product.Total, true)</strong></td>
+                                </tr>
+                            }
+                            @if (Model.ProductQuarterRevenue.Count == 0)
+                            {
+                                <tr><td colspan="@(productPeriodColumns.Count + 2)" class="text-center py-4 muted-cell">Chưa có dữ liệu sản phẩm.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div>
+                <h6 class="font-weight-bold mb-0">Số lượng bán theo @productPeriodLabel</h6>
+                <div class="text-danger small font-weight-bold">Tất cả sản phẩm trong Top 5</div>
+                <div class="dashboard-product-summary">
+                    <div class="dashboard-product-summary-item">
+                        <span>Tổng số lượng</span>
+                        <strong>@productTopFiveQuantity.ToString("N0")</strong>
+                    </div>
+                    <div class="dashboard-product-summary-item is-revenue">
+                        <span>Doanh thu Top 5</span>
+                        <strong>@displayNumber(productTopFiveRevenue, true)</strong>
+                    </div>
+                </div>
+                @if (Model.ProductQuarterRevenue.Count > 0)
+                {
+                    <div class="dashboard-product-sales-chart">
+                        <canvas id="productStatisticsChart" aria-label="Biểu đồ số lượng bán Top 5 sản phẩm"></canvas>
+                    </div>
+                }
+                else
+                {
+                    <p class="muted-cell text-center py-4">Chưa có dữ liệu bán sản phẩm trong kỳ này.</p>
+                }
+                <div class="text-center small text-muted mt-2">Số lượng sản phẩm · @(Model.Period == "custom" ? $"{Model.FromDate:dd/MM/yyyy} – {Model.ToDate:dd/MM/yyyy}" : $"năm {Model.FinanceYear}")</div>
+            </div>
+        </div>
+    </section>
+    }
 
     <!-- Phần tính tổng tiền hóa đơn từ ngày A tới B (kèm sort theo ngày) -->
+    @if (Model.FinanceSection == "invoices")
+    {
     <section id="finance-invoices" class="panel table-panel mb-4">
         <div class="panel-heading table-heading d-flex justify-content-between align-items-center flex-wrap">
             <div>
-                <h2><i class="fas fa-file-invoice-dollar mr-2 text-primary"></i>Tổng hợp &amp; Chi tiết hóa đơn từ ngày A đến B</h2>
-                <p>Tính tổng tiền và liệt kê chi tiết các hóa đơn hoàn thành trong khoảng thời gian đã chọn.</p>
+                <h2><i class="fas fa-file-invoice-dollar mr-2"></i>Hóa đơn trong kỳ đã chọn</h2>
+                <p>Tính tổng tiền và liệt kê hóa đơn Hoàn thành trong cùng kỳ áp dụng cho các thẻ thống kê.</p>
             </div>
             <div>
                 <button type="button" class="button button-primary" data-toggle="modal" data-target="#invoicePrintPreviewModal">
@@ -299,48 +512,38 @@ else
         </div>
 
         <div class="p-3 bg-light border-bottom">
-            <form asp-action="Index" method="get" class="form-row align-items-end">
+            <form asp-action="Index" method="get" class="form-row align-items-end statistics-invoice-sort-form">
                 <input type="hidden" name="tab" value="finance" />
                 <input type="hidden" name="year" value="@Model.FinanceYear" />
                 <input type="hidden" name="financePeriod" value="@Model.FinancePeriod" />
-
-                <div class="form-group col-md-3 mb-2">
-                    <label for="invFrom" class="font-weight-bold small">Từ ngày (A):</label>
-                    <input id="invFrom" name="invoiceFromDate" type="date" class="form-control" value="@invFromDate" required />
-                </div>
-                <div class="form-group col-md-3 mb-2">
-                    <label for="invTo" class="font-weight-bold small">Đến ngày (B):</label>
-                    <input id="invTo" name="invoiceToDate" type="date" class="form-control" value="@invToDate" required />
-                </div>
-                <div class="form-group col-md-3 mb-2">
+                <input type="hidden" name="period" value="@Model.Period" />
+                <input type="hidden" name="financeSection" value="invoices" />
+                <input type="hidden" name="fromDate" value="@fromDate" />
+                <input type="hidden" name="toDate" value="@toDate" />
+                <div class="form-group col-md-4 mb-2">
                     <label for="invSort" class="font-weight-bold small">Sắp xếp theo ngày:</label>
                     <select id="invSort" name="invoiceSortOrder" class="form-control">
                         <option value="desc" selected="@(Model.InvoiceSortOrder == "desc")">Mới nhất trước (Giảm dần)</option>
                         <option value="asc" selected="@(Model.InvoiceSortOrder == "asc")">Cũ nhất trước (Tăng dần)</option>
                     </select>
                 </div>
-                <div class="form-group col-md-3 mb-2">
-                    <button type="submit" class="button button-primary w-100">
-                        <i class="fas fa-calculator mr-1"></i> Lọc &amp; Tính tổng tiền
-                    </button>
-                </div>
             </form>
         </div>
 
-        <div class="p-3 border-bottom bg-white">
-            <div class="row align-items-center">
-                <div class="col-md-6 mb-2 mb-md-0">
-                    <span class="text-muted small d-block font-weight-bold">KỲ TÍNH TOÁN:</span>
-                    <span>Từ <strong>@Model.InvoiceFromDate.ToString("dd/MM/yyyy")</strong> đến <strong>@Model.InvoiceToDate.ToString("dd/MM/yyyy")</strong></span>
-                    <span class="badge badge-info ml-2">@Model.RangeInvoiceCount hóa đơn</span>
-                </div>
-                <div class="col-md-6 text-md-right">
-                    <span class="text-muted small d-block font-weight-bold">TỔNG TIỀN HÓA ĐƠN:</span>
-                    <span class="text-success h4 font-weight-bold mb-0">@Model.RangeTotalRevenue.ToString("N0") ₫</span>
-                </div>
-            </div>
+        <div class="statistics-invoice-summary row">
+            <div class="col-md-4"><section class="stat-card h-100"><div class="stat-top">TỔNG TIỀN</div><div class="stat-value">@displayNumber(Model.RangeTotalRevenue, true)</div><div class="stat-foot">Từ @Model.InvoiceFromDate.ToString("dd/MM/yyyy") đến @Model.InvoiceToDate.ToString("dd/MM/yyyy")</div></section></div>
+            <div class="col-md-4"><section class="stat-card h-100"><div class="stat-top">SỐ ĐƠN</div><div class="stat-value">@Model.RangeInvoiceCount</div><div class="stat-foot">Hóa đơn Hoàn thành</div></section></div>
+            <div class="col-md-4"><section class="stat-card h-100"><div class="stat-top">TRUNG BÌNH MỖI ĐƠN</div><div class="stat-value">@displayNumber(Model.RangeInvoiceCount == 0 ? 0 : Model.RangeTotalRevenue / Model.RangeInvoiceCount, true)</div><div class="stat-foot">Trong kỳ đã chọn</div></section></div>
         </div>
 
+        @if (Model.InvoiceDailyRevenue.Count > 0)
+        {
+            <div class="statistics-finance-chart invoice-daily-chart"><canvas id="invoiceDailyChart"></canvas></div>
+        }
+        else
+        {
+            <p class="muted-cell text-center py-4 mb-0">Chưa có dữ liệu đơn hoàn thành để vẽ biểu đồ trong kỳ này.</p>
+        }
         <div class="table-scroll">
             <table class="data-table admin-data-table">
                 <thead>
@@ -349,7 +552,7 @@ else
                         <th>Khách hàng / Người nhận</th>
                         <th>SĐT</th>
                         <th>
-                            <a href="?tab=finance&year=@Model.FinanceYear&financePeriod=@Model.FinancePeriod&invoiceFromDate=@invFromDate&invoiceToDate=@invToDate&invoiceSortOrder=@(Model.InvoiceSortOrder == "desc" ? "asc" : "desc")"
+                            <a asp-action="Index" asp-route-tab="finance" asp-route-financeSection="invoices" asp-route-period="@Model.Period" asp-route-fromDate="@fromDate" asp-route-toDate="@toDate" asp-route-year="@Model.FinanceYear" asp-route-financePeriod="@Model.FinancePeriod" asp-route-invoiceSortOrder="@(Model.InvoiceSortOrder == "desc" ? "asc" : "desc")"
                                class="text-dark d-inline-flex align-items-center" title="Bấm để đổi sắp xếp Ngày tạo">
                                 Ngày tạo
                                 @if (Model.InvoiceSortOrder == "asc")
@@ -379,7 +582,7 @@ else
                                 <td>@inv.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
                                 <td><span class="badge badge-light border">@inv.PhuongThucThanhToan</span></td>
                                 <td><span class="badge badge-success">@inv.TrangThai</span></td>
-                                <td class="text-right font-weight-bold text-primary">@inv.TongTien.ToString("N0") ₫</td>
+                                <td class="text-right font-weight-bold statistics-money">@displayNumber(inv.TongTien, true)</td>
                             </tr>
                         }
                     }
@@ -395,13 +598,14 @@ else
                     <tfoot class="bg-light font-weight-bold">
                         <tr>
                             <td colspan="6" class="text-right">TỔNG DOANH THU (@Model.RangeInvoiceCount HÓA ĐƠN):</td>
-                            <td class="text-right text-success font-weight-bold" style="font-size: 1.15em;">@Model.RangeTotalRevenue.ToString("N0") ₫</td>
+                            <td class="text-right font-weight-bold statistics-money" style="font-size: 1.15em;">@displayNumber(Model.RangeTotalRevenue, true)</td>
                         </tr>
                     </tfoot>
                 }
             </table>
         </div>
     </section>
+    }
 }
 else if (Model.Tab == "customers")
 {
@@ -682,11 +886,11 @@ else
                 <!-- Bỏ hoàn toàn các ô hiển thị thẻ doanh thu, thay bằng bảng số liệu chính quy -->
                 <div class="d-flex justify-content-between align-items-center mb-3 text-muted small">
                     <div>
-                        <span>Tổng doanh thu hoàn thành: <strong class="text-dark">@Model.TotalCompletedRevenue.ToString("N0") ₫</strong> (@Model.CompletedInvoiceCount hóa đơn)</span>
+                    <span>Tổng doanh thu hoàn thành: <strong class="text-dark">@displayNumber(Model.TotalCompletedRevenue, true)</strong> (@Model.CompletedInvoiceCount hóa đơn)</span>
                         <span class="mx-2">|</span>
-                        <span>Chi phí nhập hàng duyệt: <strong class="text-dark">@Model.TotalApprovedPurchases.ToString("N0") ₫</strong></span>
+                    <span>Chi phí nhập hàng duyệt: <strong class="text-dark">@displayNumber(Model.TotalApprovedPurchases, true)</strong></span>
                         <span class="mx-2">|</span>
-                        <span>Chênh lệch: <strong class="text-dark">@Model.RevenueMinusPurchases.ToString("N0") ₫</strong></span>
+                    <span>Chênh lệch: <strong class="text-dark">@displayNumber(Model.RevenueMinusPurchases, true)</strong></span>
                     </div>
                     <div><em>Đơn vị tính: Đồng Việt Nam (VNĐ)</em></div>
                 </div>
@@ -714,25 +918,25 @@ else
                                     <td><strong>1. Doanh thu bán hàng</strong></td>
                                     @foreach (var p in Model.FinancialPeriods)
                                     {
-                                        <td class="text-right">@p.Revenue.ToString("N0") ₫</td>
+                                        <td class="text-right">@displayNumber(p.Revenue, true)</td>
                                     }
-                                    <td class="text-right font-weight-bold text-dark">@Model.FinancialPeriods.Sum(item => item.Revenue).ToString("N0") ₫</td>
+                                    <td class="text-right font-weight-bold text-dark">@displayNumber(Model.FinancialPeriods.Sum(item => item.Revenue), true)</td>
                                 </tr>
                                 <tr>
                                     <td><strong>2. Chi phí nhập hàng</strong></td>
                                     @foreach (var p in Model.FinancialPeriods)
                                     {
-                                        <td class="text-right">@p.Purchases.ToString("N0") ₫</td>
+                                        <td class="text-right">@displayNumber(p.Purchases, true)</td>
                                     }
-                                    <td class="text-right font-weight-bold text-dark">@Model.FinancialPeriods.Sum(item => item.Purchases).ToString("N0") ₫</td>
+                                    <td class="text-right font-weight-bold text-dark">@displayNumber(Model.FinancialPeriods.Sum(item => item.Purchases), true)</td>
                                 </tr>
                                 <tr class="font-weight-bold" style="background-color: #FAF6F3;">
                                     <td>3. Chênh lệch thu - chi</td>
                                     @foreach (var p in Model.FinancialPeriods)
                                     {
-                                        <td class="text-right">@p.Difference.ToString("N0") ₫</td>
+                                        <td class="text-right">@displayNumber(p.Difference, true)</td>
                                     }
-                                    <td class="text-right text-dark">@Model.FinancialPeriods.Sum(item => item.Difference).ToString("N0") ₫</td>
+                                    <td class="text-right text-dark">@displayNumber(Model.FinancialPeriods.Sum(item => item.Difference), true)</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -753,23 +957,23 @@ else
                                     <th>Họ và tên nhân viên</th>
                                     @foreach (var y in Model.StaffReportYears)
                                     {
-                                        <th class="text-right">Năm @y</th>
+                                        <th class="text-right">@(y == 0 ? "Khoảng ngày" : $"Năm {y}")</th>
                                     }
                                     <th class="text-right">Tổng doanh thu</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @{ var sIdx = 1; }
-                                @foreach (var staff in Model.StaffRevenue)
+                                @foreach (var staff in Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán"))
                                 {
                                     <tr>
                                         <td class="text-center">@(sIdx++)</td>
                                         <td><strong>@staff.Name</strong></td>
                                         @foreach (var y in Model.StaffReportYears)
                                         {
-                                            <td class="text-right">@staff.RevenueByYear.GetValueOrDefault(y).ToString("N0") ₫</td>
+                                            <td class="text-right">@displayNumber(staff.RevenueByYear.GetValueOrDefault(y), true)</td>
                                         }
-                                        <td class="text-right font-weight-bold">@staff.Total.ToString("N0") ₫</td>
+                                        <td class="text-right font-weight-bold">@displayNumber(staff.Total, true)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -778,57 +982,55 @@ else
                                     <td colspan="2" class="text-right">TỔNG NHÂN VIÊN:</td>
                                     @foreach (var y in Model.StaffReportYears)
                                     {
-                                        <td class="text-right">@Model.StaffRevenue.Sum(s => s.RevenueByYear.GetValueOrDefault(y)).ToString("N0") ₫</td>
+                                        <td class="text-right">@displayNumber(Model.StaffRevenue.Where(s => s.Name != "Chưa gán").Sum(s => s.RevenueByYear.GetValueOrDefault(y)), true)</td>
                                     }
-                                    <td class="text-right text-dark">@Model.StaffRevenue.Sum(s => s.Total).ToString("N0") ₫</td>
+                                    <td class="text-right text-dark">@displayNumber(Model.StaffRevenue.Where(s => s.Name != "Chưa gán").Sum(s => s.Total), true)</td>
                                 </tr>
                             </tfoot>
                         </table>
+                        <div class="small text-muted mt-2">Chưa gán nhân viên: @displayNumber(Model.UnassignedStaffRevenue, true) (@Model.UnassignedStaffRevenuePercentage.ToString("N1")%).</div>
                     </div>
                 }
 
-                @if (Model.ProductQuarterRevenue.Any())
+                @if (productPivot.Rows.Count > 0)
                 {
                     <!-- 3. Bảng chi tiết doanh thu theo sản phẩm -->
                     <div class="mb-4">
                         <div class="font-weight-bold text-dark mb-1 pb-1 border-bottom" style="font-size: 14px;">
-                            III. BẢNG CHI TIẾT DOANH THU THEO SẢN PHẨM
+                            III. TOP 5 SẢN PHẨM THEO SỐ LƯỢNG BÁN (DOANH THU THEO KỲ)
                         </div>
                         <table class="table table-bordered table-sm mb-0">
                             <thead style="background-color: #F5EEE8;">
                                 <tr>
-                                    <th style="width: 50px;" class="text-center">STT</th>
                                     <th>Tên món / Sản phẩm</th>
-                                    <th class="text-right">Quý 1</th>
-                                    <th class="text-right">Quý 2</th>
-                                    <th class="text-right">Quý 3</th>
-                                    <th class="text-right">Quý 4</th>
-                                    <th class="text-right">Tổng năm</th>
+                                    @foreach (var periodColumn in productPeriodColumns)
+                                    {
+                                        <th class="text-right">@periodColumn</th>
+                                    }
+                                    <th class="text-right">@Model.FinanceTotalLabel</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @{ var pIdx = 1; }
-                                @foreach (var p in Model.ProductQuarterRevenue)
+                                @foreach (var product in productPivot.Rows)
                                 {
                                     <tr>
-                                        <td class="text-center">@(pIdx++)</td>
-                                        <td><strong>@p.Name</strong></td>
-                                        @for (var q = 1; q <= 4; q++)
+                                        <td><strong>@product.Key</strong></td>
+                                        @foreach (var periodColumn in productPeriodColumns)
                                         {
-                                            <td class="text-right">@p.RevenueByQuarter.GetValueOrDefault(q).ToString("N0") ₫</td>
+                                            <td class="text-right">@displayNumber(product.Value.GetValueOrDefault(periodColumn), true)</td>
                                         }
-                                        <td class="text-right font-weight-bold">@p.Total.ToString("N0") ₫</td>
+                                        <td class="text-right font-weight-bold">@displayNumber(product.Value.Values.Sum(), true)</td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot style="background-color: #FAF6F3; font-weight: bold;">
                                 <tr>
-                                    <td colspan="2" class="text-right">TỔNG SẢN PHẨM:</td>
-                                    @for (var q = 1; q <= 4; q++)
+                                    <td>TỔNG SẢN PHẨM:</td>
+                                    @foreach (var periodColumn in productPeriodColumns)
                                     {
-                                        <td class="text-right">@Model.ProductQuarterRevenue.Sum(prod => prod.RevenueByQuarter.GetValueOrDefault(q)).ToString("N0") ₫</td>
+                                        <td class="text-right">@displayNumber(productPivot.Rows.Sum(product => product.Value.GetValueOrDefault(periodColumn)), true)</td>
                                     }
-                                    <td class="text-right text-dark">@Model.ProductQuarterRevenue.Sum(prod => prod.Total).ToString("N0") ₫</td>
+                                    <td class="text-right text-dark">@displayNumber(productPivot.Rows.Sum(product => product.Value.Values.Sum()), true)</td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -867,7 +1069,7 @@ else
                                         <td class="text-center">@inv.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
                                         <td class="text-center">@inv.PhuongThucThanhToan</td>
                                         <td class="text-center">@inv.TrangThai</td>
-                                        <td class="text-right font-weight-bold">@inv.TongTien.ToString("N0") ₫</td>
+                                        <td class="text-right font-weight-bold">@displayNumber(inv.TongTien, true)</td>
                                     </tr>
                                 }
                             }
@@ -881,7 +1083,7 @@ else
                         <tfoot style="background-color: #FAF6F3; font-weight: bold;">
                             <tr>
                                 <td colspan="7" class="text-right">TỔNG CỘNG (@Model.RangeInvoiceCount HÓA ĐƠN):</td>
-                                <td class="text-right text-dark" style="font-size: 1.05em;">@Model.RangeTotalRevenue.ToString("N0") ₫</td>
+                                <td class="text-right text-dark" style="font-size: 1.05em;">@displayNumber(Model.RangeTotalRevenue, true)</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -920,9 +1122,9 @@ else
                        asp-route-toDate="@toDate"
                        asp-route-year="@Model.FinanceYear"
                        asp-route-financePeriod="@Model.FinancePeriod"
-                       asp-route-invoiceFromDate="@invFromDate"
-                       asp-route-invoiceToDate="@invToDate"
-                       asp-route-invoiceSortOrder="@Model.InvoiceSortOrder">
+                       asp-route-invoiceSortOrder="@Model.InvoiceSortOrder"
+                       asp-route-productMetric="@Model.ProductValueMode"
+                       asp-route-productCategory="@Model.ProductCategory">
                         <i class="fas fa-file-excel mr-1"></i> Xuất file Excel đầy đủ
                     </a>
                     <a class="btn btn-danger"
@@ -933,9 +1135,9 @@ else
                        asp-route-toDate="@toDate"
                        asp-route-year="@Model.FinanceYear"
                        asp-route-financePeriod="@Model.FinancePeriod"
-                       asp-route-invoiceFromDate="@invFromDate"
-                       asp-route-invoiceToDate="@invToDate"
-                       asp-route-invoiceSortOrder="@Model.InvoiceSortOrder">
+                       asp-route-invoiceSortOrder="@Model.InvoiceSortOrder"
+                       asp-route-productMetric="@Model.ProductValueMode"
+                       asp-route-productCategory="@Model.ProductCategory">
                         <i class="fas fa-file-pdf mr-1"></i> Tải bản in PDF
                     </a>
                     <button type="button" class="btn btn-primary font-weight-bold" onclick="printInvoicePreviewArea()">
@@ -953,6 +1155,12 @@ else
 <script type="application/json" id="stat-ratings-data">@Html.Raw(ratingsJson)</script>
 <script type="application/json" id="stat-monthly-data">@Html.Raw(monthlyRatingsJson)</script>
 <script type="application/json" id="stat-surveys-data">@Html.Raw(surveysJson)</script>
+<script type="application/json" id="stat-product-data">@Html.Raw(productQuantityStatisticsJson)</script>
+<script type="application/json" id="stat-product-columns">@Html.Raw(productPeriodColumnsJson)</script>
+<script type="application/json" id="stat-finance-periods">@Html.Raw(financePeriodsJson)</script>
+<script type="application/json" id="stat-staff-data">@Html.Raw(staffStatisticsJson)</script>
+<script type="application/json" id="stat-staff-years">@Html.Raw(staffYearsJson)</script>
+<script type="application/json" id="stat-invoice-daily">@Html.Raw(invoiceDailyJson)</script>
 
 @section Scripts {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -971,7 +1179,184 @@ else
             Chart.defaults.font.family = "'DM Sans', sans-serif";
             Chart.defaults.color = ink;
 
-            if (currentTab === 'customers') {
+            if (currentTab === 'finance') {
+                var chartPalette = ['#6f4e37', '#c49b63', '#8a6f58', '#d8bc91', '#4f3d30', '#a88c6f', '#b69b7a', '#765a44', '#e3ceb0', '#9c8063'];
+                var productChartPalette = ['#1aa5d2', '#ff9700', '#12b887', '#8756e8', '#f04462'];
+                var moneyTicks = function (value) {
+                    if (Math.abs(value) >= 1000000) return (value / 1000000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr';
+                    if (Math.abs(value) >= 1000) return (value / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' k';
+                    return value;
+                };
+                var financePeriodsEl = document.getElementById('stat-finance-periods');
+                var financePeriods = financePeriodsEl ? JSON.parse(financePeriodsEl.textContent || '[]') : [];
+                var financeCanvas = document.getElementById('financePeriodsChart');
+                if (financeCanvas && financePeriods.length) {
+                    new Chart(financeCanvas, {
+                        type: 'bar',
+                        data: {
+                            labels: financePeriods.map(function (item) { return item.Label; }),
+                            datasets: [
+                                { label: 'Thu', data: financePeriods.map(function (item) { return item.Revenue; }), backgroundColor: '#1aa5d2', borderRadius: 6, maxBarThickness: 34 },
+                                { label: 'Chi', data: financePeriods.map(function (item) { return item.Purchases; }), backgroundColor: '#ff9700', borderRadius: 6, maxBarThickness: 34 },
+                                { type: 'line', label: 'Lợi nhuận', data: financePeriods.map(function (item) { return item.Difference; }), borderColor: '#12b887', backgroundColor: '#12b887', pointRadius: 4, tension: 0 }
+                            ]
+                        },
+                        options: {
+                            responsive: true, maintainAspectRatio: false,
+                            layout: { padding: { top: 8, right: 8 } },
+                            scales: {
+                                x: { grid: { display: false } },
+                                y: { beginAtZero: true, grid: { color: line }, ticks: { callback: moneyTicks } }
+                            },
+                            plugins: {
+                                legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 10, padding: 14 } },
+                                tooltip: { callbacks: { label: function (context) {
+                                    return context.dataset.label + ': ' + Number(context.parsed.y).toLocaleString('vi-VN') + ' ₫';
+                                } } }
+                            }
+                        }
+                    });
+                }
+
+                var staffEl = document.getElementById('stat-staff-data');
+                var staffYearEl = document.getElementById('stat-staff-years');
+                var staffData = staffEl ? JSON.parse(staffEl.textContent || '[]') : [];
+                var staffYears = staffYearEl ? JSON.parse(staffYearEl.textContent || '[]') : [];
+                var staffCanvas = document.getElementById('staffStatisticsChart');
+                var staffChartEmpty = document.getElementById('staffChartEmpty');
+                var selectedStaffYear = staffYears.length === 1 ? staffYears[0] : @Model.FinanceYear;
+                var chartStaff = staffData.filter(function (item) {
+                    return item.Name !== 'Chưa gán' && (item.RevenueByYear[selectedStaffYear] || 0) > 0;
+                });
+                if (staffCanvas && chartStaff.length && staffYears.length) {
+                    new Chart(staffCanvas, {
+                        type: 'bar',
+                        data: {
+                            labels: chartStaff.map(function (item) { return item.Name; }),
+                            datasets: [{
+                                label: selectedStaffYear === 0 ? 'Khoảng ngày' : String(selectedStaffYear),
+                                data: chartStaff.map(function (item) { return item.RevenueByYear[selectedStaffYear] || 0; }),
+                                backgroundColor: chartStaff.map(function (_, idx) { return productChartPalette[idx % productChartPalette.length]; }),
+                                borderRadius: 6,
+                                maxBarThickness: 32
+                            }]
+                        },
+                        options: {
+                            indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                            layout: { padding: { top: 8, right: 16, bottom: 8 } },
+                            scales: {
+                                x: { beginAtZero: true, grid: { color: line }, ticks: { callback: moneyTicks } },
+                                y: { grid: { display: false }, ticks: { callback: function (value) {
+                                    var label = this.getLabelForValue(value);
+                                    return label.length > 22 ? label.slice(0, 20) + '…' : label;
+                                } } }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: function (context) {
+                                    return Number(context.parsed.x).toLocaleString('vi-VN') + ' ₫';
+                                } } }
+                            }
+                        }
+                    });
+                }
+                else if (staffChartEmpty) {
+                    staffChartEmpty.style.display = '';
+                }
+
+                var productEl = document.getElementById('stat-product-data');
+                var productData = productEl ? JSON.parse(productEl.textContent || '[]') : [];
+                var productColumnsEl = document.getElementById('stat-product-columns');
+                var productColumns = productColumnsEl ? JSON.parse(productColumnsEl.textContent || '[]') : [];
+                var productCanvas = document.getElementById('productStatisticsChart');
+                if (productCanvas && productData.length > 0 && productColumns.length > 0) {
+                    var maxProductQuantity = productData.reduce(function (maximum, item) {
+                        return Math.max(maximum, item.Values.reduce(function (itemMaximum, value) {
+                            return Math.max(itemMaximum, Number(value));
+                        }, 0));
+                    }, 0);
+                    var productTickStep = Math.max(1, Math.ceil(maxProductQuantity / 10));
+                    var datasets = productData.map(function (item, index) {
+                        return {
+                            label: item.Name,
+                            data: item.Values,
+                            backgroundColor: productChartPalette[index % productChartPalette.length],
+                            borderRadius: 6
+                        };
+                    });
+                    new Chart(productCanvas, {
+                        type: 'bar',
+                        data: { labels: productColumns, datasets: datasets },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { grid: { display: false } },
+                                y: {
+                                    beginAtZero: true,
+                                    grid: { color: line },
+                                    ticks: {
+                                        stepSize: productTickStep,
+                                        callback: function (value) { return Number(value).toLocaleString('vi-VN'); }
+                                    }
+                                }
+                            },
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    maxHeight: 68,
+                                    labels: {
+                                        usePointStyle: true,
+                                        pointStyle: 'circle',
+                                        boxWidth: 10,
+                                        boxHeight: 10,
+                                        padding: 12
+                                    }
+                                },
+                                tooltip: { callbacks: { label: function (context) {
+                                    return context.dataset.label + ': ' + Number(context.parsed.y).toLocaleString('vi-VN') + ' sản phẩm';
+                                } } }
+                            },
+                            interaction: { mode: 'index', intersect: false }
+                        }
+                    });
+                }
+
+                var invoiceDailyEl = document.getElementById('stat-invoice-daily');
+                var invoiceDaily = invoiceDailyEl ? JSON.parse(invoiceDailyEl.textContent || '[]') : [];
+                var invoiceCanvas = document.getElementById('invoiceDailyChart');
+                if (invoiceCanvas && invoiceDaily.length) {
+                    var sparseInvoiceDays = invoiceDaily.length < 3;
+                    new Chart(invoiceCanvas, {
+                        type: sparseInvoiceDays ? 'bar' : 'line',
+                        data: {
+                            labels: invoiceDaily.map(function (item) { return new Date(item.Date).toLocaleDateString('vi-VN'); }),
+                            datasets: [{
+                                label: 'Doanh thu đơn hoàn thành',
+                                data: invoiceDaily.map(function (item) { return item.Revenue; }),
+                                borderColor: '#1aa5d2',
+                                backgroundColor: sparseInvoiceDays ? '#1aa5d2' : 'rgba(26, 165, 210, 0.14)',
+                                borderRadius: sparseInvoiceDays ? 6 : 0,
+                                fill: !sparseInvoiceDays, tension: 0, pointRadius: 4, pointBackgroundColor: '#1aa5d2'
+                            }]
+                        },
+                        options: {
+                            responsive: true, maintainAspectRatio: false,
+                            scales: {
+                                x: { grid: { display: false }, ticks: { maxTicksLimit: 12 } },
+                                y: { beginAtZero: true, grid: { color: line }, ticks: { callback: moneyTicks } }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: function (context) {
+                                    return 'Doanh thu: ' + Number(context.parsed.y).toLocaleString('vi-VN') + ' ₫';
+                                } } }
+                            }
+                        }
+                    });
+                }
+            }
+            else if (currentTab === 'customers') {
                 // 1. Phân bố hạng thẻ (Doughnut)
                 var loyaltyEl = document.getElementById('stat-loyalty-data');
                 var loyaltyData = loyaltyEl ? JSON.parse(loyaltyEl.textContent || '[]') : [];
@@ -1194,14 +1579,105 @@ else
             }
         })();
 
-        function toggleFinanceFilterMode(mode) {
-            if (mode === 'custom') {
-                $('.finance-year-field').hide();
-                $('.finance-custom-field').show();
-            } else {
-                $('.finance-year-field').show();
-                $('.finance-custom-field').hide();
+        function convertDisplayDate(value) {
+            var match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+            if (!match) return null;
+            var day = Number(match[1]);
+            var month = Number(match[2]);
+            var year = Number(match[3]);
+            var date = new Date(year, month - 1, day);
+            if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+            return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+        }
+
+        var financeFilterForm = document.querySelector('.statistics-filter-form');
+        var financeModeInput = document.getElementById('financeMode');
+        var financePeriodInput = document.getElementById('financePeriod');
+        var customDateFields = document.querySelectorAll('.finance-custom-field');
+        var financePeriodButtons = document.querySelectorAll('.statistics-period-switch [data-period]');
+        function submitFilterForm(form) {
+            if (form && typeof form.requestSubmit === 'function') form.requestSubmit();
+        }
+        function syncFinanceDateFields(event) {
+            if (!financeFilterForm || financeModeInput.value !== 'custom') return true;
+            var datePairs = [['finFromDisplay', 'finFromDate'], ['finToDisplay', 'finToDate']];
+            for (var index = 0; index < datePairs.length; index++) {
+                var displayField = document.getElementById(datePairs[index][0]);
+                var hiddenField = document.getElementById(datePairs[index][1]);
+                var isoDate = convertDisplayDate(displayField.value);
+                if (!isoDate) {
+                    displayField.setCustomValidity('Nhập ngày theo định dạng dd/mm/yyyy hợp lệ.');
+                    displayField.reportValidity();
+                    if (event) event.preventDefault();
+                    return false;
+                }
+                displayField.setCustomValidity('');
+                hiddenField.value = isoDate;
             }
+            return true;
+        }
+        if (financeFilterForm && financeModeInput && financePeriodInput) {
+            financeFilterForm.addEventListener('submit', syncFinanceDateFields);
+            financePeriodButtons.forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var selectedPeriod = button.getAttribute('data-period');
+                    financePeriodButtons.forEach(function (item) { item.classList.toggle('active', item === button); });
+                    if (selectedPeriod === 'custom') {
+                        financeModeInput.value = 'custom';
+                        customDateFields.forEach(function (field) { field.style.display = ''; });
+                        return;
+                    }
+                    financeModeInput.value = 'quarter';
+                    financePeriodInput.value = selectedPeriod;
+                    customDateFields.forEach(function (field) { field.style.display = 'none'; });
+                    submitFilterForm(financeFilterForm);
+                });
+            });
+            var financeYearInput = document.getElementById('year');
+            if (financeYearInput) financeYearInput.addEventListener('change', function () { submitFilterForm(financeFilterForm); });
+            ['finFromDisplay', 'finToDisplay'].forEach(function (id) {
+                var dateField = document.getElementById(id);
+                if (dateField) {
+                    dateField.addEventListener('input', function () { dateField.setCustomValidity(''); });
+                    dateField.addEventListener('change', function () {
+                        var startDate = document.getElementById('finFromDisplay');
+                        var endDate = document.getElementById('finToDisplay');
+                        if (financeModeInput.value === 'custom' && startDate.value && endDate.value) {
+                            if (syncFinanceDateFields()) submitFilterForm(financeFilterForm);
+                        }
+                    });
+                }
+            });
+            var invoiceSortSelect = document.getElementById('invSort');
+            if (invoiceSortSelect) invoiceSortSelect.addEventListener('change', function () {
+                submitFilterForm(invoiceSortSelect.form);
+            });
+            var invoiceFilterForm = document.querySelector('.statistics-invoice-sort-form');
+            if (invoiceFilterForm) {
+                invoiceFilterForm.addEventListener('submit', function (event) {
+                    var financeForm = document.querySelector('.statistics-filter-form');
+                    if (financeForm) {
+                        var customMode = document.getElementById('financeMode');
+                        if (customMode && customMode.value === 'custom') {
+                            var startDate = convertDisplayDate(document.getElementById('finFromDisplay').value);
+                            var endDate = convertDisplayDate(document.getElementById('finToDisplay').value);
+                            if (!startDate || !endDate) event.preventDefault();
+                            else {
+                                invoiceFilterForm.querySelector('[name="fromDate"]').value = startDate;
+                                invoiceFilterForm.querySelector('[name="toDate"]').value = endDate;
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        var productFilters = document.querySelector('.statistics-product-filters');
+        if (productFilters) {
+            var productCategoryFilter = productFilters.querySelector('#productCategory');
+            if (productCategoryFilter) productCategoryFilter.addEventListener('change', function () {
+                submitFilterForm(productFilters);
+            });
         }
 
         function printInvoicePreviewArea() {

@@ -12,7 +12,8 @@ public sealed class CrmStatisticsViewModel
     public bool RangeIsValid { get; set; }
     public int FinanceYear { get; set; }
     public string FinancePeriod { get; set; } = "quarter";
-    public string FinanceTotalLabel => FinancePeriod == "year" ? "Tổng kỳ" : "Tổng năm";
+    public string FinanceSection { get; set; } = "periods";
+    public string FinanceTotalLabel => Period == "custom" || FinancePeriod == "year" ? "Tổng kỳ" : "Tổng năm";
     public int TotalCustomers { get; set; }
     public int NewCustomers { get; set; }
     public int RatedFeedbackCount { get; set; }
@@ -31,10 +32,25 @@ public sealed class CrmStatisticsViewModel
     public int CompletedInvoiceCount { get; set; }
     public decimal TotalApprovedPurchases { get; set; }
     public decimal RevenueMinusPurchases { get; set; }
+    public decimal PreviousRevenue { get; set; }
+    public decimal PreviousPurchases { get; set; }
+    public decimal PreviousDifference => PreviousRevenue - PreviousPurchases;
+    public bool HasPreviousPeriodData { get; set; }
+    public bool HasPreviousRevenueData { get; set; }
+    public bool HasPreviousPurchaseData { get; set; }
     public List<FinancePeriodViewModel> FinancialPeriods { get; set; } = new();
     public List<int> StaffReportYears { get; set; } = new();
     public List<StaffRevenueViewModel> StaffRevenue { get; set; } = new();
+    public decimal UnassignedStaffRevenue { get; set; }
+    public double UnassignedStaffRevenuePercentage { get; set; }
+    public string TopStaffName { get; set; } = "—";
+    public decimal TopStaffRevenue { get; set; }
     public List<ProductQuarterRevenueViewModel> ProductQuarterRevenue { get; set; } = new();
+    public string ProductValueMode { get; set; } = "revenue";
+    public string? ProductCategory { get; set; }
+    public List<string> ProductCategories { get; set; } = new();
+    public List<StatisticsTripleViewModel> StatisticsRows { get; set; } = new();
+    public List<FinanceDailyRevenueViewModel> InvoiceDailyRevenue { get; set; } = new();
 
     // Thống kê hóa đơn theo khoảng ngày A -> B
     public DateTime InvoiceFromDate { get; set; }
@@ -64,6 +80,12 @@ public sealed class FinancePeriodViewModel
     public decimal Difference => Revenue - Purchases;
 }
 
+public sealed class FinanceDailyRevenueViewModel
+{
+    public DateTime Date { get; set; }
+    public decimal Revenue { get; set; }
+}
+
 public sealed class StaffRevenueViewModel
 {
     public string Name { get; set; } = string.Empty;
@@ -75,7 +97,15 @@ public sealed class ProductQuarterRevenueViewModel
 {
     public string Name { get; set; } = string.Empty;
     public Dictionary<int, decimal> RevenueByQuarter { get; set; } = new();
+    public Dictionary<int, decimal> QuantityByQuarter { get; set; } = new();
     public decimal Total => RevenueByQuarter.Values.Sum();
+}
+
+public sealed class StatisticsTripleViewModel
+{
+    public string Row { get; set; } = string.Empty;
+    public string Column { get; set; } = string.Empty;
+    public decimal Value { get; set; }
 }
 
 public sealed class CrmRatingViewModel
