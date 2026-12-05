@@ -4,6 +4,7 @@
     var soldPeriod = (string?)ViewBag.SoldPeriod ?? "day";
     var fromDateVal = (string?)ViewBag.FromDate ?? "";
     var toDateVal = (string?)ViewBag.ToDate ?? "";
+    var searchVal = (string?)ViewBag.Search ?? "";
     var periodLabel = soldPeriod switch {
         "day"     => "hôm nay",
         "week"    => "tuần này",
@@ -94,6 +95,89 @@
         color: #94a3b8;
         flex-shrink: 0;
     }
+
+    /* Thanh tìm kiếm sản phẩm responsive cạnh nút thêm sản phẩm */
+    .products-header-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 10px;
+        max-width: 100%;
+    }
+    .products-search-form {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .products-search-input-wrap {
+        position: relative;
+        flex: 1 1 240px;
+        min-width: 180px;
+        max-width: 300px;
+    }
+    .products-search-input-wrap .products-search-icon {
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #8c8277;
+        font-size: 13px;
+        pointer-events: none;
+    }
+    .products-search-input {
+        width: 100% !important;
+        min-width: 0 !important;
+        padding-left: 32px !important;
+        padding-right: 10px !important;
+        border: 1px solid #e8dfd6;
+        background-color: #fff;
+    }
+    .products-search-input:focus {
+        border-color: #c49b63;
+        box-shadow: 0 0 0 0.15rem rgba(196, 155, 99, 0.2);
+    }
+    .products-search-btn,
+    .products-search-clear {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 0 12px !important;
+    }
+    .products-header-toolbar .btn-add {
+        flex-shrink: 0;
+    }
+    @@media (max-width: 991.98px) {
+        .products-header-toolbar {
+            width: 100%;
+            justify-content: flex-start;
+        }
+        .products-search-input-wrap {
+            max-width: none;
+        }
+    }
+    @@media (max-width: 575.98px) {
+        .products-header-toolbar {
+            gap: 8px;
+        }
+        .products-search-form {
+            width: 100%;
+            flex: 1 1 100%;
+        }
+        .products-search-input-wrap {
+            flex: 1 1 0%;
+            min-width: 0;
+        }
+        .products-header-toolbar .btn-add {
+            width: 100%;
+        }
+    }
 </style>
 
 <!-- Biểu đồ & Danh sách Top 5 món bán chạy (chia 2 cột: trái hiện 5 món, phải là biểu đồ) -->
@@ -157,28 +241,70 @@
             <h5 class="mb-0 font-weight-bold">Danh Sách Món Uống &amp; Bánh Ngọt (@(((CoffeeShop.Business.ViewModels.PaginationViewModel)ViewBag.Pagination).TotalCount))</h5>
             <small class="text-muted">Số lượng bán tính theo đơn hoàn thành trong <strong>@periodLabel</strong>.</small>
         </div>
-        <a asp-action="Create" class="button button-primary btn-add js-create-product">
-            <i class="fas fa-plus mr-1"></i> Thêm sản phẩm
-        </a>
+        <div class="table-toolbar products-header-toolbar">
+            <form asp-action="Index" method="get" class="products-search-form" role="search">
+                @if (soldPeriod == "custom" && !string.IsNullOrEmpty(fromDateVal) && !string.IsNullOrEmpty(toDateVal))
+                {
+                    <input type="hidden" name="fromDate" value="@fromDateVal" />
+                    <input type="hidden" name="toDate" value="@toDateVal" />
+                }
+                else
+                {
+                    <input type="hidden" name="soldPeriod" value="@soldPeriod" />
+                }
+                <div class="products-search-input-wrap">
+                    <i class="fas fa-search products-search-icon" aria-hidden="true"></i>
+                    <input type="search"
+                           name="search"
+                           value="@searchVal"
+                           class="form-control products-search-input"
+                           placeholder="Tìm tên món, danh mục, mã..."
+                           aria-label="Tìm kiếm sản phẩm" />
+                </div>
+                <button type="submit" class="btn btn-outline-secondary products-search-btn">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <span>Tìm</span>
+                </button>
+                @if (!string.IsNullOrWhiteSpace(searchVal))
+                {
+                    <a asp-action="Index"
+                       asp-route-soldPeriod="@(soldPeriod == "custom" ? null : soldPeriod)"
+                       asp-route-fromDate="@(soldPeriod == "custom" ? fromDateVal : null)"
+                       asp-route-toDate="@(soldPeriod == "custom" ? toDateVal : null)"
+                       class="btn btn-outline-secondary products-search-clear"
+                       title="Xóa tìm kiếm"
+                       aria-label="Xóa tìm kiếm">
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                    </a>
+                }
+            </form>
+            <a asp-action="Create" class="button button-primary btn-add js-create-product">
+                <i class="fas fa-plus mr-1"></i> Thêm sản phẩm
+            </a>
+        </div>
     </div>
 
     @* Bộ lọc kỳ bán: chọn nhanh và lọc theo khoảng ngày A -> B *@
     <div class="card-body py-2 border-bottom bg-light">
         <form asp-action="Index" method="get" class="form-row align-items-center mb-0">
+            @if (!string.IsNullOrWhiteSpace(searchVal))
+            {
+                <input type="hidden" name="search" value="@searchVal" />
+            }
             <div class="col-auto mb-1">
                 <span class="font-weight-bold text-muted small"><i class="fas fa-chart-line mr-1"></i>Lọc đã bán:</span>
             </div>
             <div class="col-auto mb-1">
                 <div class="btn-group btn-group-sm" role="group">
-                    <a href="?soldPeriod=day&page=@ViewBag.Pagination?.PageNumber"
+                    <a asp-action="Index" asp-route-soldPeriod="day" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
                        class="btn btn-sm @(soldPeriod == "day" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Hôm nay</a>
-                    <a href="?soldPeriod=week&page=@ViewBag.Pagination?.PageNumber"
+                    <a asp-action="Index" asp-route-soldPeriod="week" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
                        class="btn btn-sm @(soldPeriod == "week" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Tuần</a>
-                    <a href="?soldPeriod=month&page=@ViewBag.Pagination?.PageNumber"
+                    <a asp-action="Index" asp-route-soldPeriod="month" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
                        class="btn btn-sm @(soldPeriod == "month" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Tháng</a>
-                    <a href="?soldPeriod=quarter&page=@ViewBag.Pagination?.PageNumber"
+                    <a asp-action="Index" asp-route-soldPeriod="quarter" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
                        class="btn btn-sm @(soldPeriod == "quarter" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Quý</a>
-                    <a href="?soldPeriod=year&page=@ViewBag.Pagination?.PageNumber"
+                    <a asp-action="Index" asp-route-soldPeriod="year" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
                        class="btn btn-sm @(soldPeriod == "year" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Năm</a>
                 </div>
             </div>
@@ -192,7 +318,7 @@
                 </button>
                 @if (soldPeriod == "custom")
                 {
-                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary ml-1" title="Bỏ lọc khoảng ngày">
+                    <a asp-action="Index" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)" class="btn btn-sm btn-outline-secondary ml-1" title="Bỏ lọc khoảng ngày">
                         <i class="fas fa-times"></i>
                     </a>
                 }
@@ -221,7 +347,7 @@
                     {
                         foreach (var product in Model)
                         {
-                            <tr>
+                            <tr data-search-row>
                                 <td><span class="text-muted">#@product.MaSP</span></td>
                                 <td>
                                     <img src="~/picture/@product.HinhAnh" alt="@product.TenSP" loading="lazy" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0;" />
@@ -281,7 +407,11 @@
                     else
                     {
                         <tr>
-                            <td colspan="9" class="text-center py-4 text-muted">Chưa có sản phẩm nào.</td>
+                            <td colspan="9" class="text-center py-4 text-muted">
+                                @(string.IsNullOrWhiteSpace(searchVal)
+                                    ? "Chưa có sản phẩm nào."
+                                    : $"Không tìm thấy sản phẩm phù hợp với từ khóa \"{searchVal}\".")
+                            </td>
                         </tr>
                     }
                 </tbody>

@@ -25,10 +25,12 @@ namespace CoffeeShop.Areas.Admin.Controllers
             int page = 1,
             string soldPeriod = "month",
             DateTime? fromDate = null,
-            DateTime? toDate = null)
+            DateTime? toDate = null,
+            string? search = null)
         {
             const int pageSize = 10;
             var today = DateTime.Today;
+            var trimmedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
 
             DateTime filterStart;
             DateTime filterEnd;
@@ -67,12 +69,21 @@ namespace CoffeeShop.Areas.Admin.Controllers
                 };
             }
 
-            var productsQuery = _context.Products
-                .AsNoTracking()
-                .OrderByDescending(p => p.MaSP);
-            var totalCount = await productsQuery.CountAsync();
+            IQueryable<Product> productsQuery = _context.Products.AsNoTracking();
+            if (trimmedSearch != null)
+            {
+                var idSearchText = trimmedSearch.StartsWith('#') ? trimmedSearch[1..].Trim() : trimmedSearch;
+                var hasNumericId = int.TryParse(idSearchText, out var searchId);
+                productsQuery = productsQuery.Where(p =>
+                    p.TenSP.Contains(trimmedSearch)
+                    || (p.Category != null && p.Category.TenLoaiSP.Contains(trimmedSearch))
+                    || (hasNumericId && p.MaSP == searchId));
+            }
+
+            var orderedProductsQuery = productsQuery.OrderByDescending(p => p.MaSP);
+            var totalCount = await orderedProductsQuery.CountAsync();
             page = Math.Clamp(page, 1, Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize)));
-            var products = await productsQuery
+            var products = await orderedProductsQuery
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .Select(product => new AdminProductListItemViewModel
@@ -137,6 +148,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
             ViewBag.SoldPeriod = soldPeriod;
             ViewBag.FromDate = fromDate?.ToString("yyyy-MM-dd");
             ViewBag.ToDate = toDate?.ToString("yyyy-MM-dd");
+            ViewBag.Search = trimmedSearch ?? string.Empty;
             ViewBag.FilterStart = filterStart;
             ViewBag.FilterEnd = filterEnd.AddDays(-1);
             ViewBag.Pagination = new PaginationViewModel
