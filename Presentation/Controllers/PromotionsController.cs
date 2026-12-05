@@ -1,4 +1,5 @@
 using System.Data;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CoffeeShop.Data;
@@ -26,8 +27,12 @@ namespace CoffeeShop.Controllers
             Customer? customer = null;
             if (User.Identity?.IsAuthenticated == true)
             {
-                customer = await _context.Customers
-                    .FirstOrDefaultAsync(c => c.TaiKhoan == User.Identity.Name);
+                if (int.TryParse(User.FindFirstValue("CustomerId"), out var claimedCustomerId))
+                    customer = await _context.Customers.AsNoTracking()
+                        .FirstOrDefaultAsync(item => item.MaKH == claimedCustomerId);
+                else
+                    customer = await _context.Customers.AsNoTracking()
+                        .FirstOrDefaultAsync(item => item.TaiKhoan == User.Identity.Name);
             }
 
             var customerId = customer?.MaKH;

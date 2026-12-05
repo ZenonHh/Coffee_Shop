@@ -119,6 +119,7 @@ namespace CoffeeShop.Controllers
 
                 await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(claimsIdentity), authProperties);
                 await _cartStore.AssociateGuestCartWithCustomerAsync(customer.MaKH);
+                await NotifyCustomerOfNewVouchersAsync(customer);
 
                 if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl) && !model.ReturnUrl.StartsWith("/Admin", StringComparison.OrdinalIgnoreCase))
                 {
@@ -374,6 +375,43 @@ namespace CoffeeShop.Controllers
             await _context.SaveChangesAsync(cancellationToken);
             TempData["Message"] = "Đổi mật khẩu thành công.";
             return RedirectToAction(nameof(Profile));
+        }
+
+        private async Task NotifyCustomerOfNewVouchersAsync(Customer customer)
+        {
+            var cookieName = $"voucher-gifts-seen-{customer.MaKH}";
+            var lastSeenVoucherId = Request.Cookies.TryGetValue(cookieName, out var cookieValue)
+                && int.TryParse(cookieValue, out var parsedVoucherId)
+                    ? parsedVoucherId
+                    : 0;
+            var now = DateTime.Now;
+            var newVouchers = await _context.Vouchers.AsNoTracking()
+                .Where(voucher => voucher.MaKH == customer.MaKH
+                    && voucher.MaVoucher > lastSeenVoucherId
+                    && voucher.TrangThai
+                    && (voucher.SoLuongToiDa <= 0 || voucher.SoLuongDaDung < voucher.SoLuongToiDa)
+                    && (!voucher.NgayKetThuc.HasValue || voucher.NgayKetThuc >= now)
+                    && (voucher.TenChuongTrinh == null || !voucher.TenChuongTrinh.StartsWith("Đổi điểm thưởng")))
+                .OrderBy(voucher => voucher.MaVoucher)
+                .Select(voucher => new { voucher.MaVoucher, voucher.MaCode })
+                .ToListAsync();
+
+            if (newVouchers.Count == 0)
+                return;
+
+            TempData["VoucherGiftNotification"] = newVouchers.Count == 1
+                ? $"Bạn vừa được tặng voucher {newVouchers[0].MaCode}. Mở Ví Voucher để xem."
+                : $"Bạn vừa được tặng {newVouchers.Count} voucher mới. Mở Ví Voucher để xem.";
+
+            Response.Cookies.Append(cookieName, newVouchers[^1].MaVoucher.ToString(), new CookieOptions
+            {
+                HttpOnly = true,
+                IsEssential = true,
+                MaxAge = TimeSpan.FromDays(365),
+                Path = "/",
+                SameSite = SameSiteMode.Lax,
+                Secure = Request.IsHttps
+            });
         }
 
         private async Task<Customer?> FindCurrentCustomerAsync(bool tracking, CancellationToken cancellationToken)

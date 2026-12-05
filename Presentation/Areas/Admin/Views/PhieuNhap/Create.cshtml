@@ -12,6 +12,17 @@
     @Html.AntiForgeryToken()
     <p class="purchase-creator" role="status">Người lập phiếu: @creator?.HoTen / @creator?.TenDangNhap - Vai trò: @creator?.Role</p>
     <label>Nhà cung cấp<select asp-for="MaNCC" required><option value="">Chọn nhà cung cấp</option>@foreach (var supplier in suppliers) { <option value="@supplier.MaNCC">@supplier.TenNCC</option> }</select></label>
+    <div class="purchase-excel-import mb-3">
+        <div class="panel-heading">
+            <div>
+                <h2>Nhập sản phẩm từ Excel</h2>
+                <p class="small text-muted mb-0">Tệp .xlsx cần có cột Mã SP hoặc Tên sản phẩm, Số lượng và Đơn giá. Tên sản phẩm phải khớp với danh mục.</p>
+            </div>
+            <button class="button button-outline" id="importPurchaseExcel" type="button">Chọn tệp Excel</button>
+        </div>
+        <input id="purchaseExcelFile" type="file" accept=".xlsx" hidden />
+        <p id="purchaseExcelStatus" class="small mb-0" role="status" aria-live="polite"></p>
+    </div>
     <div class="panel-heading"><div><h2>Sản phẩm nhập</h2></div><button class="button button-outline" id="addPurchaseLine" type="button">+ Thêm dòng sản phẩm</button></div>
     <div id="purchaseLines">
     @for (var index = 0; index < Math.Max(Model.Details.Count, 1); index++)
@@ -21,7 +32,7 @@
             <label>Sản phẩm<select name="Details[@index].MaSP" required><option value="">Chọn sản phẩm</option>@foreach (var product in products) { <option value="@product.MaSP" selected="@(line.MaSP == product.MaSP)">@product.TenSP</option> }</select></label>
             <label>Số lượng<input name="Details[@index].SoLuong" type="number" min="0.01" step="0.01" value="@(line.SoLuong.GetValueOrDefault() > 0 ? line.SoLuong.GetValueOrDefault().ToString(CultureInfo.InvariantCulture) : string.Empty)" /></label>
             <label>Đơn giá<input name="Details[@index].DonGia" type="number" min="0.01" step="0.01" value="@(line.DonGia.GetValueOrDefault() > 0 ? line.DonGia.GetValueOrDefault().ToString(CultureInfo.InvariantCulture) : string.Empty)" /></label>
-            @if (index > 0) { <button type="button" class="button button-outline remove-purchase-line" aria-label="Xóa dòng">Xóa dòng</button> }
+            @if (index > 0) { <div class="purchase-line-actions"><button type="button" class="button button-outline button-small remove-purchase-line" aria-label="Xóa dòng">Xóa</button></div> }
         </div>
     }
     </div>
@@ -34,26 +45,79 @@
         <label>Sản phẩm<select name="Details[__index__].MaSP" required><option value="">Chọn sản phẩm</option>@foreach (var product in products) { <option value="@product.MaSP">@product.TenSP</option> }</select></label>
         <label>Số lượng<input name="Details[__index__].SoLuong" type="number" min="0.01" step="0.01" required /></label>
         <label>Đơn giá<input name="Details[__index__].DonGia" type="number" min="0.01" step="0.01" required /></label>
-        <button type="button" class="button button-outline remove-purchase-line" aria-label="Xóa dòng">Xóa dòng</button>
+        <div class="purchase-line-actions"><button type="button" class="button button-outline button-small remove-purchase-line" aria-label="Xóa dòng">Xóa</button></div>
     </div>
 </template>
 @section Scripts {
 <script>
     (() => {
+        const form = document.querySelector('form[asp-action="Create"]') || document.querySelector('.dialog-form');
         const lines = document.getElementById('purchaseLines');
         const template = document.getElementById('purchaseLineTemplate');
+        const fileInput = document.getElementById('purchaseExcelFile');
+        const importButton = document.getElementById('importPurchaseExcel');
+        const importStatus = document.getElementById('purchaseExcelStatus');
         let nextIndex = lines.querySelectorAll('.purchase-line').length;
-        document.getElementById('addPurchaseLine').addEventListener('click', () => {
+
+        function appendPurchaseLine(line) {
             lines.insertAdjacentHTML('beforeend', template.innerHTML.replaceAll('__index__', nextIndex++));
-        });
-        lines.addEventListener('click', event => {
-            if (!event.target.closest('.remove-purchase-line')) return;
-            event.target.closest('.purchase-line').remove();
+            const addedLine = lines.lastElementChild;
+            if (!line) return;
+            addedLine.querySelector('select[name$=".MaSP"]').value = String(line.maSP);
+            addedLine.querySelector('input[name$=".SoLuong"]').value = String(line.soLuong);
+            addedLine.querySelector('input[name$=".DonGia"]').value = String(line.donGia);
+        }
+
+        function reindexPurchaseLines() {
             lines.querySelectorAll('.purchase-line').forEach((line, index) => {
                 line.querySelectorAll('[name]').forEach(input => {
                     input.name = input.name.replace(/Details\[\d+\]/, 'Details[' + index + ']');
                 });
             });
+            nextIndex = lines.querySelectorAll('.purchase-line').length;
+        }
+
+        document.getElementById('addPurchaseLine').addEventListener('click', () => appendPurchaseLine());
+        lines.addEventListener('click', event => {
+            const removeButton = event.target.closest('.remove-purchase-line');
+            if (!removeButton) return;
+            removeButton.closest('.purchase-line').remove();
+            reindexPurchaseLines();
+        });
+
+        importButton.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', async () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+            const token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+            const data = new FormData();
+            data.append('file', file);
+            data.append('__RequestVerificationToken', token);
+            importButton.disabled = true;
+            importStatus.className = 'small mb-0 text-muted';
+            importStatus.textContent = 'Đang đọc tệp Excel...';
+            try {
+                const response = await fetch('@Url.Action("ImportExcel", "PhieuNhap", new { area = "Admin" })', {
+                    method: 'POST',
+                    body: data
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    const details = Array.isArray(result.errors) ? ' ' + result.errors.join(' ') : '';
+                    throw new Error((result.message || 'Không thể nhập dữ liệu từ Excel.') + details);
+                }
+                lines.innerHTML = '';
+                nextIndex = 0;
+                result.lines.forEach(line => appendPurchaseLine(line));
+                importStatus.className = 'small mb-0 text-success';
+                importStatus.textContent = 'Đã điền ' + result.lines.length + ' dòng sản phẩm từ tệp Excel. Hãy kiểm tra lại trước khi lưu phiếu.';
+            } catch (error) {
+                importStatus.className = 'small mb-0 text-danger';
+                importStatus.textContent = error.message || 'Không thể đọc tệp Excel.';
+            } finally {
+                importButton.disabled = false;
+                fileInput.value = '';
+            }
         });
     })();
 </script>

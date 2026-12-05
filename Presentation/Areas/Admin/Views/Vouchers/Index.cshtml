@@ -8,6 +8,10 @@
     var programs = ViewBag.PromotionPrograms as List<CoffeeShop.Data.Entities.PromotionProgram> ?? new List<CoffeeShop.Data.Entities.PromotionProgram>();
     var promotedProducts = ViewBag.PromotedProducts as List<CoffeeShop.Business.ViewModels.PromotedProductAdminItemViewModel> ?? new List<CoffeeShop.Business.ViewModels.PromotedProductAdminItemViewModel>();
     var promoOrders = ViewBag.PromoOrders as List<CoffeeShop.Business.ViewModels.PromoOrderAdminItemViewModel> ?? new List<CoffeeShop.Business.ViewModels.PromoOrderAdminItemViewModel>();
+    var customers = ViewBag.CustomerOptions as List<CoffeeShop.Business.ViewModels.CustomerOptionViewModel> ?? new();
+    int? targetCustomerId = ViewBag.TargetCustomerId as int? ?? editing?.MaKH;
+    var issueToCustomer = ViewBag.IssueToCustomer is bool issueTarget && issueTarget;
+    var selectedCustomer = customers.FirstOrDefault(customer => customer.MaKH == targetCustomerId);
     var programStatusFilter = ViewBag.ProgramStatusFilter as string ?? "";
     var programTypeFilter = ViewBag.ProgramTypeFilter as string ?? "";
     var allProductsJson = JsonSerializer.Serialize(ViewBag.AllProductsForPicker ?? new List<object>());
@@ -31,6 +35,7 @@
     var vouchersJson = JsonSerializer.Serialize(Model.Select(v => new
     {
         maVoucher = v.MaVoucher,
+        maKH = v.MaKH,
         maCTKM = v.MaCTKM,
         maCode = v.MaCode,
         tenChuongTrinh = v.TenChuongTrinh ?? "",
@@ -43,8 +48,6 @@
         giamToiDa = v.GiamToiDa,
         soLuongToiDa = v.SoLuongToiDa,
         usageType = v.UsageType,
-        isRedeemableByPoints = v.IsRedeemableByPoints,
-        pointsCost = v.PointsCost,
         trangThai = v.TrangThai,
         isSingleUse = v.IsSingleUse
     }));
@@ -73,6 +76,15 @@
     .badge-discount-1 { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
     .badge-discount-2 { background-color: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
     .badge-discount-3 { background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
+    .voucher-customer-picker { border: 1px solid #e8e1d8; border-radius: 8px; padding: 12px; background: #fdfbf8; }
+    .voucher-customer-list { max-height: 220px; overflow-y: auto; margin-top: 8px; border: 1px solid #e8e1d8; border-radius: 6px; background: #fff; }
+    .voucher-customer-option { width: 100%; display: block; border: 0; border-bottom: 1px solid #f0ece7; padding: 9px 12px; text-align: left; background: #fff; color: #28251f; }
+    .voucher-customer-option:last-child { border-bottom: 0; }
+    .voucher-customer-option[aria-pressed="true"] { background: #f5eee7; box-shadow: inset 3px 0 #6f4e37; }
+    .voucher-customer-option small { display: block; color: #79736d; font-size: 12px; }
+    #voucherModalForm .voucher-option-toggle { display: flex; align-items: center; gap: 9px; margin: 0 0 8px; cursor: pointer; }
+    #voucherModalForm input[type="checkbox"] { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; flex: 0 0 16px; accent-color: #6f4e37; }
+    #voucherModalForm .voucher-option-toggle span { line-height: 1.4; }
     .badge-warn-orphan { background-color: #fef9c3; color: #a16207; border: 1px solid #fde047; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; display: inline-block; margin-top: 3px; }
     .voucher-nav-tabs { border-bottom: 2px solid #ede6dd; }
     .voucher-nav-tabs .nav-link { color: #615c54; font-weight: 600; font-size: 13px; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; padding: 10px 14px; background: transparent; }
@@ -657,19 +669,41 @@
                     <label>Thời gian bắt đầu<input id="modalNgayBatDau" name="NgayBatDau" type="datetime-local" value="@DateValue(editing?.NgayBatDau)" /></label>
                     <label>Thời gian kết thúc<input id="modalNgayKetThuc" name="NgayKetThuc" type="datetime-local" value="@DateValue(editing?.NgayKetThuc)" /></label>
                 </div>
-                <div class="p-2 rounded border bg-light mb-3">
-                    <label class="d-flex align-items-center mb-1" style="gap: 8px; cursor: pointer;">
-                        <input type="checkbox" id="modalIsRedeemable" name="IsRedeemableByPoints" value="true" checked="@(editing?.IsRedeemableByPoints ?? false)" onchange="togglePointsCost(this.checked)" />
-                        <span class="font-weight-bold small">Cho phép khách đổi bằng điểm thưởng</span>
-                    </label>
-                    <div id="pointsCostWrapper" style="@((editing?.IsRedeemableByPoints ?? false) ? "" : "display:none;")">
-                        <label class="mb-0 small">Số điểm cần để đổi
-                            <input id="modalPointsCost" name="PointsCost" type="number" min="0" step="1" value="@(editing?.PointsCost ?? 0)" />
-                        </label>
-                    </div>
-                </div>
                 <div id="modalTrangThaiWrapper" style="@(editing != null ? "" : "display:none;")">
-                    <label class="d-flex align-items-center" style="gap:8px;"><input id="modalTrangThaiCheckbox" name="TrangThai" type="checkbox" value="true" checked="@(editing?.TrangThai ?? true)" /> Đang hoạt động</label>
+                    <label class="voucher-option-toggle"><input id="modalTrangThaiCheckbox" name="TrangThai" type="checkbox" value="true" checked="@(editing?.TrangThai ?? true)" /><span>Đang hoạt động</span></label>
+                </div>
+                <div class="voucher-customer-picker mb-3">
+                    <label class="voucher-option-toggle">
+                        <input type="checkbox" id="issueToCustomer" name="issueToCustomer" value="true" checked="@issueToCustomer" onchange="setVoucherCustomerMode(this.checked)" />
+                        <span class="font-weight-bold small">Phát hành voucher cho một khách hàng cụ thể</span>
+                    </label>
+                    <div id="voucherCustomerPicker" style="@(issueToCustomer ? "" : "display:none;")">
+                        <input type="hidden" id="modalMaKH" name="MaKH" value="@(targetCustomerId?.ToString() ?? "")" />
+                        <label class="small mb-1" for="voucherCustomerSearch">Tìm theo tên hoặc Gmail</label>
+                        <input type="search" id="voucherCustomerSearch" class="form-control" placeholder="Nhập tên hoặc email khách hàng..." autocomplete="off" />
+                        <div id="voucherCustomerList" class="voucher-customer-list" role="listbox" aria-label="Danh sách khách hàng">
+                            @foreach (var customer in customers)
+                            {
+                                <button type="button" class="voucher-customer-option" role="option"
+                                        data-id="@customer.MaKH"
+                                        data-name="@customer.HoTen"
+                                        data-email="@customer.Email"
+                                        data-search="@($"{customer.HoTen} {customer.Email}".Trim())"
+                                        aria-pressed="@(targetCustomerId == customer.MaKH ? "true" : "false")"
+                                        onclick="selectVoucherCustomer('@customer.MaKH')">
+                                    <span>@customer.HoTen</span>
+                                    <small>@(string.IsNullOrWhiteSpace(customer.Email) ? "Chưa có email" : customer.Email)</small>
+                                </button>
+                            }
+                            @if (customers.Count == 0)
+                            {
+                                <p class="small text-muted p-2 mb-0">Chưa có khách hàng đang hoạt động.</p>
+                            }
+                        </div>
+                        <p id="voucherCustomerSelection" class="small text-muted mb-0 mt-2" role="status">
+                            @(selectedCustomer == null ? "Chưa chọn khách hàng." : $"Đã chọn: {selectedCustomer.HoTen} ({selectedCustomer.Email ?? "chưa có email"})")
+                        </p>
+                    </div>
                 </div>
                 <div class="dialog-actions mt-4 pt-3 border-top d-flex justify-content-end" style="gap: 8px;">
                     <button type="button" class="button button-outline" data-dismiss="modal">Đóng</button>
@@ -718,16 +752,43 @@
             }
         }
 
-        function togglePointsCost(checked) {
-            document.getElementById('pointsCostWrapper').style.display = checked ? '' : 'none';
-        }
-
         function setUsageType(val) {
             var input = document.getElementById('soLuongToiDaInput');
             if (!input) return;
             if (val === 'single') { input.value = 1; input.readOnly = true; }
             else { if (input.value == 1) input.value = 100; input.readOnly = false; }
         }
+
+        function setVoucherCustomerMode(enabled) {
+            document.getElementById('voucherCustomerPicker').style.display = enabled ? '' : 'none';
+            if (!enabled) {
+                document.getElementById('modalMaKH').value = '';
+                document.getElementById('voucherCustomerSelection').textContent = 'Chưa chọn khách hàng.';
+                document.querySelectorAll('.voucher-customer-option').forEach(function (option) {
+                    option.setAttribute('aria-pressed', 'false');
+                });
+            }
+        }
+
+        function selectVoucherCustomer(id) {
+            var selected = null;
+            document.querySelectorAll('.voucher-customer-option').forEach(function (option) {
+                var isSelected = option.dataset.id === String(id);
+                option.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+                if (isSelected) selected = option;
+            });
+            if (!selected) return;
+            document.getElementById('modalMaKH').value = selected.dataset.id;
+            document.getElementById('voucherCustomerSelection').textContent =
+                'Đã chọn: ' + selected.dataset.name + ' (' + (selected.dataset.email || 'chưa có email') + ')';
+        }
+
+        document.getElementById('voucherCustomerSearch').addEventListener('input', function () {
+            var keyword = this.value.trim().toLocaleLowerCase();
+            document.querySelectorAll('.voucher-customer-option').forEach(function (option) {
+                option.style.display = !keyword || option.dataset.search.toLocaleLowerCase().includes(keyword) ? '' : 'none';
+            });
+        });
 
         function onVoucherDiscountTypeChange(val) {
             var minOrderInput = document.getElementById('modalDonToiThieu');
@@ -866,9 +927,8 @@
             document.getElementById('modalGiamToiDa').value = '';
             document.getElementById('usageTypeInput').value = 'multi';
             setUsageType('multi');
-            document.getElementById('modalIsRedeemable').checked = false;
-            document.getElementById('modalPointsCost').value = '0';
-            togglePointsCost(false);
+            document.getElementById('issueToCustomer').checked = false;
+            setVoucherCustomerMode(false);
             document.getElementById('modalTrangThaiWrapper').style.display = 'none';
             $('#voucherModal').modal('show');
         }
@@ -894,9 +954,10 @@
             document.getElementById('usageTypeInput').value = v.isSingleUse ? 'single' : 'multi';
             document.getElementById('soLuongToiDaInput').value = v.soLuongToiDa;
             setUsageType(v.isSingleUse ? 'single' : 'multi');
-            document.getElementById('modalIsRedeemable').checked = !!v.isRedeemableByPoints;
-            document.getElementById('modalPointsCost').value = v.pointsCost || 0;
-            togglePointsCost(!!v.isRedeemableByPoints);
+            document.getElementById('issueToCustomer').checked = !!v.maKH;
+            document.getElementById('modalMaKH').value = v.maKH ? String(v.maKH) : '';
+            setVoucherCustomerMode(!!v.maKH);
+            if (v.maKH) selectVoucherCustomer(v.maKH);
             document.getElementById('modalTrangThaiWrapper').style.display = '';
             document.getElementById('modalTrangThaiCheckbox').checked = v.trangThai;
             $('#voucherModal').modal('show');

@@ -1327,6 +1327,93 @@ body.shop-filter-open {
   background: #fff;
 }
 
+.voucher-gift-toast {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  z-index: 1100;
+  display: flex;
+  width: min(360px, calc(100vw - 40px));
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+  border: 1px solid rgba(196, 155, 99, 0.45);
+  border-left: 4px solid #c49b63;
+  border-radius: 9px;
+  background: #211b17;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  color: #fff;
+  animation: voucher-gift-toast-enter 0.25s ease-out;
+}
+
+.voucher-gift-toast.is-dismissed {
+  opacity: 0;
+  transform: translateX(-12px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.voucher-gift-toast-icon {
+  margin-top: 2px;
+  color: #e4bd7e;
+  font-size: 19px;
+}
+
+.voucher-gift-toast-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.voucher-gift-toast-content strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #f3d9ae;
+  font-size: 13px;
+}
+
+.voucher-gift-toast-content p {
+  margin: 0 0 5px;
+  color: #e6e0d9;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.voucher-gift-toast-content a {
+  color: #e4bd7e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.voucher-gift-toast-content a:hover {
+  color: #ffe2b1;
+  text-decoration: underline;
+}
+
+.voucher-gift-toast-close {
+  flex: 0 0 auto;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: #c9c0b7;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.voucher-gift-toast-close:hover {
+  color: #fff;
+}
+
+@keyframes voucher-gift-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .purchase-actions {
   display: flex;
   align-items: center;

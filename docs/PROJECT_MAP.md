@@ -70,8 +70,8 @@ Coffee_Shop/
 | **Khảo sát** | `/Admin/Surveys` | `SurveysController.Index` | `Presentation/Areas/Admin/Views/Surveys/Index.cshtml` | Quản lý khảo sát, tổng hợp và từng câu trả lời |
 | **Phản hồi** | `/Admin/Feedback` | `FeedbackController.Index` | `Presentation/Areas/Admin/Views/Feedback/Index.cshtml` | Theo dõi trạng thái và trả lời đánh giá/góp ý |
 | **Nhà cung cấp & Kho** | `/Admin/NhaCungCap` | `NhaCungCapController.Index` | `Presentation/Areas/Admin/Views/NhaCungCap/Index.cshtml` | Quản lý NCC & tích hợp xem phiếu nhập kho |
-| **Lập Phiếu nhập** | `/Admin/PhieuNhap/Create` | `PhieuNhapController.Create` | `Presentation/Areas/Admin/Views/PhieuNhap/Create.cshtml` | Nhập nguyên vật liệu từ nhà cung cấp |
-| **Quản lý Vouchers** | `/Admin/Vouchers` | `VouchersController.Index` | `Presentation/Areas/Admin/Views/Vouchers/Index.cshtml` | Tạo mã giảm giá %, số tiền, giới hạn dùng |
+| **Lập Phiếu nhập** | `/Admin/PhieuNhap/Create` | `PhieuNhapController.Create` | `Presentation/Areas/Admin/Views/PhieuNhap/Create.cshtml` | Có thể nhập dữ liệu từ `.xlsx` với cột Mã SP hoặc Tên sản phẩm, Số lượng và Đơn giá |
+| **Quản lý Vouchers** | `/Admin/Vouchers` | `VouchersController.Index` | `Presentation/Areas/Admin/Views/Vouchers/Index.cshtml` | Gán voucher riêng qua tìm kiếm tên/email; chỉ chủ voucher sử dụng được, xem trong Ví Voucher và nhận thông báo khi đăng nhập |
 | **Quản lý Tài khoản** | `/Admin/TaiKhoan` | `TaiKhoanController.Index` | `Presentation/Areas/Admin/Views/TaiKhoan/Index.cshtml` | Phân quyền Quản trị, Nhân viên, Khách hàng |
 | **Đăng nhập Quản trị** | `/Admin/Account/Login` | `AccountController.Login` | `Presentation/Areas/Admin/Views/Account/Login.cshtml` | Đăng nhập khu vực quản trị |
 

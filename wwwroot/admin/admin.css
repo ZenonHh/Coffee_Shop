@@ -1590,6 +1590,14 @@ h1 > span {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+.purchase-line-actions {
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 14px;
+}
+.purchase-line-actions .remove-purchase-line {
+  min-width: 76px;
+}
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

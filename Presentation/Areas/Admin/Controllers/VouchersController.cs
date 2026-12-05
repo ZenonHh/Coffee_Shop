@@ -60,13 +60,25 @@ public class VouchersController : Controller
         ViewBag.PromoOrders = await GetPromoOrdersAsync();
         if (editId.HasValue)
             ViewBag.EditVoucher = await _context.Vouchers.AsNoTracking().FirstOrDefaultAsync(voucher => voucher.MaVoucher == editId.Value);
+        ViewBag.CustomerOptions = await GetCustomerOptionsAsync();
+        ViewBag.TargetCustomerId = (ViewBag.EditVoucher as Voucher)?.MaKH;
+        ViewBag.IssueToCustomer = ViewBag.TargetCustomerId != null;
         return View(vouchers);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Voucher voucher, string? usageType = null)
+    public async Task<IActionResult> Create(Voucher voucher, string? usageType = null, bool issueToCustomer = false)
     {
         voucher.UsageType = usageType == "single" ? "single" : "multi";
+        if (!issueToCustomer)
+        {
+            voucher.MaKH = null;
+        }
+        else if (!voucher.MaKH.HasValue || !await _context.Customers.AsNoTracking()
+                     .AnyAsync(customer => customer.MaKH == voucher.MaKH.Value && customer.TrangThai))
+        {
+            ModelState.AddModelError(nameof(Voucher.MaKH), "Vui lòng chọn một khách hàng đang hoạt động.");
+        }
         if (voucher.UsageType == "single")
         {
             voucher.SoLuongToiDa = 1;
@@ -75,7 +87,8 @@ public class VouchersController : Controller
         {
             voucher.SoLuongToiDa = 100;
         }
-        if (!voucher.IsRedeemableByPoints) voucher.PointsCost = 0;
+        voucher.IsRedeemableByPoints = false;
+        voucher.PointsCost = 0;
         Normalize(voucher);
         ValidateVoucher(voucher);
         if (await _context.Vouchers.AnyAsync(v => v.MaCode == voucher.MaCode)) ModelState.AddModelError(nameof(Voucher.MaCode), "Mã voucher đã tồn tại.");
@@ -87,9 +100,23 @@ public class VouchersController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Voucher voucher, string? usageType = null)
+    public async Task<IActionResult> Edit(Voucher voucher, string? usageType = null, bool issueToCustomer = false)
     {
         voucher.UsageType = usageType == "single" ? "single" : "multi";
+        var existing = await _context.Vouchers.FindAsync(voucher.MaVoucher);
+        if (existing == null) return NotFound();
+        voucher.IsRedeemableByPoints = existing.IsRedeemableByPoints;
+        voucher.PointsCost = existing.PointsCost;
+
+        if (!issueToCustomer)
+        {
+            voucher.MaKH = null;
+        }
+        else if (!voucher.MaKH.HasValue || !await _context.Customers.AsNoTracking()
+                     .AnyAsync(customer => customer.MaKH == voucher.MaKH.Value && customer.TrangThai))
+        {
+            ModelState.AddModelError(nameof(Voucher.MaKH), "Vui lòng chọn một khách hàng đang hoạt động.");
+        }
         if (voucher.UsageType == "single")
         {
             voucher.SoLuongToiDa = 1;
@@ -98,10 +125,7 @@ public class VouchersController : Controller
         {
             voucher.SoLuongToiDa = 100;
         }
-        if (!voucher.IsRedeemableByPoints) voucher.PointsCost = 0;
         Normalize(voucher);
-        var existing = await _context.Vouchers.FindAsync(voucher.MaVoucher);
-        if (existing == null) return NotFound();
         ValidateVoucher(voucher);
         if (voucher.SoLuongToiDa < existing.SoLuongDaDung)
             ModelState.AddModelError(nameof(Voucher.SoLuongToiDa), "Số lượt tối đa không thể thấp hơn số lượt đã dùng.");
@@ -109,6 +133,7 @@ public class VouchersController : Controller
         if (!ModelState.IsValid) return await InvalidFormAsync(voucher);
 
         existing.MaCode = voucher.MaCode;
+        existing.MaKH = voucher.MaKH;
         existing.MaCTKM = voucher.MaCTKM;
         existing.LoaiGiamGia = voucher.LoaiGiamGia;
         existing.PhanLoaiGiam = voucher.PhanLoaiGiam;
@@ -119,8 +144,6 @@ public class VouchersController : Controller
         existing.DonToiThieu = voucher.DonToiThieu;
         existing.GiamToiDa = voucher.GiamToiDa;
         existing.UsageType = voucher.UsageType;
-        existing.IsRedeemableByPoints = voucher.IsRedeemableByPoints;
-        existing.PointsCost = voucher.PointsCost;
         existing.SoLuongToiDa = voucher.SoLuongToiDa;
         existing.TrangThai = voucher.TrangThai;
         await _context.SaveChangesAsync();
@@ -325,6 +348,9 @@ public class VouchersController : Controller
     private async Task<IActionResult> InvalidFormAsync(Voucher voucher)
     {
         ViewBag.EditVoucher = voucher.MaVoucher > 0 ? voucher : null;
+        ViewBag.TargetCustomerId = voucher.MaKH;
+        ViewBag.IssueToCustomer = voucher.MaKH.HasValue;
+        ViewBag.CustomerOptions = await GetCustomerOptionsAsync();
         ViewBag.FormError = "Vui lòng kiểm tra lại thông tin voucher.";
         ViewBag.Stats = await GetStatisticsAsync();
         ViewBag.PromotionPrograms = await _context.PromotionPrograms.AsNoTracking().OrderByDescending(p => p.MaCTKM).ToListAsync();
@@ -339,6 +365,19 @@ public class VouchersController : Controller
         };
         return View("Index", await GetVouchersAsync(1, 10));
     }
+
+    private Task<List<CustomerOptionViewModel>> GetCustomerOptionsAsync() => _context.Customers
+        .AsNoTracking()
+        .Where(customer => customer.TrangThai)
+        .OrderBy(customer => customer.HoTen)
+        .ThenBy(customer => customer.Email)
+        .Select(customer => new CustomerOptionViewModel
+        {
+            MaKH = customer.MaKH,
+            HoTen = customer.HoTen,
+            Email = customer.Email
+        })
+        .ToListAsync();
 
     private async Task<VoucherStatisticsViewModel> GetStatisticsAsync()
     {

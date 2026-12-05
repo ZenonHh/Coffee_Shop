@@ -2,6 +2,7 @@
 @{
     var title = ViewData["Title"] ?? "Katinat Coffee - Thưởng thức cà phê & trà";
     var isShopCatalogPage = ViewData["ShopCatalogPage"] as bool? ?? false;
+    var voucherGiftNotification = TempData["VoucherGiftNotification"] as string;
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -84,6 +85,19 @@
         </div>
     </nav>
     <!-- END nav -->
+
+    @if (!string.IsNullOrWhiteSpace(voucherGiftNotification))
+    {
+        <div id="voucherGiftToast" class="voucher-gift-toast" role="status" aria-live="polite">
+            <span class="icon icon-ticket voucher-gift-toast-icon" aria-hidden="true"></span>
+            <div class="voucher-gift-toast-content">
+                <strong>Bạn có quà mới!</strong>
+                <p>@voucherGiftNotification</p>
+                <a href="/Promotions#my-vouchers">Xem Ví Voucher</a>
+            </div>
+            <button type="button" id="dismissVoucherGiftToast" class="voucher-gift-toast-close" aria-label="Đóng thông báo">&times;</button>
+        </div>
+    }
 
     <main role="main">
         @RenderBody()
@@ -213,6 +227,15 @@
 
         $(document).ready(function() {
             updateCartBadge();
+
+            var voucherGiftToast = document.getElementById('voucherGiftToast');
+            if (voucherGiftToast) {
+                var dismissVoucherGiftToast = function() {
+                    voucherGiftToast.classList.add('is-dismissed');
+                };
+                document.getElementById('dismissVoucherGiftToast').addEventListener('click', dismissVoucherGiftToast);
+                window.setTimeout(dismissVoucherGiftToast, 8000);
+            }
 
             // Khảo sát widget tương tác
             var $popupWidget = $('#surveyPopupWidget');

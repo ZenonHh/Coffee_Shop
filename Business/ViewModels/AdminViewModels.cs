@@ -107,6 +107,13 @@ namespace CoffeeShop.Business.ViewModels
         public string TenNCC { get; set; } = string.Empty;
     }
 
+    public class CustomerOptionViewModel
+    {
+        public int MaKH { get; set; }
+        public string HoTen { get; set; } = string.Empty;
+        public string? Email { get; set; }
+    }
+
     public class SupplierListItemViewModel
     {
         public int MaNCC { get; set; }
