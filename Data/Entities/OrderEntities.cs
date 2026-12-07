@@ -102,6 +102,18 @@ namespace CoffeeShop.Data.Entities
         [ForeignKey(nameof(MaKH))]
         public virtual Customer? Customer { get; set; }
 
+        /// <summary>
+        /// all | tier | selected
+        /// </summary>
+        [Required]
+        [MaxLength(10)]
+        public string AudienceType { get; set; } = "all";
+
+        [MaxLength(20)]
+        public string? AudienceTier { get; set; }
+
+        public virtual ICollection<VoucherCustomer> CustomerAssignments { get; set; } = new List<VoucherCustomer>();
+
         public int? MaCTKM { get; set; }
 
         [ForeignKey(nameof(MaCTKM))]
@@ -173,6 +185,24 @@ namespace CoffeeShop.Data.Entities
             3 => "Đồng giá / Theo món",
             _ => "Giảm theo %"
         };
+    }
+
+    [Table("VoucherCustomer")]
+    public class VoucherCustomer
+    {
+        public int MaVoucher { get; set; }
+
+        public int MaKH { get; set; }
+
+        public bool IsUsed { get; set; }
+
+        public DateTime? UsedAt { get; set; }
+
+        [ForeignKey(nameof(MaVoucher))]
+        public virtual Voucher? Voucher { get; set; }
+
+        [ForeignKey(nameof(MaKH))]
+        public virtual Customer? Customer { get; set; }
     }
 
     [Table("HoaDon")]

@@ -48,6 +48,8 @@ namespace CoffeeShop.Business.Services
         NotStarted,
         Expired,
         AlreadyUsedSingle,
+        AlreadyUsedByCustomer,
+        AudienceRequired,
         MaxUsesReached,
         NotOwner,
         LoginRequiredForPoints,
@@ -313,17 +315,53 @@ namespace CoffeeShop.Business.Services
                 };
             }
 
-            // Nếu voucher gắn riêng cho 1 khách hàng (đã đổi điểm trước ở trang Ưu đãi)
-            if (voucher.MaKH.HasValue && (currentCustomer == null || voucher.MaKH.Value != currentCustomer.MaKH))
+            var audienceType = string.IsNullOrWhiteSpace(voucher.AudienceType) ? "all" : voucher.AudienceType;
+            if (voucher.EffectiveDiscountType == 1 && audienceType == "all")
+            {
+                return new VoucherValidationResult
+                {
+                    Status = VoucherValidationStatus.AudienceRequired,
+                    ErrorMessage = "Voucher giảm phần trăm chỉ dành cho khách hàng theo hạng thẻ hoặc được chỉ định."
+                };
+            }
+
+            var customerAssignment = currentCustomer == null
+                ? null
+                : voucher.CustomerAssignments.FirstOrDefault(assignment => assignment.MaKH == currentCustomer.MaKH);
+            var isSelectedCustomer = customerAssignment != null
+                || voucher.MaKH == currentCustomer?.MaKH;
+            var isEligible = audienceType switch
+            {
+                "selected" => currentCustomer != null && isSelectedCustomer,
+                "tier" => currentCustomer != null
+                    && string.Equals(voucher.AudienceTier, currentCustomer.HangTV, StringComparison.OrdinalIgnoreCase),
+                _ => !voucher.MaKH.HasValue || voucher.MaKH == currentCustomer?.MaKH
+            };
+
+            if (!isEligible)
             {
                 return new VoucherValidationResult
                 {
                     Status = VoucherValidationStatus.NotOwner,
-                    ErrorMessage = "Voucher cá nhân này không thuộc tài khoản của bạn."
+                    ErrorMessage = audienceType switch
+                    {
+                        "tier" => $"Voucher này chỉ dành cho khách hàng hạng {voucher.AudienceTier}.",
+                        "selected" => "Voucher cá nhân này không thuộc tài khoản của bạn.",
+                        _ => "Voucher cá nhân này không thuộc tài khoản của bạn."
+                    }
                 };
             }
 
-            // Nếu là voucher đổi điểm trực tiếp (chưa gắn MaKH): yêu cầu đăng nhập và đủ points_cost
+            if (customerAssignment?.IsUsed == true)
+            {
+                return new VoucherValidationResult
+                {
+                    Status = VoucherValidationStatus.AlreadyUsedByCustomer,
+                    ErrorMessage = "Bạn đã sử dụng voucher này."
+                };
+            }
+
+            // Voucher đổi điểm cũ có thể gắn trực tiếp với một khách hàng.
             if (voucher.IsRedeemableByPoints && !voucher.MaKH.HasValue && voucher.PointsCost > 0)
             {
                 if (currentCustomer == null)

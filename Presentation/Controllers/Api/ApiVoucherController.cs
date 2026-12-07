@@ -24,13 +24,20 @@ public sealed class ApiVoucherController(CoffeeShopDbContext db) : ControllerBas
             return Forbid();
 
         var now = DateTime.Now;
+        var customerTier = await db.Customers.AsNoTracking()
+            .Where(customer => customer.MaKH == customerId)
+            .Select(customer => customer.HangTV)
+            .SingleOrDefaultAsync(cancellationToken);
         var activeVouchers = await db.Vouchers.AsNoTracking()
             .Where(item => item.TrangThai && item.SoLuongDaDung < item.SoLuongToiDa
                 && (!item.NgayBatDau.HasValue || item.NgayBatDau <= now)
                 && (!item.NgayKetThuc.HasValue || item.NgayKetThuc >= now))
-            .Where(item => item.MaKH.HasValue
-                ? item.MaKH == customerId
-                : item.TenChuongTrinh == null || !item.TenChuongTrinh.StartsWith("Đổi điểm thưởng"))
+            .Where(item => item.AudienceType == "all"
+                || item.AudienceType == "tier" && item.AudienceTier == customerTier
+                || item.AudienceType == "selected" && item.CustomerAssignments
+                    .Any(target => target.MaKH == customerId && !target.IsUsed))
+            .Where(item => item.AudienceType != "all" || item.LoaiGiamGia == 2 || item.LoaiGiamGia == 3)
+            .Where(item => !item.MaKH.HasValue || item.MaKH == customerId)
             .OrderBy(item => item.NgayKetThuc)
             .Select(item => new VoucherListResponse(
                 item.MaVoucher, item.MaCode, item.TenChuongTrinh, item.PhanLoaiGiam, item.GiaTriGiam,
@@ -56,6 +63,19 @@ public sealed class ApiVoucherController(CoffeeShopDbContext db) : ControllerBas
             .ToListAsync(cancellationToken);
 
         var usedCodes = usedVouchers.Select(voucher => voucher.MaCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var assignedUsedVouchers = await (
+                from target in db.VoucherCustomers.AsNoTracking()
+                join voucher in db.Vouchers.AsNoTracking() on target.MaVoucher equals voucher.MaVoucher
+                where target.MaKH == customerId && target.IsUsed
+                select new VoucherListResponse(
+                    voucher.MaVoucher, voucher.MaCode, voucher.TenChuongTrinh, voucher.PhanLoaiGiam,
+                    voucher.GiaTriGiam, voucher.DonToiThieu, voucher.NgayKetThuc))
+            .ToListAsync(cancellationToken);
+        foreach (var usedVoucher in assignedUsedVouchers)
+        {
+            if (usedCodes.Add(usedVoucher.MaCode))
+                usedVouchers.Add(usedVoucher);
+        }
         var availableVouchers = activeVouchers
             .Where(voucher => !usedCodes.Contains(voucher.MaCode))
             .ToList();
@@ -103,6 +123,8 @@ public sealed class ApiVoucherController(CoffeeShopDbContext db) : ControllerBas
         {
             MaCode = voucherCode,
             MaKH = customer.MaKH,
+            AudienceType = "selected",
+            CustomerAssignments = { new VoucherCustomer { MaKH = customer.MaKH } },
             TenChuongTrinh = $"Đổi điểm thưởng ({reward.Title})",
             PhanLoaiGiam = reward.RewardType,
             GiaTriGiam = reward.DiscountAmount,

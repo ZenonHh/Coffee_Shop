@@ -16,6 +16,9 @@ namespace CoffeeShop.Business.Services
                 Test1_PricingOrder_ProductDiscountThenOrderThresholdThenVoucher(),
                 Test2_PercentAndFixedMutualExclusion_PicksBetterForCustomer(),
                 Test3_SingleVoucherCannotBeUsedTwice(),
+                Test4_SelectedCustomerVoucherRequiresAssignment(),
+                Test5_CustomerCannotRedeemAssignedVoucherTwice(),
+                Test6_PercentVoucherRequiresPrivateAudience(),
                 Test4_AtomicUsedCountUpdate_PreventsRaceCondition()
             };
         }
@@ -142,6 +145,65 @@ namespace CoffeeShop.Business.Services
                 nameof(Test4_AtomicUsedCountUpdate_PreventsRaceCondition),
                 ok,
                 $"SuccessCount={successes}/10, FinalUsedCount={usedCount}, MaxUses={maxUses}");
+        }
+
+        private static UnitTestCaseResult Test4_SelectedCustomerVoucherRequiresAssignment()
+        {
+            var service = new PromotionPricingService();
+            var now = new DateTime(2026, 12, 3, 12, 0, 0);
+            var voucher = new Voucher
+            {
+                MaVoucher = 45,
+                MaCode = "PRIVATE45",
+                AudienceType = "selected",
+                UsageType = "multi",
+                SoLuongToiDa = 10,
+                TrangThai = true,
+                CustomerAssignments = { new VoucherCustomer { MaVoucher = 45, MaKH = 7 } }
+            };
+            var otherCustomer = new Customer { MaKH = 8, HangTV = "Đồng" };
+
+            var result = service.ValidateVoucher(voucher, null, otherCustomer, 100000m, now);
+            var ok = !result.IsValid && result.Status == VoucherValidationStatus.NotOwner;
+            return new UnitTestCaseResult(nameof(Test4_SelectedCustomerVoucherRequiresAssignment), ok, result.Status.ToString());
+        }
+
+        private static UnitTestCaseResult Test5_CustomerCannotRedeemAssignedVoucherTwice()
+        {
+            var service = new PromotionPricingService();
+            var now = new DateTime(2026, 12, 3, 12, 0, 0);
+            var voucher = new Voucher
+            {
+                MaVoucher = 46,
+                MaCode = "USED46",
+                AudienceType = "selected",
+                UsageType = "multi",
+                SoLuongToiDa = 10,
+                TrangThai = true,
+                CustomerAssignments = { new VoucherCustomer { MaVoucher = 46, MaKH = 7, IsUsed = true } }
+            };
+            var customer = new Customer { MaKH = 7, HangTV = "Đồng" };
+
+            var result = service.ValidateVoucher(voucher, null, customer, 100000m, now);
+            var ok = !result.IsValid && result.Status == VoucherValidationStatus.AlreadyUsedByCustomer;
+            return new UnitTestCaseResult(nameof(Test5_CustomerCannotRedeemAssignedVoucherTwice), ok, result.Status.ToString());
+        }
+
+        private static UnitTestCaseResult Test6_PercentVoucherRequiresPrivateAudience()
+        {
+            var service = new PromotionPricingService();
+            var voucher = new Voucher
+            {
+                MaVoucher = 47,
+                MaCode = "PUBLICPERCENT",
+                AudienceType = "all",
+                LoaiGiamGia = 1,
+                TrangThai = true
+            };
+
+            var result = service.ValidateVoucher(voucher, null, null, 100000m, DateTime.Now);
+            var ok = !result.IsValid && result.Status == VoucherValidationStatus.AudienceRequired;
+            return new UnitTestCaseResult(nameof(Test6_PercentVoucherRequiresPrivateAudience), ok, result.Status.ToString());
         }
     }
 }

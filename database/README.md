@@ -44,3 +44,15 @@ nó giữ nguyên dữ liệu và đồng bộ tên một số bảng với mapp
 Với database cũ chưa có cột voucher gắn với khách hàng, chạy
 [`ScopeRedeemedVouchersToCustomers.sql`](ScopeRedeemedVouchersToCustomers.sql).
 Script này phải chạy trên đúng database mà API đang kết nối; ứng dụng không tự áp dụng migration khi khởi động. Nếu API báo `Invalid column name 'MaKH'`, chạy script trên bằng SSMS hoặc `sqlcmd`, sau đó khởi động lại API.
+
+Để hỗ trợ voucher áp dụng cho tất cả khách, theo hạng thẻ hoặc cho khách được
+chọn, đồng thời ghi nhận trạng thái đã dùng theo từng khách, chạy
+[`migrations/20261207_voucher_audience.sql`](migrations/20261207_voucher_audience.sql)
+trên database đang dùng trước khi triển khai phiên bản ứng dụng mới. Migration
+này bổ sung `Voucher.AudienceType`, `Voucher.AudienceTier` và bảng
+`VoucherCustomer`, đồng thời chuyển dữ liệu voucher gán khách và lịch sử sử dụng
+hiện có. Có thể chạy bằng SSMS hoặc:
+
+```powershell
+sqlcmd -S "localhost" -E -C -d "CoffeeShopDb" -i "database\migrations\20261207_voucher_audience.sql"
+```

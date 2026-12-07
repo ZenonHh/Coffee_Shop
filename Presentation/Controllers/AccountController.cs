@@ -386,7 +386,14 @@ namespace CoffeeShop.Controllers
                     : 0;
             var now = DateTime.Now;
             var newVouchers = await _context.Vouchers.AsNoTracking()
-                .Where(voucher => voucher.MaKH == customer.MaKH
+                .Where(voucher => (voucher.MaKH == customer.MaKH
+                        || voucher.AudienceType == "all"
+                        || voucher.AudienceType == "tier" && voucher.AudienceTier == customer.HangTV
+                        || voucher.AudienceType == "selected" && voucher.CustomerAssignments
+                            .Any(target => target.MaKH == customer.MaKH && !target.IsUsed))
+                    && (voucher.AudienceType != "all" || voucher.IsRedeemableByPoints
+                        || voucher.LoaiGiamGia == 2 || voucher.LoaiGiamGia == 3)
+                    && !voucher.CustomerAssignments.Any(target => target.MaKH == customer.MaKH && target.IsUsed)
                     && voucher.MaVoucher > lastSeenVoucherId
                     && voucher.TrangThai
                     && (voucher.SoLuongToiDa <= 0 || voucher.SoLuongDaDung < voucher.SoLuongToiDa)

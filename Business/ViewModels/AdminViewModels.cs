@@ -112,6 +112,7 @@ namespace CoffeeShop.Business.ViewModels
         public int MaKH { get; set; }
         public string HoTen { get; set; } = string.Empty;
         public string? Email { get; set; }
+        public string HangTV { get; set; } = string.Empty;
     }
 
     public class SupplierListItemViewModel
@@ -419,6 +420,9 @@ namespace CoffeeShop.Business.ViewModels
     {
         public int MaVoucher { get; set; }
         public int? MaKH { get; set; }
+        public string AudienceType { get; set; } = "all";
+        public string? AudienceTier { get; set; }
+        public List<int> AudienceCustomerIds { get; set; } = new();
         public string? CustomerName { get; set; }
         public int? MaCTKM { get; set; }
         public string? TenCTKM { get; set; }
@@ -467,6 +471,7 @@ namespace CoffeeShop.Business.ViewModels
     public class PromotedProductAdminItemViewModel
     {
         public int MaKMSP { get; set; }
+        public int? MaCTKM { get; set; }
         public int MaSP { get; set; }
         public string TenSP { get; set; } = string.Empty;
         public string TenLoaiSP { get; set; } = string.Empty;
@@ -491,6 +496,8 @@ namespace CoffeeShop.Business.ViewModels
     public class PromoOrderAdminItemViewModel
     {
         public int MaHD { get; set; }
+        public int? MaVoucher { get; set; }
+        public int? MaCTKM { get; set; }
         public DateTime NgayTao { get; set; }
         public string HoTenNguoiNhan { get; set; } = string.Empty;
         public string? MaCode { get; set; }

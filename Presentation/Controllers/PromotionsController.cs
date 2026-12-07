@@ -41,10 +41,18 @@ namespace CoffeeShop.Controllers
             var myVouchers = new List<Voucher>();
             if (customerId.HasValue)
             {
+                var customerTier = customer?.HangTV;
                 myVouchers = await _context.Vouchers
                     .AsNoTracking()
-                    .Where(v => v.MaKH == customerId.Value
+                    .Where(v => (v.MaKH == customerId.Value
+                            || v.AudienceType == "all"
+                            || v.AudienceType == "tier" && v.AudienceTier == customerTier
+                            || v.AudienceType == "selected" && v.CustomerAssignments
+                                .Any(target => target.MaKH == customerId.Value && !target.IsUsed))
+                        && (v.AudienceType != "all" || v.IsRedeemableByPoints
+                            || v.LoaiGiamGia == 2 || v.LoaiGiamGia == 3)
                         && v.TrangThai
+                        && !v.CustomerAssignments.Any(target => target.MaKH == customerId.Value && target.IsUsed)
                         && (v.SoLuongToiDa <= 0 || v.SoLuongDaDung < v.SoLuongToiDa)
                         && (!v.NgayKetThuc.HasValue || v.NgayKetThuc >= now))
                     .OrderByDescending(v => v.MaVoucher)
@@ -56,6 +64,8 @@ namespace CoffeeShop.Controllers
                 .AsNoTracking()
                 .Where(v => v.TrangThai
                     && !v.MaKH.HasValue
+                    && v.AudienceType == "all"
+                    && (v.IsRedeemableByPoints || v.LoaiGiamGia == 2 || v.LoaiGiamGia == 3)
                     && (v.SoLuongToiDa <= 0 || v.SoLuongDaDung < v.SoLuongToiDa)
                     && (v.TenChuongTrinh == null || !v.TenChuongTrinh.StartsWith("Đổi điểm thưởng")))
                 .OrderByDescending(v => v.GiaTriGiam)
@@ -169,6 +179,8 @@ namespace CoffeeShop.Controllers
             {
                 MaCode = voucherCode,
                 MaKH = customer.MaKH,
+                AudienceType = "selected",
+                CustomerAssignments = { new VoucherCustomer { MaKH = customer.MaKH } },
                 TenChuongTrinh = $"Đổi điểm thưởng ({reward.Title})",
                 PhanLoaiGiam = reward.RewardType,
                 GiaTriGiam = reward.DiscountAmount,

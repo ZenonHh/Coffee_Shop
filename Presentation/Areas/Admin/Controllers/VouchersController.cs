@@ -27,6 +27,7 @@ public class VouchersController : Controller
         var totalCount = await _context.Vouchers.CountAsync();
         page = Math.Clamp(page, 1, Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize)));
         var vouchers = await GetVouchersAsync(page, pageSize);
+        ViewBag.ProgramVouchers = await GetVouchersAsync(1, totalCount);
         ViewBag.Pagination = new PaginationViewModel { PageNumber = page, PageSize = pageSize, TotalCount = totalCount };
         ViewBag.Stats = await GetStatisticsAsync();
 
@@ -59,7 +60,9 @@ public class VouchersController : Controller
         ViewBag.PromotedProducts = await GetPromotedProductsAsync();
         ViewBag.PromoOrders = await GetPromoOrdersAsync();
         if (editId.HasValue)
-            ViewBag.EditVoucher = await _context.Vouchers.AsNoTracking().FirstOrDefaultAsync(voucher => voucher.MaVoucher == editId.Value);
+            ViewBag.EditVoucher = await _context.Vouchers.AsNoTracking()
+                .Include(voucher => voucher.CustomerAssignments)
+                .FirstOrDefaultAsync(voucher => voucher.MaVoucher == editId.Value);
         ViewBag.CustomerOptions = await GetCustomerOptionsAsync();
         ViewBag.TargetCustomerId = (ViewBag.EditVoucher as Voucher)?.MaKH;
         ViewBag.IssueToCustomer = ViewBag.TargetCustomerId != null;
@@ -67,18 +70,16 @@ public class VouchersController : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Voucher voucher, string? usageType = null, bool issueToCustomer = false)
+    public async Task<IActionResult> Create(
+        Voucher voucher,
+        string? usageType = null,
+        string? audienceType = "all",
+        string? audienceTier = null,
+        int[]? selectedCustomerIds = null)
     {
         voucher.UsageType = usageType == "single" ? "single" : "multi";
-        if (!issueToCustomer)
-        {
-            voucher.MaKH = null;
-        }
-        else if (!voucher.MaKH.HasValue || !await _context.Customers.AsNoTracking()
-                     .AnyAsync(customer => customer.MaKH == voucher.MaKH.Value && customer.TrangThai))
-        {
-            ModelState.AddModelError(nameof(Voucher.MaKH), "Vui lòng chọn một khách hàng đang hoạt động.");
-        }
+        voucher.MaKH = null;
+        await ValidateAndSetAudienceAsync(voucher, audienceType, audienceTier, selectedCustomerIds);
         if (voucher.UsageType == "single")
         {
             voucher.SoLuongToiDa = 1;
@@ -94,28 +95,37 @@ public class VouchersController : Controller
         if (await _context.Vouchers.AnyAsync(v => v.MaCode == voucher.MaCode)) ModelState.AddModelError(nameof(Voucher.MaCode), "Mã voucher đã tồn tại.");
         if (!ModelState.IsValid) return await InvalidFormAsync(voucher);
         _context.Vouchers.Add(voucher);
+        foreach (var customerId in selectedCustomerIds?.Distinct() ?? Enumerable.Empty<int>())
+        {
+            voucher.CustomerAssignments.Add(new VoucherCustomer { MaKH = customerId });
+        }
         await _context.SaveChangesAsync();
         TempData["Success"] = $"Đã tạo voucher {voucher.MaCode} ({voucher.UsageTypeLabel}).";
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Voucher voucher, string? usageType = null, bool issueToCustomer = false)
+    public async Task<IActionResult> Edit(
+        Voucher voucher,
+        string? usageType = null,
+        string? audienceType = "all",
+        string? audienceTier = null,
+        int[]? selectedCustomerIds = null)
     {
         voucher.UsageType = usageType == "single" ? "single" : "multi";
-        var existing = await _context.Vouchers.FindAsync(voucher.MaVoucher);
+        var existing = await _context.Vouchers
+            .Include(item => item.CustomerAssignments)
+            .FirstOrDefaultAsync(item => item.MaVoucher == voucher.MaVoucher);
         if (existing == null) return NotFound();
         voucher.IsRedeemableByPoints = existing.IsRedeemableByPoints;
         voucher.PointsCost = existing.PointsCost;
 
-        if (!issueToCustomer)
+        voucher.MaKH = null;
+        await ValidateAndSetAudienceAsync(voucher, audienceType, audienceTier, selectedCustomerIds);
+        if (existing.SoLuongDaDung > 0
+            && (existing.AudienceType != voucher.AudienceType || existing.AudienceTier != voucher.AudienceTier))
         {
-            voucher.MaKH = null;
-        }
-        else if (!voucher.MaKH.HasValue || !await _context.Customers.AsNoTracking()
-                     .AnyAsync(customer => customer.MaKH == voucher.MaKH.Value && customer.TrangThai))
-        {
-            ModelState.AddModelError(nameof(Voucher.MaKH), "Vui lòng chọn một khách hàng đang hoạt động.");
+            ModelState.AddModelError(nameof(Voucher.AudienceType), "Không thể đổi đối tượng sau khi voucher đã được sử dụng.");
         }
         if (voucher.UsageType == "single")
         {
@@ -134,6 +144,8 @@ public class VouchersController : Controller
 
         existing.MaCode = voucher.MaCode;
         existing.MaKH = voucher.MaKH;
+        existing.AudienceType = voucher.AudienceType;
+        existing.AudienceTier = voucher.AudienceTier;
         existing.MaCTKM = voucher.MaCTKM;
         existing.LoaiGiamGia = voucher.LoaiGiamGia;
         existing.PhanLoaiGiam = voucher.PhanLoaiGiam;
@@ -146,8 +158,36 @@ public class VouchersController : Controller
         existing.UsageType = voucher.UsageType;
         existing.SoLuongToiDa = voucher.SoLuongToiDa;
         existing.TrangThai = voucher.TrangThai;
+        var selectedIds = selectedCustomerIds?.Distinct().ToHashSet() ?? new HashSet<int>();
+        foreach (var assignment in existing.CustomerAssignments.Where(item => !item.IsUsed).ToList())
+        {
+            if (existing.AudienceType != "selected" || !selectedIds.Contains(assignment.MaKH))
+                existing.CustomerAssignments.Remove(assignment);
+        }
+        if (existing.AudienceType == "selected")
+        {
+            var existingIds = existing.CustomerAssignments.Select(item => item.MaKH).ToHashSet();
+            foreach (var customerId in selectedIds.Where(id => !existingIds.Contains(id)))
+                existing.CustomerAssignments.Add(new VoucherCustomer { MaVoucher = existing.MaVoucher, MaKH = customerId });
+        }
         await _context.SaveChangesAsync();
         TempData["Success"] = $"Đã cập nhật voucher {voucher.MaCode} ({voucher.UsageTypeLabel}).";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleProgramStatus(int id)
+    {
+        var program = await _context.PromotionPrograms.FindAsync(id);
+        if (program == null) return NotFound();
+
+        var isPausing = string.Equals(program.Status, "active", StringComparison.OrdinalIgnoreCase);
+        program.Status = isPausing ? "paused" : "active";
+        program.TrangThai = !isPausing;
+        await _context.SaveChangesAsync();
+        TempData["Success"] = isPausing
+            ? $"Đã tạm dừng chương trình {program.TenCTKM}."
+            : $"Đã kích hoạt chương trình {program.TenCTKM}.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -350,6 +390,14 @@ public class VouchersController : Controller
         ViewBag.EditVoucher = voucher.MaVoucher > 0 ? voucher : null;
         ViewBag.TargetCustomerId = voucher.MaKH;
         ViewBag.IssueToCustomer = voucher.MaKH.HasValue;
+        ViewBag.AudienceType = voucher.AudienceType;
+        ViewBag.AudienceTier = voucher.AudienceTier;
+        var selectedCustomerIds = Request.Form["selectedCustomerIds"].ToString();
+        ViewBag.SelectedCustomerIds = selectedCustomerIds
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Where(value => int.TryParse(value, out _))
+            .Select(int.Parse)
+            .ToHashSet();
         ViewBag.CustomerOptions = await GetCustomerOptionsAsync();
         ViewBag.FormError = "Vui lòng kiểm tra lại thông tin voucher.";
         ViewBag.Stats = await GetStatisticsAsync();
@@ -375,9 +423,42 @@ public class VouchersController : Controller
         {
             MaKH = customer.MaKH,
             HoTen = customer.HoTen,
-            Email = customer.Email
+            Email = customer.Email,
+            HangTV = customer.HangTV
         })
         .ToListAsync();
+
+    private async Task ValidateAndSetAudienceAsync(
+        Voucher voucher,
+        string? audienceType,
+        string? audienceTier,
+        int[]? selectedCustomerIds)
+    {
+        var normalizedType = audienceType?.Trim().ToLowerInvariant();
+        if (normalizedType is not ("all" or "tier" or "selected"))
+        {
+            ModelState.AddModelError(nameof(Voucher.AudienceType), "Đối tượng voucher không hợp lệ.");
+            normalizedType = "all";
+        }
+
+        voucher.AudienceType = normalizedType;
+        voucher.AudienceTier = normalizedType == "tier" ? audienceTier?.Trim() : null;
+
+        if (voucher.EffectiveDiscountType == 1 && normalizedType == "all")
+            ModelState.AddModelError(nameof(Voucher.AudienceType), "Voucher giảm phần trăm phải giới hạn theo hạng thẻ hoặc khách cụ thể.");
+
+        if (normalizedType == "tier" && !new[] { "Đồng", "Bạc", "Vàng", "Kim Cương" }.Contains(voucher.AudienceTier))
+            ModelState.AddModelError(nameof(Voucher.AudienceTier), "Vui lòng chọn hạng thẻ hợp lệ.");
+
+        if (normalizedType == "selected")
+        {
+            var ids = selectedCustomerIds?.Distinct().ToList() ?? new List<int>();
+            var activeCount = await _context.Customers.AsNoTracking()
+                .CountAsync(customer => ids.Contains(customer.MaKH) && customer.TrangThai);
+            if (ids.Count == 0 || activeCount != ids.Count)
+                ModelState.AddModelError("selectedCustomerIds", "Chọn ít nhất một khách hàng đang hoạt động.");
+        }
+    }
 
     private async Task<VoucherStatisticsViewModel> GetStatisticsAsync()
     {
@@ -428,7 +509,7 @@ public class VouchersController : Controller
             ExpiredOrOutOfStockVouchers = expiredOrOut,
             SingleUseCount = all.Count(v => v.SoLuongToiDa == 1),
             MultiUseCount = all.Count(v => v.SoLuongToiDa != 1),
-            TotalUsedCount = all.Sum(v => v.SoLuongDaDung),
+            TotalUsedCount = promoOrdersCount,
             TotalMaxUsage = all.Sum(v => v.SoLuongToiDa),
             DiscountType1Count = all.Count(v => v.EffectiveDiscountType == 1),
             DiscountType2Count = all.Count(v => v.EffectiveDiscountType == 2),
@@ -460,6 +541,7 @@ public class VouchersController : Controller
             .Select(pp => new PromotedProductAdminItemViewModel
             {
                 MaKMSP = pp.MaKMSP,
+                MaCTKM = pp.MaCTKM,
                 MaSP = pp.MaSP,
                 TenSP = pp.Product != null ? pp.Product.TenSP : ("SP #" + pp.MaSP),
                 TenLoaiSP = pp.Product != null && pp.Product.Category != null ? pp.Product.Category.TenLoaiSP : "—",
@@ -484,12 +566,14 @@ public class VouchersController : Controller
             .AsNoTracking()
             .Include(o => o.Voucher)
             .Include(o => o.PromotionProgram)
-            .Where(o => o.MaVoucher != null || o.MaCTKM != null || o.TienGiamGia > 0)
+            .Where(o => o.TrangThai != "Đã hủy"
+                && (o.MaVoucher != null || o.MaCTKM != null || o.TienGiamGia > 0))
             .OrderByDescending(o => o.NgayTao)
-            .Take(50)
             .Select(o => new PromoOrderAdminItemViewModel
             {
                 MaHD = o.MaHD,
+                MaVoucher = o.MaVoucher,
+                MaCTKM = o.MaCTKM,
                 NgayTao = o.NgayTao,
                 HoTenNguoiNhan = o.HoTenNguoiNhan,
                 MaCode = o.Voucher != null ? o.Voucher.MaCode : null,
@@ -512,6 +596,9 @@ public class VouchersController : Controller
         {
             MaVoucher = voucher.MaVoucher,
             MaKH = voucher.MaKH,
+            AudienceType = voucher.AudienceType,
+            AudienceTier = voucher.AudienceTier,
+            AudienceCustomerIds = voucher.CustomerAssignments.Select(target => target.MaKH).ToList(),
             CustomerName = voucher.Customer != null ? voucher.Customer.HoTen : null,
             MaCTKM = voucher.MaCTKM,
             TenCTKM = voucher.PromotionProgram != null ? voucher.PromotionProgram.TenCTKM : null,

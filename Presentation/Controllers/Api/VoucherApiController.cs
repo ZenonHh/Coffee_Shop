@@ -20,7 +20,8 @@ public sealed class VoucherApiController(CoffeeShopDbContext db) : ControllerBas
             .Where(item => item.TrangThai && item.SoLuongDaDung < item.SoLuongToiDa
                 && (!item.NgayBatDau.HasValue || item.NgayBatDau <= now)
                 && (!item.NgayKetThuc.HasValue || item.NgayKetThuc >= now))
-            .Where(item => !item.MaKH.HasValue
+            .Where(item => item.AudienceType == "all" && !item.MaKH.HasValue
+                && (item.LoaiGiamGia == 2 || item.LoaiGiamGia == 3)
                 && (item.TenChuongTrinh == null || !item.TenChuongTrinh.StartsWith("Đổi điểm thưởng")))
             .OrderBy(item => item.NgayKetThuc)
             .Select(item => new VoucherListResponse(
@@ -40,7 +41,9 @@ public sealed class VoucherApiController(CoffeeShopDbContext db) : ControllerBas
         var code = request.MaCode.Trim();
         var voucher = await db.Vouchers.AsNoTracking()
             .Where(item => item.MaCode == code
+                && item.AudienceType == "all"
                 && !item.MaKH.HasValue
+                && (item.LoaiGiamGia == 2 || item.LoaiGiamGia == 3)
                 && (item.TenChuongTrinh == null || !item.TenChuongTrinh.StartsWith("Đổi điểm thưởng")))
             .Select(item => new
             {

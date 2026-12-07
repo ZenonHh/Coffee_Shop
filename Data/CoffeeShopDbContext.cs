@@ -18,6 +18,7 @@ namespace CoffeeShop.Data
         public DbSet<Customer> Customers { get; set; } = null!;
         public DbSet<PointHistory> PointHistories { get; set; } = null!;
         public DbSet<Voucher> Vouchers { get; set; } = null!;
+        public DbSet<VoucherCustomer> VoucherCustomers { get; set; } = null!;
         public DbSet<PromotionProgram> PromotionPrograms { get; set; } = null!;
         public DbSet<PromotionProduct> PromotionProducts { get; set; } = null!;
         public DbSet<Order> Orders { get; set; } = null!;
@@ -135,6 +136,21 @@ namespace CoffeeShop.Data
                 .HasOne(voucher => voucher.Customer)
                 .WithMany()
                 .HasForeignKey(voucher => voucher.MaKH)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<VoucherCustomer>()
+                .HasKey(target => new { target.MaVoucher, target.MaKH });
+
+            modelBuilder.Entity<VoucherCustomer>()
+                .HasOne(target => target.Voucher)
+                .WithMany(voucher => voucher.CustomerAssignments)
+                .HasForeignKey(target => target.MaVoucher)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<VoucherCustomer>()
+                .HasOne(target => target.Customer)
+                .WithMany()
+                .HasForeignKey(target => target.MaKH)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<Order>()

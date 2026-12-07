@@ -80,6 +80,7 @@ namespace CoffeeShop.Controllers
                 var code = cart.VoucherCode.Trim().ToUpperInvariant();
                 var candidate = await _context.Vouchers.AsNoTracking()
                     .Include(v => v.PromotionProgram)
+                    .Include(v => v.CustomerAssignments)
                     .FirstOrDefaultAsync(v => v.MaCode == code, cancellationToken);
                 var prePricing = await ApplyPricingToCartAsync(cart, customer, null, now);
                 var validation = _pricingService.ValidateVoucher(candidate, candidate?.PromotionProgram, customer, prePricing.SubTotalAfterProductDiscount, now);
@@ -161,6 +162,7 @@ namespace CoffeeShop.Controllers
                 var code = cart.VoucherCode.Trim().ToUpperInvariant();
                 voucher = await _context.Vouchers
                     .Include(v => v.PromotionProgram)
+                    .Include(v => v.CustomerAssignments)
                     .FirstOrDefaultAsync(v => v.MaCode == code, cancellationToken);
                 var validation = _pricingService.ValidateVoucher(
                     voucher,
@@ -179,7 +181,8 @@ namespace CoffeeShop.Controllers
             var pricing = await ApplyPricingToCartAsync(cart, customerForOrder, voucher, now);
 
             var order = new Order();
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            await using var transaction = await _context.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable, cancellationToken);
             try
             {
                 foreach (var item in cart.Items)
@@ -242,6 +245,39 @@ namespace CoffeeShop.Controllers
                         ModelState.AddModelError(string.Empty, msg);
                         model.Cart = cart;
                         return View("Index", model);
+                    }
+
+                    if (customerForOrder != null)
+                    {
+                        var customerUseRecorded = await _context.VoucherCustomers
+                            .Where(target => target.MaVoucher == voucher.MaVoucher
+                                && target.MaKH == customerForOrder.MaKH
+                                && !target.IsUsed)
+                            .ExecuteUpdateAsync(setters => setters
+                                .SetProperty(target => target.IsUsed, true)
+                                .SetProperty(target => target.UsedAt, currentTime), cancellationToken);
+
+                        if (customerUseRecorded == 0)
+                        {
+                            var existingUse = await _context.VoucherCustomers
+                                .AnyAsync(target => target.MaVoucher == voucher.MaVoucher
+                                    && target.MaKH == customerForOrder.MaKH, cancellationToken);
+                            if (existingUse)
+                            {
+                                await transaction.RollbackAsync(cancellationToken);
+                                ModelState.AddModelError(string.Empty, "Bạn đã sử dụng voucher này.");
+                                model.Cart = cart;
+                                return View("Index", model);
+                            }
+
+                            _context.VoucherCustomers.Add(new VoucherCustomer
+                            {
+                                MaVoucher = voucher.MaVoucher,
+                                MaKH = customerForOrder.MaKH,
+                                IsUsed = true,
+                                UsedAt = currentTime
+                            });
+                        }
                     }
 
                     // Nếu là voucher đổi điểm trực tiếp (chưa gắn MaKH): trừ điểm nguyên tử lúc đặt hàng
