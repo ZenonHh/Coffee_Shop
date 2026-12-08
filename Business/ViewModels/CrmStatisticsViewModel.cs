@@ -46,16 +46,23 @@ public sealed class CrmStatisticsViewModel
     public string TopStaffName { get; set; } = "—";
     public decimal TopStaffRevenue { get; set; }
     public List<ProductQuarterRevenueViewModel> ProductQuarterRevenue { get; set; } = new();
+    public List<ProductPeriodRankingViewModel> ProductPeriodRankings { get; set; } = new();
     public string ProductValueMode { get; set; } = "revenue";
     public string? ProductCategory { get; set; }
     public List<string> ProductCategories { get; set; } = new();
     public List<StatisticsTripleViewModel> StatisticsRows { get; set; } = new();
-    public List<FinanceDailyRevenueViewModel> InvoiceDailyRevenue { get; set; } = new();
+    public List<InvoicePeriodBucketViewModel> InvoicePeriodBuckets { get; set; } = new();
+    public List<InvoiceStatusSummaryViewModel> InvoiceStatusBreakdown { get; set; } = new();
 
     // Thống kê hóa đơn theo khoảng ngày A -> B
     public DateTime InvoiceFromDate { get; set; }
     public DateTime InvoiceToDate { get; set; }
     public string InvoiceSortOrder { get; set; } = "desc"; // "desc" (mới nhất) hoặc "asc" (cũ nhất)
+    public string InvoicePeriodType { get; set; } = "quarter";
+    public int InvoiceMonth { get; set; }
+    public int InvoiceQuarter { get; set; }
+    public string InvoiceSortBy { get; set; } = "date-desc";
+    public string InvoiceStatus { get; set; } = "all";
     public decimal RangeTotalRevenue { get; set; }
     public int RangeInvoiceCount { get; set; }
     public List<InvoiceStatisticsItemViewModel> InvoicesInRange { get; set; } = new();
@@ -66,6 +73,7 @@ public sealed class InvoiceStatisticsItemViewModel
     public int MaHD { get; set; }
     public string HoTenNguoiNhan { get; set; } = string.Empty;
     public string SdtNguoiNhan { get; set; } = string.Empty;
+    public string StaffName { get; set; } = "—";
     public DateTime NgayTao { get; set; }
     public decimal TongTien { get; set; }
     public string TrangThai { get; set; } = string.Empty;
@@ -80,10 +88,20 @@ public sealed class FinancePeriodViewModel
     public decimal Difference => Revenue - Purchases;
 }
 
-public sealed class FinanceDailyRevenueViewModel
+public sealed class InvoicePeriodBucketViewModel
 {
-    public DateTime Date { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public int InvoiceCount { get; set; }
     public decimal Revenue { get; set; }
+}
+
+public sealed class InvoiceStatusSummaryViewModel
+{
+    public string Key { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public int InvoiceCount { get; set; }
+    public decimal Revenue { get; set; }
+    public decimal PercentageOfValue { get; set; }
 }
 
 public sealed class StaffRevenueViewModel
@@ -99,6 +117,20 @@ public sealed class ProductQuarterRevenueViewModel
     public Dictionary<int, decimal> RevenueByQuarter { get; set; } = new();
     public Dictionary<int, decimal> QuantityByQuarter { get; set; } = new();
     public decimal Total => RevenueByQuarter.Values.Sum();
+}
+
+public sealed class ProductPeriodRankingViewModel
+{
+    public int Period { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public List<ProductPeriodRankItemViewModel> Products { get; set; } = new();
+}
+
+public sealed class ProductPeriodRankItemViewModel
+{
+    public string Name { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal Revenue { get; set; }
 }
 
 public sealed class StatisticsTripleViewModel
