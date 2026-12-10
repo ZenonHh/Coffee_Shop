@@ -49,8 +49,6 @@ namespace CoffeeShop.Controllers
                             || v.AudienceType == "tier" && v.AudienceTier == customerTier
                             || v.AudienceType == "selected" && v.CustomerAssignments
                                 .Any(target => target.MaKH == customerId.Value && !target.IsUsed))
-                        && (v.AudienceType != "all" || v.IsRedeemableByPoints
-                            || v.LoaiGiamGia == 2 || v.LoaiGiamGia == 3)
                         && v.TrangThai
                         && !v.CustomerAssignments.Any(target => target.MaKH == customerId.Value && target.IsUsed)
                         && (v.SoLuongToiDa <= 0 || v.SoLuongDaDung < v.SoLuongToiDa)
@@ -65,7 +63,6 @@ namespace CoffeeShop.Controllers
                 .Where(v => v.TrangThai
                     && !v.MaKH.HasValue
                     && v.AudienceType == "all"
-                    && (v.IsRedeemableByPoints || v.LoaiGiamGia == 2 || v.LoaiGiamGia == 3)
                     && (v.SoLuongToiDa <= 0 || v.SoLuongDaDung < v.SoLuongToiDa)
                     && (v.TenChuongTrinh == null || !v.TenChuongTrinh.StartsWith("Đổi điểm thưởng")))
                 .OrderByDescending(v => v.GiaTriGiam)

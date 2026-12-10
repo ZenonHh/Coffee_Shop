@@ -234,6 +234,35 @@ using (var scope = app.Services.CreateScope())
                 ALTER TABLE [dbo].[ChiTietHoaDon] ADD [PromotionId] [int] NULL;
             IF COL_LENGTH(N'dbo.ChiTietHoaDon', N'VoucherId') IS NULL
                 ALTER TABLE [dbo].[ChiTietHoaDon] ADD [VoucherId] [int] NULL;
+
+            IF COL_LENGTH(N'dbo.Voucher', N'AudienceType') IS NULL
+                ALTER TABLE [dbo].[Voucher] ADD [AudienceType] [nvarchar](10) NOT NULL CONSTRAINT [DF_Voucher_AudienceType] DEFAULT (N'all');
+            IF COL_LENGTH(N'dbo.Voucher', N'AudienceTier') IS NULL
+                ALTER TABLE [dbo].[Voucher] ADD [AudienceTier] [nvarchar](20) NULL;
+            IF OBJECT_ID(N'dbo.VoucherCustomer', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [dbo].[VoucherCustomer](
+                    [MaVoucher] [int] NOT NULL,
+                    [MaKH] [int] NOT NULL,
+                    [IsUsed] [bit] NOT NULL CONSTRAINT [DF_VoucherCustomer_IsUsed] DEFAULT (0),
+                    [UsedAt] [datetime2](7) NULL,
+                    CONSTRAINT [PK_VoucherCustomer] PRIMARY KEY ([MaVoucher], [MaKH]),
+                    CONSTRAINT [FK_VoucherCustomer_Voucher] FOREIGN KEY ([MaVoucher]) REFERENCES [dbo].[Voucher]([MaVoucher]) ON DELETE CASCADE,
+                    CONSTRAINT [FK_VoucherCustomer_KhachHang] FOREIGN KEY ([MaKH]) REFERENCES [dbo].[KhachHang]([MaKH])
+                );
+            END;
+            IF OBJECT_ID(N'dbo.LichSuTrangThaiHoaDon', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [dbo].[LichSuTrangThaiHoaDon](
+                    [MaLichSu] [int] IDENTITY(1,1) NOT NULL,
+                    [MaHD] [int] NOT NULL,
+                    [TrangThai] [nvarchar](50) NOT NULL,
+                    [ThoiGian] [datetime2](7) NOT NULL,
+                    [NguoiXuLy] [nvarchar](100) NULL,
+                    CONSTRAINT [PK_LichSuTrangThaiHoaDon] PRIMARY KEY ([MaLichSu]),
+                    CONSTRAINT [FK_LichSuTrangThaiHoaDon_HoaDon_MaHD] FOREIGN KEY ([MaHD]) REFERENCES [dbo].[HoaDon]([MaHD]) ON DELETE CASCADE
+                );
+            END;
         ");
     }
     catch

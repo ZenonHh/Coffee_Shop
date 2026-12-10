@@ -316,14 +316,6 @@ namespace CoffeeShop.Business.Services
             }
 
             var audienceType = string.IsNullOrWhiteSpace(voucher.AudienceType) ? "all" : voucher.AudienceType;
-            if (voucher.EffectiveDiscountType == 1 && audienceType == "all")
-            {
-                return new VoucherValidationResult
-                {
-                    Status = VoucherValidationStatus.AudienceRequired,
-                    ErrorMessage = "Voucher giảm phần trăm chỉ dành cho khách hàng theo hạng thẻ hoặc được chỉ định."
-                };
-            }
 
             var customerAssignment = currentCustomer == null
                 ? null

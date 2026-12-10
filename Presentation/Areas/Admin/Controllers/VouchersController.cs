@@ -444,9 +444,6 @@ public class VouchersController : Controller
         voucher.AudienceType = normalizedType;
         voucher.AudienceTier = normalizedType == "tier" ? audienceTier?.Trim() : null;
 
-        if (voucher.EffectiveDiscountType == 1 && normalizedType == "all")
-            ModelState.AddModelError(nameof(Voucher.AudienceType), "Voucher giảm phần trăm phải giới hạn theo hạng thẻ hoặc khách cụ thể.");
-
         if (normalizedType == "tier" && !new[] { "Đồng", "Bạc", "Vàng", "Kim Cương" }.Contains(voucher.AudienceTier))
             ModelState.AddModelError(nameof(Voucher.AudienceTier), "Vui lòng chọn hạng thẻ hợp lệ.");
 

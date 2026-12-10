@@ -24,7 +24,7 @@ namespace CoffeeShop.Controllers
                 var now = DateTime.Now;
                 viewModel.StorefrontDiscountProducts = await _context.PromotionProducts
                     .AsNoTracking()
-                    .Where(pp => pp.TrangThai && pp.ShowOnStorefront
+                    .Where(pp => pp.TrangThai
                         && pp.Product != null && pp.Product.TrangThai && pp.Product.MaLoaiSP != 9
                         && pp.PromotionProgram != null && pp.PromotionProgram.TrangThai
                         && pp.PromotionProgram.Status == "active"

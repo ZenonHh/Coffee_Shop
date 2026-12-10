@@ -70,7 +70,7 @@
             @if (User.IsInRole("Admin"))
             {
                 <a class="side-link @(controller == "Vouchers" ? "active" : "")" asp-area="Admin" asp-controller="Vouchers" asp-action="Index">
-                    <span class="side-icon" aria-hidden="true">%</span><span>Voucher</span>
+                    <span class="side-icon" aria-hidden="true">%</span><span>Khuyến mãi</span>
                 </a>
             }
             <a class="side-link @(controller == "Surveys" ? "active" : "")" asp-area="Admin" asp-controller="Surveys" asp-action="Index">

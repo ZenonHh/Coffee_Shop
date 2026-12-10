@@ -44,7 +44,7 @@ namespace CoffeeShop.Controllers
                 && v.SoLuongDaDung < v.SoLuongToiDa
                 && (!v.NgayKetThuc.HasValue || v.NgayKetThuc >= now)
                 && (!customerId.HasValue || !v.CustomerAssignments.Any(target => target.MaKH == customerId.Value && target.IsUsed))
-                && (v.IsRedeemableByPoints || v.AudienceType == "all" && (v.LoaiGiamGia == 2 || v.LoaiGiamGia == 3)
+                && (v.IsRedeemableByPoints || v.AudienceType == "all"
                     || (customerId.HasValue && (v.MaKH == customerId.Value
                         || v.AudienceType == "tier" && v.AudienceTier == customerTier
                         || v.AudienceType == "selected" && v.CustomerAssignments.Any(target => target.MaKH == customerId.Value && !target.IsUsed)))));
