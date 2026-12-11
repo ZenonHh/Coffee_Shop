@@ -298,6 +298,18 @@
     .admin-table--orders .order-total-column {
         padding-right: 12px !important;
     }
+    .admin-table--orders .order-money-column {
+        padding-right: 10px !important;
+        padding-left: 10px !important;
+    }
+    .admin-table--orders .order-money-column,
+    .admin-table--orders .order-money-column a {
+        font-variant-numeric: tabular-nums;
+    }
+    .order-table-discount {
+        color: #62574e;
+        font-weight: 600;
+    }
     .admin-table--orders .order-status-column {
         padding-left: 12px !important;
     }
@@ -1153,10 +1165,12 @@
         <div class="table-responsive order-table-responsive">
             <table class="table table-hover mb-0 admin-data-table admin-table--orders">
                 <colgroup>
-                    <col style="width: 22%;" />
-                    <col style="width: 26%;" />
-                    <col style="width: 24%;" />
-                    <col style="width: 28%;" />
+                    <col style="width: 14%;" />
+                    <col style="width: 18%;" />
+                    <col style="width: 17%;" />
+                    <col style="width: 15%;" />
+                    <col style="width: 17%;" />
+                    <col style="width: 19%;" />
                 </colgroup>
                 <thead>
                     <tr>
@@ -1164,6 +1178,8 @@
                         <th class="text-left" aria-sort="@(Model.OrderBy == "date" ? (Model.OrderDirection == "asc" ? "ascending" : "descending") : "none")">
                             <a class="order-sort-link @(Model.OrderBy == "date" ? "is-active" : "")" asp-action="Index" asp-route-status="@Model.SelectedStatus" asp-route-trang="1" asp-route-pageSize="@Model.Pagination.PageSize" asp-route-search="@Model.SearchTerm" asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))" asp-route-orderBy="date" asp-route-orderDirection="@(NextSortDirection("date"))">Ngày tạo<span class="order-sort-arrow" aria-hidden="true">@SortArrow("date")</span></a>
                         </th>
+                        <th class="text-right order-money-column">Tiền hàng</th>
+                        <th class="text-right order-money-column">Tiền giảm</th>
                         <th class="text-right order-total-column" aria-sort="@(Model.OrderBy == "total" ? (Model.OrderDirection == "asc" ? "ascending" : "descending") : "none")">
                             <a class="order-sort-link @(Model.OrderBy == "total" ? "is-active" : "")" asp-action="Index" asp-route-status="@Model.SelectedStatus" asp-route-trang="1" asp-route-pageSize="@Model.Pagination.PageSize" asp-route-search="@Model.SearchTerm" asp-route-fromDate="@(Model.FromDate?.ToString("yyyy-MM-dd"))" asp-route-toDate="@(Model.ToDate?.ToString("yyyy-MM-dd"))" asp-route-orderBy="total" asp-route-orderDirection="@(NextSortDirection("total"))">Tổng tiền<span class="order-sort-arrow" aria-hidden="true">@SortArrow("total")</span></a>
                         </th>
@@ -1211,6 +1227,12 @@
                                 <span class="order-wait-time @WaitingDurationClass(statusEnteredAt)">@WaitingDurationLabel(order.TrangThai, statusEnteredAt)</span>
                             }
                         </td>
+                        <td class="text-right order-money-column">
+                            <span>@order.TamTinh.ToString("N0") đ</span>
+                        </td>
+                        <td class="text-right order-money-column">
+                            <span class="order-table-discount">@(order.TienGiamGia > 0 ? "−" : "")@order.TienGiamGia.ToString("N0") đ</span>
+                        </td>
                         <td class="text-right order-total-column">
                             <div class="order-total-cell">
                                 <span class="order-table-total">@order.TongTien.ToString("N0") đ</span>
@@ -1223,7 +1245,7 @@
             else
             {
                 <tr>
-                    <td colspan="4" class="order-empty-state">
+                    <td colspan="6" class="order-empty-state">
                         <span>Không có đơn phù hợp.</span>
                         <a asp-action="Index" asp-route-pageSize="@Model.Pagination.PageSize" class="btn btn-sm btn-outline-secondary">Xóa lọc</a>
                     </td>

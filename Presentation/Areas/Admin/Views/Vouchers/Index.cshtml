@@ -16,7 +16,6 @@
     var programVouchers = ViewBag.ProgramVouchers as List<CoffeeShop.Business.ViewModels.VoucherListItemViewModel> ?? Model;
     var allProductsJson = JsonSerializer.Serialize(ViewBag.AllProductsForPicker ?? new List<object>());
 
-    string DateValue(DateTime? value) => value?.ToString("yyyy-MM-ddTHH:mm") ?? "";
     var isSingleUse = editing?.IsSingleUse ?? false;
     var editDiscountType = editing?.EffectiveDiscountType ?? 1;
     var now = DateTime.Now;
@@ -147,7 +146,7 @@
     .promo-search-box input { padding-left: 30px; height: 36px; font-size: 13px; border-radius: 8px; border: 1px solid #ded7cf; background: #fff; }
     .promo-filter-select { height: 36px; font-size: 13px; border-radius: 8px; border: 1px solid #ded7cf; background: #fff; padding: 0 10px; color: #39332e; width: auto; min-width: 132px; flex: 0 0 auto; }
 
-    .promotion-workspace { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-bottom: 18px; align-items: start; }
+    .promotion-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 18px; align-items: start; }
     .promotion-table-panel { display: flex; flex-direction: column; min-width: 0; padding: 16px; align-self: start; }
     .promotion-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
     .promotion-panel-head h2 { font-size: 16px; font-weight: 700; color: #28251f; margin: 0; }
@@ -340,9 +339,6 @@
         <button type="button" class="button button-outline" onclick="openCreateProgramModal()">
             <i class="fas fa-plus mr-1"></i> Chương trình
         </button>
-        <button type="button" class="button button-primary" onclick="openCreateVoucherModal()">
-            <i class="fas fa-plus mr-1"></i> Voucher
-        </button>
     </div>
 </div>
 
@@ -350,14 +346,7 @@
     <!-- BÊN TRÁI (60%): BẢNG CHƯƠNG TRÌNH KHUYẾN MÃI GIỐNG KHUNG QUẢN LÝ ĐƠN HÀNG -->
     <section class="panel promotion-table-panel" id="promoTablePanel">
         <div class="promotion-panel-head">
-            <div class="list-mode-tabs" role="tablist" aria-label="Chuyển danh sách khuyến mãi">
-                <button type="button" class="list-mode-tab active" id="listModeProgramTab" data-list-mode="program" onclick="switchListMode('program')">
-                    Chương trình <span class="promo-count-muted">(@programs.Count)</span>
-                </button>
-                <button type="button" class="list-mode-tab" id="listModeVoucherTab" data-list-mode="voucher" onclick="switchListMode('voucher')">
-                    Voucher <span class="promo-count-muted">(@programVouchers.Count)</span>
-                </button>
-            </div>
+            <h2>Chương trình <span class="promo-count-muted">(@programs.Count)</span></h2>
         </div>
         <div class="promotion-table-wrap">
             <table id="programsTable" class="promotion-table">
@@ -393,8 +382,7 @@
                             data-enabled="@(enabled ? "enabled" : "disabled")"
                             data-time="@timeKey"
                             data-scope="@scopeKey"
-                            onclick="selectProgram(@pr.MaCTKM, true)"
-                            onmouseenter="hoverProgram(@pr.MaCTKM)">
+                            onclick="openEditProgramModal(@pr.MaCTKM)">
                             <td>
                                 <div class="promotion-card-title" title="@pr.TenCTKM">@pr.TenCTKM</div>
                                 <div class="promotion-card-sub" title="@discountDetailText">@discountDetailText</div>
@@ -440,83 +428,6 @@
                     </tr>
                 </tbody>
             </table>
-            <table id="vouchersTable" class="promotion-table" style="display:none;">
-                <thead>
-                    <tr>
-                        <th style="width: 29%;">Mã voucher</th>
-                        <th style="width: 18%;">Giá trị</th>
-                        <th style="width: 22%;">Thời gian</th>
-                        <th style="width: 15%;">Trạng thái</th>
-                        <th style="width: 16%; text-align: right;">Thao tác</th>
-                    </tr>
-                </thead>
-                <tbody id="vouchersTableBody">
-                    @foreach (var vc in programVouchers)
-                    {
-                        var vEnabled = vc.TrangThai;
-                        var vTimeKey = (vc.NgayBatDau.HasValue && vc.NgayBatDau.Value > now) ? "upcoming" : ((vc.NgayKetThuc.HasValue && vc.NgayKetThuc.Value < now) ? "ended" : "running");
-                        var vTimeLabel = ProgramTimeLabel(vTimeKey);
-                        var vScope = vc.EffectiveDiscountType == 1 ? "percent" : "amount";
-                        var vValText = vc.EffectiveDiscountType == 1
-                            ? $"Giảm {vc.GiaTriGiam:N0}%" + (vc.GiamToiDa.HasValue ? $" (tối đa {vc.GiamToiDa.Value:N0} đ)" : "")
-                            : $"Giảm {vc.GiaTriGiam:N0} đ";
-                        var vStart = vc.NgayBatDau?.ToString("dd/MM/yyyy HH:mm") ?? "Không giới hạn";
-                        var vEnd = vc.NgayKetThuc?.ToString("dd/MM/yyyy HH:mm") ?? "Không giới hạn";
-                        var vSearch = ((vc.MaCode ?? "") + " " + (vc.TenChuongTrinh ?? "") + " " + (vc.TenCTKM ?? "")).ToLowerInvariant();
-                        var vProgramLabel = !string.IsNullOrWhiteSpace(vc.TenChuongTrinh) ? vc.TenChuongTrinh : (!string.IsNullOrWhiteSpace(vc.TenCTKM) ? vc.TenCTKM : "Voucher độc lập");
-                        <tr class="promotion-card js-voucher-row"
-                            data-voucher-id="@vc.MaVoucher"
-                            data-search="@vSearch"
-                            data-enabled="@(vEnabled ? "enabled" : "disabled")"
-                            data-time="@vTimeKey"
-                            data-scope="@vScope"
-                            onclick="selectVoucher(@vc.MaVoucher, true)"
-                            onmouseenter="hoverVoucher(@vc.MaVoucher)">
-                            <td>
-                                <div class="promotion-card-title" title="@vc.MaCode">@vc.MaCode</div>
-                                <div class="promotion-card-sub" title="@vProgramLabel">@vProgramLabel</div>
-                            </td>
-                            <td>
-                                <span class="promo-scope-pill @(vc.EffectiveDiscountType == 1 ? "" : "is-order")">@vValText</span>
-                            </td>
-                            <td class="promo-time-cell">
-                                <div>@vStart</div>
-                                <div class="promo-time-end">@vEnd</div>
-                            </td>
-                            <td>
-                                <div class="promo-status-stack">
-                                    <span class="promo-switch-pill @(vEnabled ? "is-on" : "is-off")">@(vEnabled ? "Kích hoạt" : "Đã ngừng")</span>
-                                    <span class="promo-time-state is-@vTimeKey @(vEnabled ? "" : "is-off")">@vTimeLabel</span>
-                                </div>
-                            </td>
-                            <td style="text-align: right;" onclick="event.stopPropagation()">
-                                <div class="promo-icon-actions">
-                                    <button type="button" class="promo-icon-btn" title="Sửa voucher" aria-label="Sửa voucher" onclick="openEditVoucherModal(@vc.MaVoucher)">
-                                        <i class="fas fa-pen"></i>
-                                    </button>
-                                    <form asp-action="ToggleStatus" method="post" class="d-inline">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@vc.MaVoucher" />
-                                        <button type="submit" class="promo-icon-btn" title="@(vEnabled ? "Tạm dừng" : "Kích hoạt")" aria-label="@(vEnabled ? "Tạm dừng" : "Kích hoạt")">
-                                            <i class="fas @(vEnabled ? "fa-pause" : "fa-play")"></i>
-                                        </button>
-                                    </form>
-                                    <form asp-action="Delete" method="post" class="d-inline" onsubmit="return confirm('Xóa voucher &quot;@vc.MaCode&quot;?');">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@vc.MaVoucher" />
-                                        <button type="submit" class="promo-icon-btn is-danger" title="Xóa voucher" aria-label="Xóa voucher">
-                                            <i class="fas fa-trash-alt"></i>
-                                        </button>
-                                    </form>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                    <tr id="vouchersEmptyRow" style="display:none;">
-                        <td colspan="5" class="text-center py-5 text-muted">Không có voucher phù hợp.</td>
-                    </tr>
-                </tbody>
-            </table>
         </div>
 
         <div class="promo-pagination-bar">
@@ -535,51 +446,6 @@
         </div>
     </section>
 
-    <!-- BÊN PHẢI (38%): PANEL CHI TIẾT CỐ ĐỊNH ĐẦU/CHÂN, CUỘN RIÊNG Ở GIỮA -->
-    <aside class="panel promotion-detail-panel" aria-labelledby="detailPanelHeading">
-        <div class="promotion-detail-header">
-            <div>
-                <h2 id="detailPanelHeading">Chi tiết chương trình</h2>
-                <p class="promotion-pin-hint" id="detailPinHint">Đã ghim · Di chuột không đổi chương trình</p>
-            </div>
-            <div class="promo-icon-actions">
-                <button type="button" id="detailPinBtn" class="promo-icon-btn is-active-pin" title="Ghim / Bỏ ghim chi tiết" aria-pressed="true" onclick="toggleDetailPin()">
-                    <i class="fas fa-thumbtack"></i>
-                </button>
-                <button type="button" class="promo-icon-btn" title="Đóng chi tiết" aria-label="Đóng chi tiết" onclick="clearDetailSelection()">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-        </div>
-
-        <div class="promotion-detail-scroll" id="detailScrollBody">
-            <div id="detailEmptyState" class="text-center text-muted py-5" style="display:none;">
-                <i class="fas fa-mouse-pointer mb-2" style="font-size: 22px; color: #b5aba0;"></i>
-                <div id="detailEmptyText">Chọn một chương trình để xem chi tiết</div>
-            </div>
-            <div id="detailDynamicContent"></div>
-        </div>
-
-        <div class="promotion-detail-footer" id="detailFooter" style="display:none;">
-            <div class="detail-footer-metrics">
-                <div>
-                    <div class="detail-footer-metric-label">Lượt dùng</div>
-                    <div class="detail-footer-metric-val" id="detailMetricUses">0</div>
-                </div>
-                <div>
-                    <div class="detail-footer-metric-label">Tổng tiền giảm</div>
-                    <div class="detail-footer-metric-val" id="detailMetricDiscount">0 đ</div>
-                </div>
-                <div>
-                    <div class="detail-footer-metric-label">Hóa đơn áp dụng</div>
-                    <div class="detail-footer-metric-val" id="detailMetricOrders">0</div>
-                </div>
-            </div>
-            <button type="button" id="detailViewOrdersBtn" class="button button-outline w-100" onclick="openSelectedItemOrders()">
-                <i class="fas fa-receipt mr-1"></i> Xem hóa đơn đã áp dụng
-            </button>
-        </div>
-    </aside>
 </div>
 
 <!-- MODAL HÓA ĐƠN ĐÃ ÁP DỤNG -->
@@ -694,100 +560,6 @@
     </div>
 </div>
 
-<!-- MODAL TẠO / SỬA VOUCHER -->
-<div class="modal fade" id="voucherModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-        <div class="modal-content" style="border-radius: 12px;">
-            <div class="modal-header" style="background: #fdfbf8;">
-                <h5 class="modal-title font-weight-bold" id="voucherModalTitle">Tạo voucher mới</h5>
-                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
-            </div>
-            <form id="voucherModalForm" asp-action="@(editing == null ? "Create" : "Edit")" method="post" class="dialog-form p-4">
-                @Html.AntiForgeryToken()
-                <input type="hidden" id="modalMaVoucher" name="MaVoucher" value="@(editing?.MaVoucher ?? 0)" />
-                <div class="dialog-fields">
-                    <label>Mã voucher (duy nhất) *<input id="modalMaCode" name="MaCode" value="@(editing?.MaCode ?? "")" maxlength="50" required placeholder="VD: COFFEE10" /></label>
-                    <label>Thuộc chương trình KM (tùy chọn)
-                        <select id="modalMaCTKM" name="MaCTKM">
-                            <option value="">-- Không gắn chương trình --</option>
-                            @foreach (var pr in programs) { <option value="@pr.MaCTKM" selected="@(editing?.MaCTKM == pr.MaCTKM)">@pr.TenCTKM</option> }
-                        </select>
-                    </label>
-                </div>
-                <label>Tên voucher / mô tả *<input id="modalTenChuongTrinh" name="TenChuongTrinh" value="@(editing?.TenChuongTrinh ?? "")" maxlength="150" required placeholder="VD: Giảm 10% đơn cuối tuần" /></label>
-                <div class="dialog-fields">
-                    <label>Hình thức sử dụng
-                        <select id="usageTypeInput" name="usageType" onchange="setUsageType(this.value)">
-                            <option value="multi" selected="@(!isSingleUse)">Dùng nhiều lần</option>
-                            <option value="single" selected="@(isSingleUse)">Dùng 1 lần</option>
-                        </select>
-                    </label>
-                    <label>Số lượt tối đa
-                        <input id="soLuongToiDaInput" name="SoLuongToiDa" type="number" min="1" value="@(editing?.SoLuongToiDa.ToString(CultureInfo.InvariantCulture) ?? "100")" required />
-                    </label>
-                </div>
-                <div class="dialog-fields">
-                    <label>Kiểu giảm giá
-                        <select id="modalLoaiGiamGia" name="LoaiGiamGia" onchange="onVoucherDiscountTypeChange(this.value)">
-                            <option value="1" selected="@(editDiscountType == 1)">Giảm %</option>
-                            <option value="2" selected="@(editDiscountType == 2)">Giảm số tiền cố định</option>
-                            <option value="3" selected="@(editDiscountType == 3)">Giảm theo hóa đơn</option>
-                        </select>
-                    </label>
-                    <label>Giá trị giảm *
-                        <input id="modalGiaTriGiam" name="GiaTriGiam" type="number" min="0" step="0.01" value="@(editing?.GiaTriGiam.ToString(CultureInfo.InvariantCulture) ?? "")" required />
-                    </label>
-                </div>
-                <div class="dialog-fields">
-                    <label><span id="modalDonToiThieuLabel">Đơn tối thiểu (đ)</span><input id="modalDonToiThieu" name="DonToiThieu" type="number" min="0" step="1000" value="@(editing?.DonToiThieu.ToString(CultureInfo.InvariantCulture) ?? "0")" /></label>
-                    <label>Giảm tối đa (đ)<input id="modalGiamToiDa" name="GiamToiDa" type="number" min="0" step="1000" value="@(editing?.GiamToiDa?.ToString(CultureInfo.InvariantCulture) ?? "")" placeholder="Không bắt buộc" /></label>
-                </div>
-                <div class="dialog-fields">
-                    <label>Thời gian bắt đầu<input id="modalNgayBatDau" name="NgayBatDau" type="datetime-local" value="@DateValue(editing?.NgayBatDau)" /></label>
-                    <label>Thời gian kết thúc<input id="modalNgayKetThuc" name="NgayKetThuc" type="datetime-local" value="@DateValue(editing?.NgayKetThuc)" /></label>
-                </div>
-                <div id="modalTrangThaiWrapper" style="@(editing != null ? "" : "display:none;")">
-                    <label class="voucher-option-toggle"><input id="modalTrangThaiCheckbox" name="TrangThai" type="checkbox" value="true" checked="@(editing?.TrangThai ?? true)" /><span>Đang kích hoạt</span></label>
-                </div>
-                <div class="voucher-customer-picker mb-3">
-                    <label for="voucherAudienceType" class="font-weight-bold small">Đối tượng được dùng</label>
-                    <select id="voucherAudienceType" name="audienceType" class="form-control mb-2" onchange="refreshVoucherAudience()">
-                        <option value="all" selected="@(audienceType == "all")">Tất cả khách hàng · Công khai</option>
-                        <option value="tier" selected="@(audienceType == "tier")">Theo hạng thẻ · Riêng</option>
-                        <option value="selected" selected="@(audienceType == "selected")">Khách cụ thể · Riêng</option>
-                    </select>
-                    <div id="voucherTierPicker" style="@(audienceType == "tier" ? "" : "display:none;")">
-                        <label for="voucherAudienceTier" class="small mb-1">Hạng thẻ được áp dụng</label>
-                        <select id="voucherAudienceTier" name="audienceTier" class="form-control">
-                            <option value="">-- Chọn hạng thẻ --</option>
-                            @foreach (var tier in new[] { "Đồng", "Bạc", "Vàng", "Kim Cương" })
-                            {
-                                <option value="@tier" selected="@(audienceTier == tier)">@tier</option>
-                            }
-                        </select>
-                    </div>
-                    <div id="voucherCustomerPicker" class="mt-2" style="@(audienceType == "selected" ? "" : "display:none;")">
-                        <label class="small mb-1" for="voucherCustomerSearch">Chọn một hoặc nhiều khách hàng</label>
-                        <input type="search" id="voucherCustomerSearch" class="form-control" placeholder="Tìm tên, email hoặc hạng..." autocomplete="off" />
-                        <div id="voucherCustomerList" class="voucher-customer-list" aria-label="Danh sách khách hàng">
-                            @foreach (var customer in customers)
-                            {
-                                <label class="voucher-customer-option d-flex align-items-center" data-search="@($"{customer.HoTen} {customer.Email} {customer.HangTV}".Trim().ToLowerInvariant())">
-                                    <input type="checkbox" name="selectedCustomerIds" value="@customer.MaKH" checked="@selectedCustomerIds.Contains(customer.MaKH)" />
-                                    <span>@customer.HoTen <small>@customer.HangTV · @(customer.Email ?? "chưa có email")</small></span>
-                                </label>
-                            }
-                        </div>
-                    </div>
-                </div>
-                <div class="dialog-actions mt-4 pt-3 border-top d-flex justify-content-end" style="gap: 8px;">
-                    <button type="button" class="button button-outline" data-dismiss="modal">Đóng</button>
-                    <button id="modalSubmitBtn" class="button button-primary" type="submit">@(editing == null ? "Tạo voucher" : "Lưu thay đổi")</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 </div>
 
 @section Scripts {
@@ -873,8 +645,8 @@
             var q = (document.getElementById('promoSearchInput').value || '').trim().toLowerCase();
             var statusVal = document.getElementById('promoStatusFilter').value;
             var typeVal = document.getElementById('promoTypeFilter').value;
-            var rowSelector = listMode === 'voucher' ? '.js-voucher-row' : '.js-program-row';
-            var emptyRowId = listMode === 'voucher' ? 'vouchersEmptyRow' : 'programsEmptyRow';
+            var rowSelector = '.js-program-row';
+            var emptyRowId = 'programsEmptyRow';
 
             var allRows = Array.from(document.querySelectorAll(rowSelector));
             var matchedRows = allRows.filter(function (row) {
@@ -1531,10 +1303,6 @@
                 renderPreviewLines();
             }
             applyFiltersAndPagination();
-            updatePinHint();
-            @if (initialProgramId > 0) { <text>selectProgram(@initialProgramId, false);</text> }
-            else { <text>clearDetailSelection();</text> }
-            @if (editing != null || ViewBag.FormError != null) { <text>$('#voucherModal').modal('show');</text> }
         });
     </script>
 }
