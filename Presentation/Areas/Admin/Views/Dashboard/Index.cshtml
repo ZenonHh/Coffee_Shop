@@ -60,10 +60,23 @@
         font-weight: 500;
     }
     .dashboard-overview .dashboard-card-orders {
-        border: 2px solid #d99a45;
+        border: 0 !important;
     }
-    .dashboard-overview .dashboard-card-orders h3 {
-        color: #b45309 !important;
+    .dashboard-overview .dashboard-card-orders.has-pending {
+        background: #f1decaff!important;
+        box-shadow: 0 8px 25px rgba(139, 90, 43, 0.14);
+    }
+    .dashboard-overview .dashboard-card-orders.has-pending h6 {
+        color: #5c3a1e !important;
+    }
+    .dashboard-overview .dashboard-card-orders.has-pending h3 {
+        color: #6f3b0c !important;
+    }
+    .dashboard-overview .dashboard-card-orders.has-pending .dashboard-card-foot {
+        color: #6f4824;
+    }
+    .dashboard-overview .dashboard-card-orders.has-pending .opacity-50 {
+        color: #7c491a;
     }
     .dashboard-overview .dashboard-card.is-empty {
         opacity: .62;
@@ -152,25 +165,27 @@
     }
     .dashboard-product-summary-item {
         padding: 13px 15px;
+        border: 1px solid #eadfd2;
         border-radius: 12px;
-        background: #eff8fc;
+        background: #faf6f0;
     }
     .dashboard-product-summary-item.is-revenue {
-        background: #fff3f1;
+        border-color: #e3d0ba;
+        background: #f5ebe0;
     }
     .dashboard-product-summary-item span {
         display: block;
-        color: #68737d;
+        color: #75695f;
         font-size: 12px;
     }
     .dashboard-product-summary-item strong {
         display: block;
         margin-top: 2px;
-        color: #0876a7;
+        color: #6f4e37;
         font-size: 21px;
     }
     .dashboard-product-summary-item.is-revenue strong {
-        color: #b33016;
+        color: #4d3528;
     }
     .dashboard-product-rank-meta {
         display: block;
@@ -320,7 +335,7 @@
             </a>
         </div>
         <div class="col-lg-4 col-sm-6 dashboard-overview-item">
-            <a asp-controller="Orders" asp-action="Index" asp-route-status="@CoffeeShop.Business.Services.OrderStatuses.WaitingForConfirmation" class="card stat-card dashboard-card dashboard-card-orders p-3 mb-3 text-decoration-none">
+            <a asp-controller="Orders" asp-action="Index" asp-route-status="@CoffeeShop.Business.Services.OrderStatuses.WaitingForConfirmation" class="card stat-card dashboard-card dashboard-card-orders @(Model.PendingOrderCount == 0 ? "is-empty" : "has-pending") p-3 mb-3 text-decoration-none">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="dashboard-card-label text-uppercase mb-1">Chờ xác nhận</h6>
@@ -453,7 +468,7 @@
                             </div>
                             <div>
                                 <h6 class="font-weight-bold mb-0">Số lượng bán theo quý</h6>
-                                <div class="text-danger small font-weight-bold">Tất cả sản phẩm trong Top 5</div>
+                                <div class="small font-weight-bold" style="color: #8c6d53;">Tất cả sản phẩm trong Top 5</div>
                                 <div class="dashboard-product-summary">
                                     <div class="dashboard-product-summary-item">
                                         <span>Tổng số lượng</span>
@@ -786,21 +801,18 @@ else
 
             var topSellingCanvas = document.getElementById('topSellingProductsChart');
             if (topSellingCanvas && topSellingProducts.length > 0) {
-                var productColors = ['#6f4e37', '#a67c52', '#d6b98c', '#e8d9c4', '#b89a78'];
-                var currentQuarter = @currentQuarter;
+                var productColors = ['#4d3528', '#c49b63', '#2d6a4f', '#b45309', '#8c6d53'];
                 new Chart(topSellingCanvas, {
                     type: 'bar',
                     data: {
                         labels: ['Q1', 'Q2', 'Q3', 'Q4'],
                         datasets: topSellingProducts.map(function (product, index) {
+                            var color = productColors[index % productColors.length];
                             return {
                                 label: product.ProductName,
                                 data: product.QuarterlySales.map(function (quarter) { return quarter.QuantitySold; }),
-                                backgroundColor: product.QuarterlySales.map(function (_, quarterIndex) {
-                                    return quarterIndex + 1 === currentQuarter
-                                        ? '#4d3528'
-                                        : productColors[index % productColors.length];
-                                }),
+                                backgroundColor: color,
+                                hoverBackgroundColor: color,
                                 borderRadius: 4,
                                 maxBarThickness: 16
                             };
