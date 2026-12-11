@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CoffeeShop.Data;
@@ -59,18 +61,34 @@ namespace CoffeeShop.Controllers
             return pricing;
         }
 
+        private const string LockedAccountMessage = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để được hỗ trợ.";
+
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
+            if (HttpContext.Items["LockedCustomerSignOut"] is true)
+            {
+                TempData["WarningMessage"] = LockedAccountMessage;
+                return RedirectToAction("Contact", "Home");
+            }
+
+            if (User.Identity?.IsAuthenticated != true)
+            {
+                TempData["WarningMessage"] = "Vui lòng đăng nhập để tiếp tục thanh toán.";
+                return RedirectToAction("Login", "Account", new { returnUrl = Url.Action(nameof(Index)) });
+            }
+
+            Customer? customer = await FindCurrentCustomerAsync(tracking: false, cancellationToken);
+            if (customer == null || !customer.TrangThai)
+            {
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                TempData["WarningMessage"] = LockedAccountMessage;
+                return RedirectToAction("Contact", "Home");
+            }
+
             var cart = await _cartStore.GetCartAsync();
             if (!cart.Items.Any())
             {
                 return RedirectToAction("Index", "Shop");
-            }
-
-            Customer? customer = null;
-            if (User.Identity?.IsAuthenticated == true)
-            {
-                customer = await FindCurrentCustomerAsync(tracking: false, cancellationToken);
             }
 
             Voucher? voucher = null;
@@ -112,6 +130,26 @@ namespace CoffeeShop.Controllers
         public async Task<IActionResult> PlaceOrder(
             CheckoutViewModel model, CancellationToken cancellationToken)
         {
+            if (HttpContext.Items["LockedCustomerSignOut"] is true)
+            {
+                TempData["WarningMessage"] = LockedAccountMessage;
+                return RedirectToAction("Contact", "Home");
+            }
+
+            if (User.Identity?.IsAuthenticated != true)
+            {
+                TempData["WarningMessage"] = "Vui lòng đăng nhập để đặt hàng.";
+                return RedirectToAction("Login", "Account", new { returnUrl = Url.Action(nameof(Index)) });
+            }
+
+            var activeCustomer = await FindCurrentCustomerAsync(tracking: true, cancellationToken);
+            if (activeCustomer == null || !activeCustomer.TrangThai)
+            {
+                await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                TempData["WarningMessage"] = LockedAccountMessage;
+                return RedirectToAction("Contact", "Home");
+            }
+
             var cart = await _cartStore.GetCartAsync();
             if (!cart.Items.Any())
             {
@@ -148,10 +186,8 @@ namespace CoffeeShop.Controllers
             }
 
             var now = DateTime.Now;
-            Customer? customerForOrder = null;
-            if (User.Identity?.IsAuthenticated == true)
-                customerForOrder = await FindCurrentCustomerAsync(tracking: true, cancellationToken);
-            var customerId = customerForOrder?.MaKH;
+            Customer? customerForOrder = activeCustomer;
+            var customerId = customerForOrder.MaKH;
 
             // Tính bước 1-3 trước để lấy SubTotalAfterProductDiscount kiểm tra điều kiện voucher
             var prePricing = await ApplyPricingToCartAsync(cart, customerForOrder, null, now);

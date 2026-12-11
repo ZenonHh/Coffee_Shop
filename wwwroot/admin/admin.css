@@ -142,21 +142,31 @@ button {
   align-items: center;
   gap: 12px;
   padding: 0 12px;
+  border: 1px solid transparent;
   border-radius: 9px;
   color: #706b63;
   font-size: 13px;
   font-weight: 600;
+  text-decoration: none !important;
   transition:
     background 0.18s,
+    border-color 0.18s,
     color 0.18s;
 }
-.side-link:hover {
+.side-link:hover,
+.side-link:focus {
   background: #f8f6f3;
   color: var(--coffee);
+  text-decoration: none !important;
+  outline: none;
 }
+.side-link:active,
+.side-link:focus-visible,
 .side-link.active {
+  border-color: #c49b63;
   background: var(--coffee-soft);
   color: var(--coffee-dark);
+  text-decoration: none !important;
 }
 .side-link.active::before {
   position: absolute;
@@ -204,15 +214,30 @@ button {
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
+  border: 1px solid transparent;
   border-radius: 8px 8px 0 0;
   color: #706b63;
   font-weight: 600;
+  text-decoration: none !important;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s;
 }
 .admin-tab:hover,
-.admin-tab.active {
+.admin-tab:focus {
   background: #f3ece4;
   color: var(--coffee-dark);
-  text-decoration: none;
+  text-decoration: none !important;
+  outline: none;
+}
+.admin-tab:active,
+.admin-tab:focus-visible,
+.admin-tab.active {
+  border-color: #6f4e37;
+  background: #f3ece4;
+  color: var(--coffee-dark);
+  text-decoration: none !important;
 }
 .tab-count {
   display: inline-grid;
@@ -339,8 +364,10 @@ button {
   font-size: 11px;
   font-weight: 600;
 }
-.store-link:hover {
+.store-link:hover,
+.store-link:focus {
   color: var(--coffee);
+  text-decoration: none !important;
 }
 .store-link span {
   font-size: 16px;
@@ -396,8 +423,10 @@ button {
 }
 
 .main-area {
+  min-width: 0;
   min-height: 100vh;
   margin-left: 252px;
+  overflow-x: clip;
 }
 .topbar {
   position: sticky;
@@ -916,6 +945,7 @@ h1 > span {
   color: #b58750;
 }
 .table-panel {
+  overflow: hidden;
   padding: 0;
 }
 .table-heading {
@@ -2781,6 +2811,12 @@ body {
   border-radius: 10px;
 }
 
+.page-content .table-panel > .table-scroll {
+  border: 0;
+  border-top: 1px solid var(--admin-border);
+  border-radius: 0;
+}
+
 .page-content .table,
 .page-content .data-table {
   width: 100%;
@@ -3635,12 +3671,19 @@ body {
 }
 
 .admin-table--customers {
-  min-width: 1050px;
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
+  white-space: normal;
 }
 
 .admin-table--customers td,
 .admin-table--customers th {
-  padding: 8px 10px;
+  padding: 10px 10px !important;
+}
+
+.admin-table--customers thead th {
+  font-size: 0.75rem;
 }
 
 .admin-table--customers .customer-row {
@@ -3652,28 +3695,56 @@ body {
   outline-offset: -2px;
 }
 
-.admin-table--customers th:last-child,
-.admin-table--customers td:last-child {
-  position: sticky;
-  right: 0;
-  z-index: 2;
-  background: #fff;
-  box-shadow: -7px 0 10px -9px rgba(40, 37, 31, 0.55);
-}
-
-.admin-table--customers th:last-child {
-  z-index: 3;
-  background: #f8f7f5;
-}
-
-.admin-table--customers .customer-row:hover td:last-child {
-  background: #f8f6f3;
-}
-
 .admin-table--customers .customer-name-cell,
 .admin-table--customers .customer-contact-cell {
-  min-width: 170px;
+  min-width: 0;
   white-space: normal;
+  word-break: break-word;
+}
+
+.admin-table--suppliers {
+  width: 100%;
+  min-width: 0;
+  table-layout: auto;
+  white-space: normal;
+}
+
+.admin-table--suppliers th,
+.admin-table--suppliers td {
+  padding: 10px 12px !important;
+}
+
+.page-content .admin-table--suppliers td:nth-child(1),
+.page-content .admin-table--suppliers td:nth-child(3) {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  word-break: break-word;
+}
+
+@media (max-width: 991.98px) {
+  .admin-table--customers {
+    min-width: 820px;
+  }
+
+  .admin-table--customers th:last-child,
+  .admin-table--customers td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: #fff;
+    box-shadow: -7px 0 10px -9px rgba(40, 37, 31, 0.55);
+  }
+
+  .admin-table--customers th:last-child {
+    z-index: 3;
+    background: #f8f7f5;
+  }
+
+  .admin-table--customers .customer-row:hover td:last-child {
+    background: #f8f6f3;
+  }
 }
 
 .customer-name-cell strong,
@@ -4202,6 +4273,8 @@ body {
   font-weight: 600;
 }
 
+.statistics-finance-tabs .admin-tab:active,
+.statistics-finance-tabs .admin-tab:focus-visible,
 .statistics-finance-tabs .admin-tab.active {
   border-color: #6f4e37;
   background: #6f4e37;
@@ -4588,7 +4661,9 @@ body {
 }
 
 .purchase-history-table {
-  min-width: 610px;
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
 }
 
 .purchase-history-table thead th {

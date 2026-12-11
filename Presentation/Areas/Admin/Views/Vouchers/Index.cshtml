@@ -153,10 +153,11 @@
     .promotion-panel-head h2 { font-size: 16px; font-weight: 700; color: #28251f; margin: 0; }
     .promotion-panel-head .promo-count-muted { font-weight: 500; color: #7a7067; font-size: 12px; margin-left: 4px; }
     .list-mode-tabs { display: inline-flex; border: 1px solid #ded7cf; border-radius: 8px; overflow: hidden; background: #fff; }
-    .list-mode-tab { border: 0; background: transparent; color: #4a3b32; font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer; line-height: 1.35; white-space: nowrap; }
+    .list-mode-tab { border: 1px solid transparent; background: transparent; color: #4a3b32; font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer; line-height: 1.35; white-space: nowrap; text-decoration: none !important; }
     .list-mode-tab + .list-mode-tab { border-left: 1px solid #ded7cf; }
-    .list-mode-tab:hover { background: #fbf8f5; color: #6f4e37; }
-    .list-mode-tab.active { background: #4d3528; color: #fff; }
+    .list-mode-tab:hover, .list-mode-tab:focus { background: #fbf8f5; color: #6f4e37; text-decoration: none !important; outline: none; }
+    .list-mode-tab:active, .list-mode-tab:focus-visible { border-color: #4d3528; box-shadow: inset 0 0 0 1px #4d3528; text-decoration: none !important; }
+    .list-mode-tab.active { background: #4d3528; border-color: #4d3528; color: #fff; text-decoration: none !important; }
     .list-mode-tab.active .promo-count-muted { color: rgba(255,255,255,.78); }
     .promotion-table-wrap { border: 0; border-radius: 0; overflow: auto; background: transparent; flex: 0 0 auto; }
     .promotion-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 0; font-size: 13px; }
@@ -211,9 +212,10 @@
     .promotion-detail-footer { flex: 0 0 auto; padding: 14px 18px 16px; border-top: 1px solid #efe9e1; background: #fdfbf8; }
 
     .detail-mode-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; background: #f3ede5; border: 1px solid #e6ddd2; border-radius: 10px; margin-bottom: 14px; }
-    .detail-mode-tab { border: 0; background: transparent; color: #615c54; font-size: 12px; font-weight: 600; padding: 7px 6px; border-radius: 7px; cursor: pointer; text-align: center; transition: all .15s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .detail-mode-tab:hover { color: #28251f; }
-    .detail-mode-tab.active { background: #4d3528; color: #fff; box-shadow: 0 1px 4px rgba(40, 37, 31, .14); }
+    .detail-mode-tab { border: 1px solid transparent; background: transparent; color: #615c54; font-size: 12px; font-weight: 600; padding: 7px 6px; border-radius: 7px; cursor: pointer; text-align: center; transition: all .15s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none !important; }
+    .detail-mode-tab:hover, .detail-mode-tab:focus { color: #28251f; text-decoration: none !important; outline: none; }
+    .detail-mode-tab:active, .detail-mode-tab:focus-visible { border-color: #4d3528; text-decoration: none !important; }
+    .detail-mode-tab.active { background: #4d3528; border-color: #4d3528; color: #fff; box-shadow: 0 1px 4px rgba(40, 37, 31, .14); }
 
     .detail-voucher-card { border: 1px solid #eae2d8; border-radius: 9px; padding: 11px 12px; background: #fff; margin-bottom: 9px; }
     .detail-voucher-card:last-child { margin-bottom: 0; }

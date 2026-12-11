@@ -24,11 +24,16 @@ namespace CoffeeShop.Controllers
             _pricingService = pricingService;
         }
 
+        private const string LockedAccountMessage = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để được hỗ trợ.";
+
+        private bool IsLockedCustomerRequest() =>
+            HttpContext.Items["LockedCustomerSignOut"] is true;
+
         private async Task<Customer?> FindCurrentCustomerAsync()
         {
             var username = User.Identity?.Name;
             if (string.IsNullOrWhiteSpace(username)) return null;
-            return await _context.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.TaiKhoan == username);
+            return await _context.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.TaiKhoan == username && c.TrangThai);
         }
 
         private async Task RefreshDiscounts(CartViewModel cart)
@@ -122,6 +127,12 @@ namespace CoffeeShop.Controllers
 
         public async Task<IActionResult> Index()
         {
+            if (IsLockedCustomerRequest())
+            {
+                TempData["WarningMessage"] = LockedAccountMessage;
+                return RedirectToAction("Contact", "Home");
+            }
+
             var cart = await _cartStore.GetCartAsync();
             await RefreshDiscounts(cart);
             await _cartStore.SaveCartAsync(cart);
@@ -142,6 +153,23 @@ namespace CoffeeShop.Controllers
                 "XMLHttpRequest",
                 StringComparison.OrdinalIgnoreCase);
             returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Index", "Shop");
+
+            if (IsLockedCustomerRequest())
+            {
+                var contactUrl = Url.Action("Contact", "Home");
+                if (!isAjaxRequest)
+                {
+                    TempData["WarningMessage"] = LockedAccountMessage;
+                    return Redirect(contactUrl!);
+                }
+
+                return Json(new
+                {
+                    success = false,
+                    message = LockedAccountMessage,
+                    loginUrl = contactUrl
+                });
+            }
 
             if (User.Identity?.IsAuthenticated != true)
             {
@@ -233,6 +261,16 @@ namespace CoffeeShop.Controllers
         [HttpPost]
         public async Task<IActionResult> UpdateQuantity(string itemKey, int quantity)
         {
+            if (IsLockedCustomerRequest())
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = LockedAccountMessage,
+                    loginUrl = Url.Action("Contact", "Home")
+                });
+            }
+
             var cart = await _cartStore.GetCartAsync();
             var item = cart.Items.FirstOrDefault(i => i.ItemKey == itemKey);
             if (item != null)
@@ -262,6 +300,12 @@ namespace CoffeeShop.Controllers
         [HttpPost]
         public async Task<IActionResult> RemoveItem(string itemKey)
         {
+            if (IsLockedCustomerRequest())
+            {
+                TempData["WarningMessage"] = LockedAccountMessage;
+                return RedirectToAction("Contact", "Home");
+            }
+
             var cart = await _cartStore.GetCartAsync();
             var item = cart.Items.FirstOrDefault(i => i.ItemKey == itemKey);
             if (item != null) cart.Items.Remove(item);
@@ -273,6 +317,16 @@ namespace CoffeeShop.Controllers
         [HttpPost]
         public async Task<IActionResult> ApplyVoucher(string? code, decimal subTotal = 0, string? voucherCode = null)
         {
+            if (IsLockedCustomerRequest())
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = LockedAccountMessage,
+                    loginUrl = Url.Action("Contact", "Home")
+                });
+            }
+
             var cart = await _cartStore.GetCartAsync();
             var submittedCode = string.IsNullOrWhiteSpace(code) ? voucherCode : code;
             if (string.IsNullOrWhiteSpace(submittedCode))

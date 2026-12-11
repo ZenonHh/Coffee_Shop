@@ -146,6 +146,12 @@ namespace CoffeeShop.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            if (HttpContext.Items["LockedCustomerSignOut"] is true)
+            {
+                TempData["WarningMessage"] = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để được hỗ trợ.";
+                return RedirectToAction("Contact", "Home");
+            }
+
             if (User.Identity?.IsAuthenticated != true)
             {
                 const string prompt = "Vui lòng đăng nhập tài khoản để đổi điểm lấy ưu đãi.";
@@ -155,10 +161,10 @@ namespace CoffeeShop.Controllers
 
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var customer = await _context.Customers.FirstOrDefaultAsync(c => c.TaiKhoan == User.Identity.Name);
-            if (customer == null)
+            if (customer == null || !customer.TrangThai)
             {
-                TempData["Error"] = "Không tìm thấy thông tin tài khoản thành viên.";
-                return RedirectToAction("Login", "Account");
+                TempData["WarningMessage"] = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để được hỗ trợ.";
+                return RedirectToAction("Contact", "Home");
             }
 
             if (customer.DiemTichLuy < reward.PointsRequired)

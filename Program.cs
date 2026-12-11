@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using CoffeeShop.Data;
@@ -71,6 +73,50 @@ builder.Services.AddAuthentication(options =>
         context.Response.Redirect("/Account/AccessDenied");
         return Task.CompletedTask;
     };
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var principal = context.Principal;
+        if (principal?.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var isCustomerPrincipal = principal.IsInRole("Customer") || principal.HasClaim(c => c.Type == "CustomerId");
+        if (!isCustomerPrincipal)
+        {
+            return;
+        }
+
+        var db = context.HttpContext.RequestServices.GetRequiredService<CoffeeShopDbContext>();
+        var customerIdClaim = principal.FindFirstValue("CustomerId");
+        var username = principal.Identity?.Name;
+
+        CoffeeShop.Data.Entities.Customer? customer = null;
+        if (int.TryParse(customerIdClaim, out var customerId) && customerId > 0)
+        {
+            customer = await db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaKH == customerId, context.HttpContext.RequestAborted);
+        }
+        else if (!string.IsNullOrWhiteSpace(username))
+        {
+            customer = await db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.TaiKhoan == username, context.HttpContext.RequestAborted);
+        }
+
+        var accountLocked = false;
+        if (customer != null && !string.IsNullOrWhiteSpace(customer.TaiKhoan))
+        {
+            accountLocked = await db.Accounts.AsNoTracking()
+                .AnyAsync(item => item.TenDangNhap == customer.TaiKhoan && !item.TrangThai, context.HttpContext.RequestAborted);
+        }
+
+        if (customer == null || !customer.TrangThai || accountLocked)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            context.HttpContext.Items["LockedCustomerSignOut"] = true;
+        }
+    };
 })
 .AddCookie("AdminCookie", options =>
 {
@@ -90,6 +136,50 @@ builder.Services.AddAuthentication(options =>
     {
         context.Response.Redirect("/Account/AccessDenied");
         return Task.CompletedTask;
+    };
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var principal = context.Principal;
+        if (principal?.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var isCustomerPrincipal = principal.IsInRole("Customer") || principal.HasClaim(c => c.Type == "CustomerId");
+        if (!isCustomerPrincipal)
+        {
+            return;
+        }
+
+        var db = context.HttpContext.RequestServices.GetRequiredService<CoffeeShopDbContext>();
+        var customerIdClaim = principal.FindFirstValue("CustomerId");
+        var username = principal.Identity?.Name;
+
+        CoffeeShop.Data.Entities.Customer? customer = null;
+        if (int.TryParse(customerIdClaim, out var customerId) && customerId > 0)
+        {
+            customer = await db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaKH == customerId, context.HttpContext.RequestAborted);
+        }
+        else if (!string.IsNullOrWhiteSpace(username))
+        {
+            customer = await db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.TaiKhoan == username, context.HttpContext.RequestAborted);
+        }
+
+        var accountLocked = false;
+        if (customer != null && !string.IsNullOrWhiteSpace(customer.TaiKhoan))
+        {
+            accountLocked = await db.Accounts.AsNoTracking()
+                .AnyAsync(item => item.TenDangNhap == customer.TaiKhoan && !item.TrangThai, context.HttpContext.RequestAborted);
+        }
+
+        if (customer == null || !customer.TrangThai || accountLocked)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            context.HttpContext.Items["LockedCustomerSignOut"] = true;
+        }
     };
 });
 builder.Services.AddHttpContextAccessor();

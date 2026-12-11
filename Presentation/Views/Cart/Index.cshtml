@@ -172,6 +172,9 @@
                     updateVoucherCodeLabel(res.voucherCode);
                     $('#discountText').text('-' + (res.discount || 0).toLocaleString('vi-VN') + ' đ');
                     updateCartBadge();
+                } else if (res.loginUrl) {
+                    if (res.message) window.alert(res.message);
+                    window.location.href = res.loginUrl;
                 }
             }
         });
@@ -195,7 +198,12 @@
             type: 'POST',
             data: { code: code, subTotal: @Model.SubTotal.ToString(System.Globalization.CultureInfo.InvariantCulture) },
             success: function(res) {
-                $('#voucherMsg').text(res.message);
+                $('#voucherMsg').text(res.message || '');
+                if (res.loginUrl) {
+                    if (res.message) window.alert(res.message);
+                    window.location.href = res.loginUrl;
+                    return;
+                }
                 if (res.success) {
                     $('#productDiscountText').text('-' + (res.productDiscount || 0).toLocaleString('vi-VN') + ' đ');
                     $('#automaticDiscountText').text('-' + (res.automaticDiscount || 0).toLocaleString('vi-VN') + ' đ');
