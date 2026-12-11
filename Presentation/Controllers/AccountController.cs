@@ -283,13 +283,13 @@ namespace CoffeeShop.Controllers
         [Authorize(Roles = "Customer")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateProfile(
-            ProfileViewModel model, CancellationToken cancellationToken)
+            [Bind(Prefix = "EditProfile")] ProfileEditViewModel editProfile,
+            CancellationToken cancellationToken)
         {
             var customer = await FindCurrentCustomerAsync(tracking: true, cancellationToken);
             if (customer is null)
                 return RedirectToAction(nameof(Logout));
 
-            var editProfile = model.EditProfile;
             editProfile.FullName = editProfile.FullName?.Trim() ?? string.Empty;
             editProfile.Phone = editProfile.Phone?.Trim() ?? string.Empty;
             editProfile.Email = string.IsNullOrWhiteSpace(editProfile.Email) ? null : editProfile.Email.Trim();

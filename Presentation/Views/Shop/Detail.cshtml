@@ -3,6 +3,10 @@
     ViewData["Title"] = $"{Model.Product.TenSP} - Katinat Coffee";
     var isOutOfStock = Model.Product.SoLuongTon <= 0;
     var unavailable = isOutOfStock || !Model.Variants.Any();
+    var firstVariant = Model.Variants.FirstOrDefault();
+    var firstVariantSalePrice = firstVariant == null
+        ? (decimal?)null
+        : Model.Product.GetGiaSauGiam(firstVariant.GiaBan);
     int stepIndex = 1;
 }
 
@@ -55,7 +59,8 @@
                 </div>
 
                 <p class="price mb-3">
-                    <span id="displayPrice" style="color: #c49b63; font-size: 28px; font-weight: 700;">@(Model.Variants.Any() ? $"{Model.Variants[0].GiaBan:N0} đ" : "Liên hệ")</span>
+                    <span id="displayOriginalPrice" class="text-muted @(firstVariant != null && firstVariantSalePrice < firstVariant.GiaBan ? string.Empty : "d-none")" style="text-decoration: line-through; font-size: 16px; margin-right: 8px;">@(firstVariant?.GiaBan.ToString("N0") ?? string.Empty) đ</span>
+                    <span id="displayPrice" style="color: #c49b63; font-size: 28px; font-weight: 700;">@(firstVariantSalePrice?.ToString("N0") is { } firstPrice ? $"{firstPrice} đ" : "Liên hệ")</span>
                 </p>
 
                 @if (isOutOfStock)
@@ -84,11 +89,21 @@
                             @for (int i = 0; i < Model.Variants.Count; i++)
                             {
                                 var variant = Model.Variants[i];
+                                var salePrice = Model.Product.GetGiaSauGiam(variant.GiaBan);
                                 <div class="custom-control custom-radio">
                                     <input type="radio" id="variant_@variant.MaBienThe" name="variantId" value="@variant.MaBienThe" 
-                                           data-price="@variant.GiaBan" class="custom-control-input variant-radio" @(i == 0 ? "checked" : "")>
+                                           data-price="@variant.GiaBan" data-sale-price="@salePrice"
+                                           class="custom-control-input variant-radio" @(i == 0 ? "checked" : "")>
                                     <label class="custom-control-label text-white" for="variant_@variant.MaBienThe" style="cursor: pointer; font-size: 14px;">
-                                        Size @variant.KichCo <span style="color: #c49b63;">(@variant.GiaBan.ToString("N0") đ)</span>
+                                        Size @variant.KichCo
+                                        @if (salePrice < variant.GiaBan)
+                                        {
+                                            <span style="color: #c49b63;">(<s class="text-muted">@variant.GiaBan.ToString("N0") đ</s> @salePrice.ToString("N0") đ)</span>
+                                        }
+                                        else
+                                        {
+                                            <span style="color: #c49b63;">(@variant.GiaBan.ToString("N0") đ)</span>
+                                        }
                                     </label>
                                 </div>
                             }
@@ -321,14 +336,20 @@
 @section Scripts {
 <script>
     function calculateTotalPrice() {
-        var basePrice = parseFloat($('input[name="variantId"]:checked').data('price')) || 0;
+        var selectedVariant = $('input[name="variantId"]:checked');
+        var basePrice = parseFloat(selectedVariant.data('price')) || 0;
+        var saleBasePrice = parseFloat(selectedVariant.data('sale-price')) || basePrice;
         var toppingTotal = 0;
         $('.topping-check:checked').each(function() {
             toppingTotal += parseFloat($(this).data('price')) || 0;
         });
         var qty = parseInt($('#productQuantity').val()) || 1;
-        var unitPrice = basePrice + toppingTotal;
+        var unitPrice = saleBasePrice + toppingTotal;
+        var originalUnitPrice = basePrice + toppingTotal;
 
+        $('#displayOriginalPrice')
+            .text(originalUnitPrice.toLocaleString('vi-VN') + ' đ')
+            .toggleClass('d-none', saleBasePrice >= basePrice);
         $('#displayPrice').text(unitPrice.toLocaleString('vi-VN') + ' đ');
     }
 

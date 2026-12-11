@@ -255,6 +255,12 @@ namespace CoffeeShop.Controllers
                 discount = cart.DiscountAmount,
                 grandTotal = cart.GrandTotal,
                 itemTotal = item?.TotalPrice ?? 0,
+                itemDiscount = item?.ProductDiscountAmount ?? 0,
+                itemFinalUnitPrice = item != null && item.Quantity > 0
+                    ? item.FinalLinePrice / item.Quantity
+                    : 0,
+                itemFinalTotal = item?.FinalLinePrice ?? 0,
+                itemUnitPrice = item?.UnitPrice ?? 0,
                 voucherCode = cart.VoucherCode
             });
         }

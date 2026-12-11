@@ -39,6 +39,10 @@
                             <tbody>
                                 @foreach (var item in Model.Items)
                                 {
+                                    var hasProductDiscount = item.ProductDiscountAmount > 0;
+                                    var discountedUnitPrice = item.Quantity > 0
+                                        ? item.FinalLinePrice / item.Quantity
+                                        : item.UnitPrice;
                                     <tr class="text-center" id="row_@item.ItemKey">
                                         <td class="product-remove">
                                             <form asp-action="RemoveItem" method="post" style="display:inline;">
@@ -59,7 +63,10 @@
                                                 </div>
                                             }
                                         </td>
-                                        <td class="price">@item.UnitPrice.ToString("N0") đ</td>
+                                        <td class="price">
+                                            <span id="originalUnit_@item.ItemKey" class="text-muted small @(hasProductDiscount ? string.Empty : "d-none")" style="text-decoration: line-through;">@item.UnitPrice.ToString("N0") đ</span>
+                                            <span id="unit_@item.ItemKey" class="d-block font-weight-bold" style="color: #e6c997;">@discountedUnitPrice.ToString("N0") đ</span>
+                                        </td>
                                         <td class="quantity">
                                             <div class="input-group mb-3" style="max-width: 130px; margin: auto;">
                                                 <div class="input-group-prepend">
@@ -71,7 +78,10 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="total text-primary font-weight-bold" id="total_@item.ItemKey">@item.TotalPrice.ToString("N0") đ</td>
+                                        <td class="total text-primary font-weight-bold">
+                                            <span id="originalTotal_@item.ItemKey" class="text-muted small d-block @(hasProductDiscount ? string.Empty : "d-none")" style="text-decoration: line-through;">@item.TotalPrice.ToString("N0") đ</span>
+                                            <span id="total_@item.ItemKey">@item.FinalLinePrice.ToString("N0") đ</span>
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -106,15 +116,18 @@
                             <span>Giảm theo đơn hàng <small class="text-muted">(tự động)</small></span>
                             <span id="automaticDiscountText" class="text-success">-@Model.AutomaticDiscountAmount.ToString("N0") đ</span>
                         </p>
-                        <div id="automaticDiscountSuggestion" class="cart-discount-suggestion" role="status" aria-live="polite">
-                            @if (Model.NextAutomaticDiscountThreshold.HasValue && Model.NextAutomaticDiscountAmount.HasValue)
-                            {
-                                <span id="automaticDiscountSuggestionText">Thêm @((Model.NextAutomaticDiscountThreshold.Value - (Model.SubTotal - Model.ProductDiscountAmount)).ToString("N0")) đ để được giảm thêm @Model.NextAutomaticDiscountAmount.Value.ToString("N0") đ cho đơn từ @Model.NextAutomaticDiscountThreshold.Value.ToString("N0") đ.</span>
-                            }
-                            else if (Model.AutomaticDiscountAmount > 0)
-                            {
-                                <span id="automaticDiscountSuggestionText">Bạn đã đạt mức ưu đãi đơn hàng cao nhất.</span>
-                            }
+                        <div id="automaticDiscountSuggestion" class="cart-discount-suggestion @((Model.NextAutomaticDiscountThreshold.HasValue && Model.NextAutomaticDiscountAmount.HasValue) || Model.AutomaticDiscountAmount > 0 ? string.Empty : "d-none")" role="status" aria-live="polite">
+                            <span id="automaticDiscountSuggestionLabel" class="cart-discount-suggestion-label">Gợi ý ưu đãi</span>
+                            <span id="automaticDiscountSuggestionText">
+                                @if (Model.NextAutomaticDiscountThreshold.HasValue && Model.NextAutomaticDiscountAmount.HasValue)
+                                {
+                                    @:Thêm @((Model.NextAutomaticDiscountThreshold.Value - (Model.SubTotal - Model.ProductDiscountAmount)).ToString("N0")) đ để được giảm thêm @Model.NextAutomaticDiscountAmount.Value.ToString("N0") đ cho đơn từ @Model.NextAutomaticDiscountThreshold.Value.ToString("N0") đ.
+                                }
+                                else if (Model.AutomaticDiscountAmount > 0)
+                                {
+                                    @:Bạn đã đạt mức ưu đãi đơn hàng cao nhất.
+                                }
+                            </span>
                         </div>
                         <p class="d-flex justify-content-between text-white"><span>Voucher <span id="voucherCodeLabel">@(!string.IsNullOrWhiteSpace(Model.VoucherCode) ? "(" + Model.VoucherCode + ")" : "")</span></span><span id="voucherDiscountText" class="text-success">-@Model.VoucherDiscountAmount.ToString("N0") đ</span></p>
                         <p class="d-flex justify-content-between text-white font-weight-bold"><span>Tổng giảm giá</span><span id="discountText" class="text-success">-@Model.DiscountAmount.ToString("N0") đ</span></p>
@@ -162,12 +175,24 @@
             success: function(res) {
                 if (res.success) {
                     $('#qty_' + itemKey).val(newQty);
-                    $('#total_' + itemKey).text(res.itemTotal.toLocaleString('vi-VN') + ' đ');
+                    var hasItemDiscount = res.itemDiscount > 0;
+                    $('#originalUnit_' + itemKey)
+                        .text(res.itemUnitPrice.toLocaleString('vi-VN') + ' đ')
+                        .toggleClass('d-none', !hasItemDiscount);
+                    $('#unit_' + itemKey).text(res.itemFinalUnitPrice.toLocaleString('vi-VN') + ' đ');
+                    $('#originalTotal_' + itemKey)
+                        .text(res.itemTotal.toLocaleString('vi-VN') + ' đ')
+                        .toggleClass('d-none', !hasItemDiscount);
+                    $('#total_' + itemKey).text(res.itemFinalTotal.toLocaleString('vi-VN') + ' đ');
                     $('#subTotalText').text(res.subTotal.toLocaleString('vi-VN') + ' đ');
                     $('#grandTotalText').text(res.grandTotal.toLocaleString('vi-VN') + ' đ');
                     $('#productDiscountText').text('-' + (res.productDiscount || 0).toLocaleString('vi-VN') + ' đ');
                     $('#automaticDiscountText').text('-' + (res.automaticDiscount || 0).toLocaleString('vi-VN') + ' đ');
-                    updateAutomaticDiscountSuggestion(res.subTotal - (res.productDiscount || 0), res.nextDiscountThreshold, res.nextDiscountAmount);
+                    updateAutomaticDiscountSuggestion(
+                        res.subTotal - (res.productDiscount || 0),
+                        res.nextDiscountThreshold,
+                        res.nextDiscountAmount,
+                        res.automaticDiscount || 0);
                     $('#voucherDiscountText').text('-' + (res.voucherDiscount || 0).toLocaleString('vi-VN') + ' đ');
                     updateVoucherCodeLabel(res.voucherCode);
                     $('#discountText').text('-' + (res.discount || 0).toLocaleString('vi-VN') + ' đ');
@@ -177,10 +202,14 @@
         });
     }
 
-    function updateAutomaticDiscountSuggestion(subTotal, nextThreshold, nextDiscount) {
-        var message = nextThreshold && nextDiscount
+    function updateAutomaticDiscountSuggestion(subTotal, nextThreshold, nextDiscount, automaticDiscount) {
+        var hasNextDiscount = nextThreshold && nextDiscount;
+        var hasReachedDiscount = automaticDiscount > 0;
+        var message = hasNextDiscount
             ? 'Thêm ' + (nextThreshold - subTotal).toLocaleString('vi-VN') + ' đ để được giảm thêm ' + nextDiscount.toLocaleString('vi-VN') + ' đ cho đơn từ ' + nextThreshold.toLocaleString('vi-VN') + ' đ.'
             : 'Bạn đã đạt mức ưu đãi cao nhất cho đơn hàng.';
+        $('#automaticDiscountSuggestion').toggleClass('d-none', !hasNextDiscount && !hasReachedDiscount);
+        $('#automaticDiscountSuggestionLabel').text(hasNextDiscount ? 'Gợi ý ưu đãi' : 'Ưu đãi đơn hàng');
         $('#automaticDiscountSuggestionText').text(message);
     }
 
