@@ -67,6 +67,70 @@ public sealed class CrmStatisticsViewModel
     public decimal RangeTotalRevenue { get; set; }
     public int RangeInvoiceCount { get; set; }
     public List<InvoiceStatisticsItemViewModel> InvoicesInRange { get; set; } = new();
+
+    public List<int> AvailableFinanceYears { get; set; } = new();
+    public int MonthlyPanelYear { get; set; }
+    public string MonthlyPanelPeriod { get; set; } = "month";
+    public List<RedesignFinanceRowViewModel> MonthlyPanelRows { get; set; } = new();
+    public RedesignBreakdownResultViewModel QuarterlyBreakdown { get; set; } = new();
+}
+
+public sealed class RedesignFinanceRowViewModel
+{
+    public string Label { get; set; } = string.Empty;
+    public string ShortLabel { get; set; } = string.Empty;
+    public decimal Revenue { get; set; }
+    public decimal Expenses { get; set; }
+    public decimal Difference => Revenue - Expenses;
+}
+
+public sealed class RedesignBreakdownCellViewModel
+{
+    public decimal Revenue { get; set; }
+    public int Quantity { get; set; }
+}
+
+public sealed class RedesignBreakdownItemViewModel
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public Dictionary<int, RedesignBreakdownCellViewModel> Cells { get; set; } = new();
+    public decimal TotalRevenue { get; set; }
+    public int TotalQuantity { get; set; }
+}
+
+public sealed class RedesignBreakdownResultViewModel
+{
+    public int Year { get; set; }
+    public string Target { get; set; } = "product";
+    public string Period { get; set; } = "quarter";
+    public List<int> PeriodKeys { get; set; } = new();
+    public List<string> PeriodLabels { get; set; } = new();
+    public List<RedesignBreakdownItemViewModel> Items { get; set; } = new();
+    public Dictionary<int, decimal> PeriodRevenueTotals { get; set; } = new();
+    public decimal GrandTotalRevenue { get; set; }
+    public int GrandTotalQuantity { get; set; }
+}
+
+public sealed class DailyFinanceBreakdownRowViewModel
+{
+    public string DateLabel { get; set; } = string.Empty;
+    public int InvoiceCount { get; set; }
+    public decimal Revenue { get; set; }
+    public decimal Expenses { get; set; }
+    public decimal Difference => Revenue - Expenses;
+}
+
+public sealed class DailyFinanceBreakdownResultViewModel
+{
+    public string FromDate { get; set; } = string.Empty;
+    public string ToDate { get; set; } = string.Empty;
+    public int TotalInvoices { get; set; }
+    public decimal TotalRevenue { get; set; }
+    public decimal TotalExpenses { get; set; }
+    public decimal TotalDifference => TotalRevenue - TotalExpenses;
+    public List<DailyFinanceBreakdownRowViewModel> Days { get; set; } = new();
 }
 
 public sealed class InvoiceStatisticsItemViewModel

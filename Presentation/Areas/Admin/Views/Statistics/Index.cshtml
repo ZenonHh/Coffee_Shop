@@ -86,7 +86,1017 @@
     <p>Thời gian in: <span id="statisticsPrintTimestamp">@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</span></p>
 </div>
 
-<section class="purchase-filter-panel statistics-toolbar" aria-label="Bộ lọc thống kê">
+<style>
+    .stat-redesign-wrap {
+        font-family: 'DM Sans', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: #28251f;
+        display: flex;
+        flex-direction: column;
+        gap: 1.75rem;
+        margin-bottom: 0;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .stat-redesign-wrap *,
+    .stat-redesign-wrap *::before,
+    .stat-redesign-wrap *::after {
+        box-sizing: border-box;
+    }
+
+    .stat-redesign-panel {
+        background-color: #ffffff;
+        border-radius: 16px;
+        border: 1px solid #e5dcd2;
+        border-top: 4px solid #5b3e29;
+        box-shadow: 0 4px 16px rgba(43, 27, 18, 0.04);
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .stat-redesign-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid #ebe4dc;
+    }
+
+    .stat-redesign-title-group {
+        display: flex;
+        align-items: center;
+        gap: 0.875rem;
+    }
+
+    .stat-redesign-icon-box {
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 0.75rem;
+        background-color: #f5eee8;
+        border: 1px solid #e5dcd2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #5b3e29;
+        flex-shrink: 0;
+    }
+
+    .stat-redesign-icon-box svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    .stat-redesign-eyebrow {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #6f4e37;
+        margin: 0;
+        line-height: 1.3;
+    }
+
+    .stat-redesign-title {
+        font-family: 'Manrope', 'DM Sans', sans-serif;
+        font-size: 1.2rem;
+        line-height: 1.65rem;
+        font-weight: 800;
+        color: #2b1b12;
+        margin: 0;
+    }
+
+    .stat-redesign-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        background-color: #f8f7f5;
+        padding: 0.625rem;
+        border-radius: 0.75rem;
+        border: 1px solid #e5dcd2;
+    }
+
+    .stat-redesign-filter-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .stat-redesign-filter-field label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #5b3e29;
+        padding: 0 0.25rem;
+        margin: 0;
+        line-height: 1.2;
+    }
+
+    .stat-redesign-select {
+        font-family: inherit;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 600;
+        color: #28251f;
+        background-color: #ffffff;
+        border: 1px solid #ded7cf;
+        border-radius: 0.5rem;
+        padding: 0.375rem 0.75rem;
+        outline: none;
+    }
+
+    .stat-redesign-select:focus {
+        border-color: #6f4e37;
+        box-shadow: 0 0 0 2px rgba(111, 78, 55, 0.14);
+    }
+
+    .stat-redesign-grid {
+        display: grid;
+        grid-template-columns: repeat(1, minmax(0, 1fr));
+        gap: 1.5rem;
+        align-items: start;
+    }
+
+    @@media (min-width: 1280px) {
+        .stat-redesign-grid {
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+        }
+
+        .stat-redesign-col-left {
+            grid-column: span 7 / span 7;
+        }
+
+        .stat-redesign-col-right {
+            grid-column: span 5 / span 5;
+        }
+    }
+
+    .stat-redesign-col-left {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        min-width: 0;
+    }
+
+    .stat-redesign-table-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .stat-redesign-table-head h3 {
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 700;
+        color: #28251f;
+        margin: 0;
+    }
+
+    .stat-redesign-unit {
+        font-size: 0.75rem;
+        line-height: 1rem;
+        font-weight: 500;
+        color: #8e8981;
+    }
+
+    .stat-redesign-table-frame {
+        border-radius: 0.75rem;
+        border: 1px solid #e5dcd2;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    .warm-scroll {
+        overflow-y: auto;
+        overflow-x: auto;
+    }
+
+    .warm-scroll::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    .warm-scroll::-webkit-scrollbar-track {
+        background: #f8f7f5;
+        border-radius: 9999px;
+    }
+
+    .warm-scroll::-webkit-scrollbar-thumb {
+        background: #d6cbc0;
+        border-radius: 9999px;
+    }
+
+    .warm-scroll::-webkit-scrollbar-thumb:hover {
+        background: #8a6f58;
+    }
+
+    .stat-redesign-table {
+        width: 100%;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        text-align: left;
+        border-collapse: collapse;
+    }
+
+    .stat-redesign-table thead {
+        background-color: #f5eee8;
+        color: #4d3528;
+        font-weight: 700;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        border-bottom: 1px solid #e5dcd2;
+    }
+
+    .stat-redesign-table th {
+        padding: 0.75rem 1rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .stat-redesign-table.is-quarterly th.is-qcol,
+    .stat-redesign-table.is-quarterly td.is-qcol {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+
+    .stat-redesign-table th.text-right,
+    .stat-redesign-table td.text-right {
+        text-align: right;
+    }
+
+    .stat-redesign-table th.is-diff-head {
+        background-color: #eaf6ef;
+        color: #23845b;
+    }
+
+    .stat-redesign-table tbody tr {
+        border-top: 1px solid #efede9;
+        transition: background-color 150ms ease;
+    }
+
+    .stat-redesign-table tbody tr:first-child {
+        border-top: none;
+    }
+
+    .stat-redesign-table tbody tr:hover {
+        background-color: #faf7f2;
+    }
+
+    .stat-redesign-table td {
+        padding: 0.625rem 1rem;
+        color: #28251f;
+        vertical-align: middle;
+    }
+
+    .stat-redesign-table.is-quarterly td {
+        padding-top: 0.75rem;
+        padding-bottom: 0.75rem;
+    }
+
+    .stat-redesign-table .tabular-nums {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .stat-redesign-table td.is-diff-pos {
+        font-weight: 700;
+        color: #23845b;
+        background-color: rgba(234, 246, 239, 0.5);
+    }
+
+    .stat-redesign-table td.is-diff-neg {
+        font-weight: 700;
+        color: #b84242;
+        background-color: rgba(254, 242, 242, 0.55);
+    }
+
+    .stat-redesign-table tfoot {
+        background-color: #f5eee8;
+        border-top: 2px solid #d9cbbd;
+        font-weight: 800;
+        color: #4d3528;
+        position: sticky;
+        bottom: 0;
+        z-index: 10;
+    }
+
+    .stat-redesign-table tfoot td {
+        padding: 0.75rem 1rem;
+        font-weight: 800;
+        color: #2b1b12;
+    }
+
+    .stat-redesign-table tfoot td:last-child {
+        color: #23845b;
+    }
+
+    .stat-redesign-prod-name {
+        font-weight: 700;
+        color: #28251f;
+        margin: 0;
+    }
+
+    .stat-redesign-prod-code {
+        font-size: 11px;
+        color: #8e8981;
+        margin: 0;
+    }
+
+    .stat-redesign-val {
+        font-weight: 500;
+        margin: 0;
+    }
+
+    .stat-redesign-qty {
+        font-size: 11px;
+        color: #8e8981;
+        margin: 0;
+    }
+
+    .stat-redesign-total-val {
+        font-weight: 700;
+        color: #23845b;
+        margin: 0;
+    }
+
+    .stat-redesign-total-qty {
+        font-size: 11px;
+        color: #3d8e6a;
+        margin: 0;
+    }
+
+    .stat-redesign-col-right {
+        background-color: #f8f7f5;
+        border-radius: 1rem;
+        border: 1px solid #e5dcd2;
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        min-width: 0;
+    }
+
+    .stat-redesign-chart-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .stat-redesign-chart-title {
+        font-family: 'Manrope', 'DM Sans', sans-serif;
+        font-size: 1rem;
+        line-height: 1.5rem;
+        font-weight: 800;
+        color: #2b1b12;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0.125rem 0 0;
+    }
+
+    .stat-redesign-chart-title svg {
+        width: 1rem;
+        height: 1rem;
+        color: #6f4e37;
+        flex-shrink: 0;
+    }
+
+    .stat-redesign-legend {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #28251f;
+    }
+
+    .stat-redesign-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+    }
+
+    .stat-redesign-dot {
+        width: 0.625rem;
+        height: 0.625rem;
+        border-radius: 0.125rem;
+        display: inline-block;
+    }
+
+    .stat-redesign-dot.is-thu {
+        background-color: #23845b;
+    }
+
+    .stat-redesign-dot.is-chi {
+        background-color: #b84242;
+    }
+
+    .stat-redesign-chart-card {
+        background-color: #ffffff;
+        border-radius: 0.75rem;
+        border: 1px solid #e5dcd2;
+        padding: 1rem;
+        position: relative;
+    }
+
+    .stat-redesign-zoom-btn {
+        font-family: inherit;
+        font-size: 0.75rem;
+        line-height: 1rem;
+        font-weight: 600;
+        color: #5b3e29;
+        background-color: #ffffff;
+        border: 1px solid #ded7cf;
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .stat-redesign-zoom-btn:hover {
+        background-color: #f5eee8;
+        border-color: #c49b63;
+    }
+
+    .stat-redesign-qbars-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.75rem;
+        align-items: end;
+    }
+
+    .stat-redesign-qcol {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .stat-redesign-qtotal {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #28251f;
+    }
+
+    .stat-redesign-qwell {
+        width: 100%;
+        height: 14rem;
+        background-color: #f8f7f5;
+        border-radius: 0.75rem;
+        padding: 0.5rem;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 0.25rem;
+        border: 1px solid #efede9;
+    }
+
+    .stat-redesign-bar {
+        width: 0.625rem;
+        border-top-left-radius: 0.125rem;
+        border-top-right-radius: 0.125rem;
+    }
+
+    .stat-redesign-qlabel {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #5b3e29;
+    }
+
+    .stat-redesign-hint {
+        background-color: #ffffff;
+        border-radius: 0.75rem;
+        border: 1px solid #e5dcd2;
+        padding: 0.75rem 1rem;
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        color: #6f4e37;
+        text-align: center;
+        font-weight: 500;
+    }
+
+    .stat-redesign-datebar {
+        margin-top: 0.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid #ebe4dc;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .stat-redesign-datebar-title {
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: #2b1b12;
+    }
+
+    .stat-redesign-datebar-title svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        color: #6f4e37;
+        flex-shrink: 0;
+    }
+
+    .stat-redesign-datebar-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 0.75rem;
+    }
+
+    .stat-redesign-date-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .stat-redesign-date-field label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #5b3e29;
+        margin: 0;
+    }
+
+    .stat-redesign-date-input {
+        font-family: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: #28251f;
+        background-color: #ffffff;
+        border: 1px solid #ded7cf;
+        border-radius: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        outline: none;
+    }
+
+    .stat-redesign-date-input:focus {
+        border-color: #6f4e37;
+        box-shadow: 0 0 0 2px rgba(111, 78, 55, 0.14);
+    }
+
+    .stat-redesign-view-btn {
+        font-family: inherit;
+        padding: 0.625rem 1.25rem;
+        border-radius: 0.75rem;
+        background: linear-gradient(to right, #5b3e29, #6f4e37);
+        color: #ffffff;
+        font-size: 0.875rem;
+        font-weight: 700;
+        border: none;
+        box-shadow: 0 2px 6px rgba(91, 62, 41, 0.18);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        transition: background 150ms ease;
+    }
+
+    .stat-redesign-view-btn:hover {
+        background: linear-gradient(to right, #4d3528, #5b3e29);
+    }
+
+    .stat-redesign-view-btn svg {
+        width: 1rem;
+        height: 1rem;
+    }
+
+    @@media (min-width: 1280px) {
+        .stat-redesign-grid.is-zoomed .stat-redesign-col-right {
+            grid-column: span 12 / span 12;
+            order: 1;
+        }
+
+        .stat-redesign-grid.is-zoomed .stat-redesign-col-left {
+            grid-column: span 12 / span 12;
+            order: 2;
+        }
+    }
+
+    .stat-redesign-table tbody tr.is-clickable {
+        cursor: pointer;
+    }
+
+    .stat-redesign-table tbody tr.is-selected-item {
+        background-color: #f5eee8;
+        box-shadow: inset 3px 0 0 #5b3e29;
+    }
+
+    .stat-redesign-qbars-grid.is-monthly {
+        grid-template-columns: repeat(12, minmax(52px, 1fr));
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
+    }
+
+    .stat-redesign-bar {
+        transition: opacity 150ms ease, transform 150ms ease, width 150ms ease;
+        cursor: pointer;
+    }
+
+    .stat-redesign-bar:hover {
+        transform: translateY(-2px);
+    }
+
+    .stat-redesign-bar.is-dimmed {
+        opacity: 0.18;
+    }
+
+    .stat-redesign-bar.is-focused {
+        width: 0.9rem;
+    }
+
+    .stat-redesign-qlegend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+    }
+
+    .stat-redesign-qlegend-btn {
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        color: #4d3528;
+        background-color: #ffffff;
+        border: 1px solid #ded7cf;
+        border-radius: 9999px;
+        padding: 0.25rem 0.625rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        cursor: pointer;
+        transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .stat-redesign-qlegend-btn:hover {
+        background-color: #f5eee8;
+        border-color: #6f4e37;
+    }
+
+    .stat-redesign-qlegend-btn.is-active {
+        background-color: #5b3e29;
+        color: #ffffff;
+        border-color: #5b3e29;
+    }
+
+    .stat-redesign-qlegend-dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 9999px;
+        flex-shrink: 0;
+    }
+
+    .stat-redesign-daily-drawer {
+        background-color: #f8f7f5;
+        border: 1px solid #e5dcd2;
+        border-radius: 1rem;
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .stat-redesign-daily-drawer[hidden] {
+        display: none;
+    }
+
+    .stat-redesign-daily-kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 0.75rem;
+    }
+
+    .stat-redesign-daily-kpi {
+        background-color: #ffffff;
+        border: 1px solid #e5dcd2;
+        border-radius: 0.75rem;
+        padding: 0.75rem 1rem;
+    }
+
+    .stat-redesign-daily-kpi span {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        color: #8e8981;
+        text-transform: uppercase;
+    }
+
+    .stat-redesign-daily-kpi strong {
+        display: block;
+        margin-top: 0.25rem;
+        font-size: 1rem;
+        font-weight: 800;
+        color: #28251f;
+    }
+</style>
+
+@if (Model.Tab == "finance")
+{
+    var redesignJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    var monthlyRedesignJson = JsonSerializer.Serialize(Model.MonthlyPanelRows, redesignJsonOptions);
+    var quarterlyRedesignJson = JsonSerializer.Serialize(Model.QuarterlyBreakdown, redesignJsonOptions);
+    var redesignYears = Model.AvailableFinanceYears.Count > 0 ? Model.AvailableFinanceYears : new List<int> { currentYear };
+    var panelDefaultYear = Model.MonthlyPanelYear > 0 ? Model.MonthlyPanelYear : currentYear;
+    var monthlyTotalThu = Model.MonthlyPanelRows.Sum(r => r.Revenue);
+    var monthlyTotalChi = Model.MonthlyPanelRows.Sum(r => r.Expenses);
+    var monthlyTotalDiff = monthlyTotalThu - monthlyTotalChi;
+    var panelDateFrom = Model.Period == "custom"
+        ? fromDate
+        : new DateTime(panelDefaultYear, 1, 1).ToString("yyyy-MM-dd");
+    var panelDateTo = Model.Period == "custom"
+        ? toDate
+        : (panelDefaultYear == DateTime.Today.Year ? DateTime.Today : new DateTime(panelDefaultYear, 12, 31)).ToString("yyyy-MM-dd");
+
+<script type="application/json" id="redesign-monthly-json">@Html.Raw(monthlyRedesignJson)</script>
+<script type="application/json" id="redesign-quarterly-json">@Html.Raw(quarterlyRedesignJson)</script>
+
+<div class="stat-redesign-wrap">
+    <!-- BEGIN: MonthlyRevenueExpenseSection -->
+    <section class="stat-redesign-panel" data-purpose="monthly-revenue-expense-panel">
+        <!-- Section Header & Filters -->
+        <div class="stat-redesign-header">
+            <div class="stat-redesign-title-group">
+                <div class="stat-redesign-icon-box">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                </div>
+                <div>
+                    <p class="stat-redesign-eyebrow">HIỆU QUẢ KINH DOANH</p>
+                    <h2 class="stat-redesign-title" id="monthly-panel-title">Thống kê thu chi tổng tiền hóa đơn theo tháng</h2>
+                </div>
+            </div>
+            <!-- Filters: Kỳ thống kê & Năm -->
+            <div class="stat-redesign-filters">
+                <div class="stat-redesign-filter-field">
+                    <label for="monthly-period">Kỳ thống kê</label>
+                    <select class="stat-redesign-select" id="monthly-period">
+                        <option value="month" selected="@(Model.MonthlyPanelPeriod != "quarter")">Theo tháng</option>
+                        <option value="quarter" selected="@(Model.MonthlyPanelPeriod == "quarter")">Theo quý</option>
+                    </select>
+                </div>
+                <div class="stat-redesign-filter-field">
+                    <label for="monthly-year">Năm</label>
+                    <select class="stat-redesign-select" id="monthly-year">
+                        @foreach (var reportYear in redesignYears)
+                        {
+                            <option value="@reportYear" selected="@(reportYear == panelDefaultYear)">@reportYear</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </div>
+        <!-- Side-by-side Table & Line Chart -->
+        <div class="stat-redesign-grid">
+            <!-- Left: Thu / Chi / Chênh lệch Table -->
+            <div class="stat-redesign-col-left">
+                <div class="stat-redesign-table-head">
+                    <h3 id="monthly-table-heading">Thu chi theo 12 tháng năm @panelDefaultYear</h3>
+                    <span class="stat-redesign-unit">Đơn vị: đồng (đ)</span>
+                </div>
+                <div class="stat-redesign-table-frame">
+                    <div class="warm-scroll" style="max-height: 460px;">
+                        <table class="stat-redesign-table" id="monthly-table">
+                            <thead>
+                                <tr>
+                                    <th id="monthly-period-col">Tháng</th>
+                                    <th class="text-right">Tổng thu</th>
+                                    <th class="text-right">Tổng chi</th>
+                                    <th class="text-right is-diff-head">Chênh lệch</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monthly-table-body">
+                                @foreach (var row in Model.MonthlyPanelRows)
+                                {
+                                    var diffClass = row.Difference < 0 ? "is-diff-neg" : "is-diff-pos";
+                                    <tr data-month="@row.ShortLabel">
+                                        <td style="font-weight:600;">@row.Label</td>
+                                        <td class="text-right tabular-nums">@row.Revenue.ToString("N0") đ</td>
+                                        <td class="text-right tabular-nums">@row.Expenses.ToString("N0") đ</td>
+                                        <td class="text-right tabular-nums @diffClass">@row.Difference.ToString("N0") đ</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot id="monthly-table-foot">
+                                <tr>
+                                    <td>Tổng cộng</td>
+                                    <td class="text-right tabular-nums">@monthlyTotalThu.ToString("N0") đ</td>
+                                    <td class="text-right tabular-nums">@monthlyTotalChi.ToString("N0") đ</td>
+                                    <td class="text-right tabular-nums">@monthlyTotalDiff.ToString("N0") đ</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <!-- Right: Line Chart (Biểu đồ đường Thu & Chi) -->
+            <div class="stat-redesign-col-right">
+                <div class="stat-redesign-chart-head">
+                    <div>
+                        <p class="stat-redesign-eyebrow" id="monthly-chart-eyebrow">XU HƯỚNG NĂM @panelDefaultYear</p>
+                        <h3 class="stat-redesign-chart-title" id="monthly-chart-heading">
+                            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" stroke-linecap="round" stroke-linejoin="round"></path>
+                            </svg>
+                            <span>Biểu đồ đường Thu &amp; Chi theo tháng</span>
+                        </h3>
+                    </div>
+                    <!-- Legend -->
+                    <div class="stat-redesign-legend">
+                        <span class="stat-redesign-legend-item">
+                            <span class="stat-redesign-dot is-thu"></span> Thu
+                        </span>
+                        <span class="stat-redesign-legend-item">
+                            <span class="stat-redesign-dot is-chi"></span> Chi
+                        </span>
+                    </div>
+                </div>
+                <!-- SVG Line Chart Container -->
+                <div class="stat-redesign-chart-card">
+                    <svg id="monthly-svg-chart" aria-label="Biểu đồ đường Thu và Chi theo tháng" style="width:100%;height:auto;overflow:visible;display:block;" viewBox="0 0 520 260"></svg>
+                </div>
+                <!-- Interactive Hint Box -->
+                <div class="stat-redesign-hint" id="monthly-chart-hint">
+                    Rê chuột vào từng tháng trên bảng để xem nhanh chi tiết Thu – Chi.
+                </div>
+            </div>
+        </div>
+    </section>
+    <!-- END: MonthlyRevenueExpenseSection -->
+
+    <!-- BEGIN: QuarterlyProductSection -->
+    <section class="stat-redesign-panel" data-purpose="quarterly-product-breakdown-panel">
+        <!-- Section Header & Filters -->
+        <div class="stat-redesign-header">
+            <div class="stat-redesign-title-group">
+                <div class="stat-redesign-icon-box">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                </div>
+                <div>
+                    <p class="stat-redesign-eyebrow" id="quarterly-eyebrow">THỐNG KÊ THEO QUÝ</p>
+                    <h2 class="stat-redesign-title" id="quarterly-title">Tổng tiền hóa đơn theo sản phẩm và quý</h2>
+                </div>
+            </div>
+            <!-- Filters: Đối tượng, Kỳ thống kê, Năm -->
+            <div class="stat-redesign-filters">
+                <div class="stat-redesign-filter-field">
+                    <label for="quarterly-target">Đối tượng</label>
+                    <select class="stat-redesign-select" id="quarterly-target">
+                        <option selected value="product">Sản phẩm</option>
+                        <option value="category">Danh mục</option>
+                    </select>
+                </div>
+                <div class="stat-redesign-filter-field">
+                    <label for="quarterly-period">Kỳ thống kê</label>
+                    <select class="stat-redesign-select" id="quarterly-period">
+                        <option selected value="quarter">Theo quý</option>
+                        <option value="month">Theo tháng</option>
+                    </select>
+                </div>
+                <div class="stat-redesign-filter-field">
+                    <label for="quarterly-year">Năm</label>
+                    <select class="stat-redesign-select" id="quarterly-year">
+                        @foreach (var reportYear in redesignYears)
+                        {
+                            <option value="@reportYear" selected="@(reportYear == panelDefaultYear)">@reportYear</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        </div>
+        <!-- Side-by-side Quarterly Product Table & Grouped Bar Chart -->
+        <div class="stat-redesign-grid" id="quarterly-grid">
+            <!-- Left: Quarterly Product Breakdown Table -->
+            <div class="stat-redesign-col-left">
+                <div class="stat-redesign-table-head">
+                    <h3 id="quarterly-table-heading">Thống kê theo 4 quý năm @panelDefaultYear</h3>
+                    <span class="stat-redesign-unit">Đơn vị: đồng (đ)</span>
+                </div>
+                <div class="stat-redesign-table-frame">
+                    <div class="warm-scroll" style="max-height: 480px;">
+                        <table class="stat-redesign-table is-quarterly" id="quarterly-table">
+                            <thead id="quarterly-table-head">
+                                <tr>
+                                    <th>Sản phẩm</th>
+                                    @foreach (var pLabel in Model.QuarterlyBreakdown.PeriodLabels)
+                                    {
+                                        <th class="text-right is-qcol">@pLabel</th>
+                                    }
+                                    <th class="text-right is-diff-head">Tổng cộng</th>
+                                </tr>
+                            </thead>
+                            <tbody id="quarterly-table-body">
+                                @if (Model.QuarterlyBreakdown.Items.Count == 0)
+                                {
+                                    <tr>
+                                        <td colspan="@(Model.QuarterlyBreakdown.PeriodKeys.Count + 2)" style="text-align:center;padding:2rem 1rem;color:#8e8981;">
+                                            Chưa có dữ liệu hóa đơn hoàn thành trong năm @panelDefaultYear.
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    foreach (var item in Model.QuarterlyBreakdown.Items)
+                                    {
+                                        <tr class="is-clickable" data-item-id="@item.Id" data-item-name="@item.Name">
+                                            <td>
+                                                <p class="stat-redesign-prod-name">@item.Name</p>
+                                                <p class="stat-redesign-prod-code">@item.Code</p>
+                                            </td>
+                                            @foreach (var pKey in Model.QuarterlyBreakdown.PeriodKeys)
+                                            {
+                                                var cell = item.Cells.GetValueOrDefault(pKey);
+                                                var rev = cell?.Revenue ?? 0m;
+                                                var qty = cell?.Quantity ?? 0;
+                                                <td class="text-right tabular-nums is-qcol">
+                                                    <p class="stat-redesign-val">@rev.ToString("N0")</p>
+                                                    <p class="stat-redesign-qty">@qty.ToString("N0") ly</p>
+                                                </td>
+                                            }
+                                            <td class="text-right tabular-nums is-diff-pos">
+                                                <p class="stat-redesign-total-val">@item.TotalRevenue.ToString("N0")</p>
+                                                <p class="stat-redesign-total-qty">@item.TotalQuantity.ToString("N0") ly</p>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                            <tfoot id="quarterly-table-foot">
+                                <tr>
+                                    <td>Tổng cộng</td>
+                                    @foreach (var pKey in Model.QuarterlyBreakdown.PeriodKeys)
+                                    {
+                                        <td class="text-right tabular-nums is-qcol">@Model.QuarterlyBreakdown.PeriodRevenueTotals.GetValueOrDefault(pKey).ToString("N0")</td>
+                                    }
+                                    <td class="text-right tabular-nums">@Model.QuarterlyBreakdown.GrandTotalRevenue.ToString("N0")</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <!-- Right: Top 7 Grouped Bar Chart -->
+            <div class="stat-redesign-col-right">
+                <div class="stat-redesign-chart-head">
+                    <div>
+                        <p class="stat-redesign-eyebrow" id="quarterly-chart-eyebrow">NỔI BẬT NĂM @panelDefaultYear</p>
+                        <h3 class="stat-redesign-chart-title" id="quarterly-chart-heading">
+                            <span aria-hidden="true">🏆</span> <span>Top 7 sản phẩm bán chạy qua 4 quý</span>
+                        </h3>
+                    </div>
+                    <button class="stat-redesign-zoom-btn" id="quarterly-zoom-btn" type="button">Phóng to</button>
+                </div>
+                <!-- Grouped Bar Chart Card -->
+                <div class="stat-redesign-chart-card" id="quarterly-bars-root"></div>
+                <div class="stat-redesign-qlegend" id="quarterly-legend-root"></div>
+                <!-- Hint Box -->
+                <div class="stat-redesign-hint" id="quarterly-chart-hint">
+                    Rê chuột vào cột để xem chi tiết, hoặc bấm vào sản phẩm để lọc riêng 1 cột.
+                </div>
+            </div>
+        </div>
+        <!-- BEGIN: DateRangeFilterBar -->
+        <div class="stat-redesign-datebar" data-purpose="date-range-filter-bar">
+            <div class="stat-redesign-datebar-title">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+                <span>Thống kê chi tiết từng ngày:</span>
+            </div>
+            <div class="stat-redesign-datebar-controls">
+                <div class="stat-redesign-date-field">
+                    <label for="date-from">Từ ngày</label>
+                    <input class="stat-redesign-date-input" id="date-from" type="date" value="@panelDateFrom">
+                </div>
+                <div class="stat-redesign-date-field">
+                    <label for="date-to">Đến ngày</label>
+                    <input class="stat-redesign-date-input" id="date-to" type="date" value="@panelDateTo">
+                </div>
+                <button class="stat-redesign-view-btn" id="date-range-view-btn" type="button">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                    <span>Xem</span>
+                </button>
+            </div>
+        </div>
+        <div class="stat-redesign-daily-drawer" id="daily-breakdown-drawer" hidden></div>
+        <!-- END: DateRangeFilterBar -->
+    </section>
+    <!-- END: QuarterlyProductSection -->
+</div>
+}
+
+<section class="purchase-filter-panel statistics-toolbar" aria-label="Bộ lọc thống kê" hidden aria-hidden="true">
     @if (Model.Tab == "finance")
     {
         <form asp-action="Index" method="get" id="statisticsFinanceFilterForm" class="statistics-filter-form">
@@ -210,7 +1220,7 @@ else
 {
 @if (Model.Tab == "finance")
 {
-<div class="statistics-dashboard-sections">
+<div class="statistics-dashboard-sections" hidden aria-hidden="true">
     <section id="sec-profit" class="statistics-section-card" data-report-pane="profit" aria-labelledby="statisticsProfitHeading">
     <header class="statistics-section-header">
         <div class="statistics-section-heading">
@@ -2131,5 +3141,518 @@ else
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             });
         }
+
+        (function () {
+            var monthlyJsonEl = document.getElementById('redesign-monthly-json');
+            var quarterlyJsonEl = document.getElementById('redesign-quarterly-json');
+            if (!monthlyJsonEl && !quarterlyJsonEl) return;
+
+            var barPalette = ['#5b3e29', '#c49b63', '#23845b', '#496eae', '#a56b11', '#0e8a9c', '#8a6f58'];
+            var monthlyData = monthlyJsonEl ? JSON.parse(monthlyJsonEl.textContent || '[]') : [];
+            var quarterlyData = quarterlyJsonEl ? JSON.parse(quarterlyJsonEl.textContent || '{}') : {};
+            var selectedItemId = null;
+
+            function escapeHtml(text) {
+                var div = document.createElement('div');
+                div.textContent = text == null ? '' : String(text);
+                return div.innerHTML;
+            }
+
+            function formatMoney(value) {
+                return Number(value || 0).toLocaleString('vi-VN') + ' đ';
+            }
+
+            function formatNumber(value) {
+                return Number(value || 0).toLocaleString('vi-VN');
+            }
+
+            function formatCompactMoney(value) {
+                var num = Number(value || 0);
+                var abs = Math.abs(num);
+                if (abs >= 1000000000) return (num / 1000000000).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tỷ';
+                if (abs >= 1000000) return (num / 1000000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr';
+                if (abs >= 1000) return (num / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' k';
+                return formatMoney(num);
+            }
+
+            function niceAxisMax(rawMax) {
+                if (rawMax <= 0) return 1000000;
+                var exp = Math.floor(Math.log10(rawMax));
+                var mag = Math.pow(10, exp);
+                var norm = rawMax / mag;
+                var niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 4 ? 4 : norm <= 5 ? 5 : norm <= 8 ? 8 : 10;
+                return niceNorm * mag;
+            }
+
+            // --- Panel 1: Monthly / Quarterly Revenue & Expense ---
+            var monthlyPeriodSelect = document.getElementById('monthly-period');
+            var monthlyYearSelect = document.getElementById('monthly-year');
+            var monthlyHintBox = document.getElementById('monthly-chart-hint');
+            var defaultMonthlyHint = monthlyHintBox ? monthlyHintBox.textContent.trim() : '';
+
+            function bindMonthlyRowHover() {
+                if (!monthlyHintBox) return;
+                document.querySelectorAll('#monthly-table-body tr').forEach(function (row) {
+                    row.addEventListener('mouseenter', function () {
+                        var cells = row.querySelectorAll('td');
+                        if (cells.length < 4) return;
+                        var label = cells[0].textContent.trim();
+                        var thu = cells[1].textContent.trim();
+                        var chi = cells[2].textContent.trim();
+                        var diff = cells[3].textContent.trim();
+                        var isNeg = diff.charAt(0) === '-';
+                        var diffColor = isNeg ? '#b84242' : '#23845b';
+                        monthlyHintBox.innerHTML =
+                            '<strong style="color:#28251f;">' + escapeHtml(label) + ':</strong> ' +
+                            'Thu <span style="color:#23845b;font-weight:700;">' + escapeHtml(thu) + '</span> &bull; ' +
+                            'Chi <span style="color:#b84242;font-weight:700;">' + escapeHtml(chi) + '</span> &bull; ' +
+                            'Chênh lệch <span style="color:' + diffColor + ';font-weight:700;">' + escapeHtml(diff) + '</span>';
+                    });
+                    row.addEventListener('mouseleave', function () {
+                        monthlyHintBox.textContent = defaultMonthlyHint;
+                    });
+                });
+            }
+
+            function renderMonthlySvgChart(rows) {
+                var svg = document.getElementById('monthly-svg-chart');
+                if (!svg) return;
+                var list = Array.isArray(rows) ? rows : [];
+                var maxVal = list.reduce(function (m, r) {
+                    return Math.max(m, Number(r.revenue || 0), Number(r.expenses || 0));
+                }, 0);
+                var yMax = niceAxisMax(maxVal);
+                var yTop = 20, yBottom = 220, height = yBottom - yTop;
+                var xStart = 60, xEnd = 489;
+                var count = Math.max(list.length, 1);
+
+                var gridMarkup = '<defs><linearGradient id="thuArea" x1="0" x2="0" y1="0" y2="1">' +
+                    '<stop offset="0%" stop-color="#23845b" stop-opacity="0.18"></stop>' +
+                    '<stop offset="100%" stop-color="#23845b" stop-opacity="0.0"></stop>' +
+                    '</linearGradient></defs>';
+
+                gridMarkup += '<g fill="#8e8981" font-size="10" font-family="DM Sans, Manrope, sans-serif">';
+                for (var step = 0; step <= 4; step++) {
+                    var ratio = step / 4;
+                    var yPos = yTop + height * (1 - ratio);
+                    var tickVal = yMax * ratio;
+                    var strokeColor = step === 0 ? '#e5dcd2' : '#efede9';
+                    var strokeWidth = step === 0 ? '1.5' : '1';
+                    var tickText = step === 0 ? '0 đ' : formatCompactMoney(tickVal);
+                    gridMarkup += '<line stroke="' + strokeColor + '" stroke-width="' + strokeWidth + '" x1="52" x2="500" y1="' + yPos + '" y2="' + yPos + '"></line>';
+                    gridMarkup += '<text text-anchor="end" x="46" y="' + (yPos + 4) + '">' + escapeHtml(tickText) + '</text>';
+                }
+                gridMarkup += '</g>';
+
+                if (list.length > 0) {
+                    var thuPoints = [];
+                    var chiPoints = [];
+                    var thuCircles = '';
+                    var chiCircles = '';
+                    var xLabels = '';
+
+                    list.forEach(function (item, idx) {
+                        var x = count === 1 ? (xStart + xEnd) / 2 : xStart + ((xEnd - xStart) * idx) / (count - 1);
+                        var rev = Math.max(0, Number(item.revenue || 0));
+                        var exp = Math.max(0, Number(item.expenses || 0));
+                        var yThu = yBottom - (rev / yMax) * height;
+                        var yChi = yBottom - (exp / yMax) * height;
+                        var fx = x.toFixed(1), fyThu = yThu.toFixed(1), fyChi = yChi.toFixed(1);
+
+                        thuPoints.push(fx + ',' + fyThu);
+                        chiPoints.push(fx + ',' + fyChi);
+
+                        var tipThu = escapeHtml(item.label + ' — Thu: ' + formatMoney(rev));
+                        var tipChi = escapeHtml(item.label + ' — Chi: ' + formatMoney(exp));
+                        thuCircles += '<circle cx="' + fx + '" cy="' + fyThu + '" r="3.8"><title>' + tipThu + '</title></circle>';
+                        chiCircles += '<circle cx="' + fx + '" cy="' + fyChi + '" r="3.2"><title>' + tipChi + '</title></circle>';
+                        xLabels += '<text x="' + fx + '" y="238">' + escapeHtml(item.shortLabel || '') + '</text>';
+                    });
+
+                    var firstX = count === 1 ? ((xStart + xEnd) / 2).toFixed(1) : xStart.toFixed(1);
+                    var lastX = count === 1 ? ((xStart + xEnd) / 2).toFixed(1) : xEnd.toFixed(1);
+                    var areaPoints = thuPoints.join(' ') + ' ' + lastX + ',' + yBottom + ' ' + firstX + ',' + yBottom;
+
+                    gridMarkup += '<polygon fill="url(#thuArea)" points="' + areaPoints + '"></polygon>';
+                    gridMarkup += '<polyline fill="none" points="' + thuPoints.join(' ') + '" stroke="#23845b" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></polyline>';
+                    gridMarkup += '<polyline fill="none" points="' + chiPoints.join(' ') + '" stroke="#b84242" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></polyline>';
+                    gridMarkup += '<g fill="#23845b" stroke="#ffffff" stroke-width="1.5">' + thuCircles + '</g>';
+                    gridMarkup += '<g fill="#b84242" stroke="#ffffff" stroke-width="1.5">' + chiCircles + '</g>';
+                    gridMarkup += '<g font-size="10" font-weight="600" fill="#4d3528" font-family="DM Sans, Manrope, sans-serif" text-anchor="middle">' + xLabels + '</g>';
+                }
+
+                svg.innerHTML = gridMarkup;
+            }
+
+            function renderMonthlySection(rows, year, period) {
+                var tbody = document.getElementById('monthly-table-body');
+                var tfoot = document.getElementById('monthly-table-foot');
+                var titleEl = document.getElementById('monthly-panel-title');
+                var tableHeading = document.getElementById('monthly-table-heading');
+                var periodCol = document.getElementById('monthly-period-col');
+                var chartEyebrow = document.getElementById('monthly-chart-eyebrow');
+                var chartHeading = document.getElementById('monthly-chart-heading');
+                var isQuarter = period === 'quarter';
+
+                if (titleEl) titleEl.textContent = isQuarter ? 'Thống kê thu chi tổng tiền hóa đơn theo quý' : 'Thống kê thu chi tổng tiền hóa đơn theo tháng';
+                if (tableHeading) tableHeading.textContent = (isQuarter ? 'Thu chi theo 4 quý năm ' : 'Thu chi theo 12 tháng năm ') + year;
+                if (periodCol) periodCol.textContent = isQuarter ? 'Quý' : 'Tháng';
+                if (chartEyebrow) chartEyebrow.textContent = 'XU HƯỚNG NĂM ' + year;
+                if (chartHeading) {
+                    var span = chartHeading.querySelector('span');
+                    if (span) span.textContent = isQuarter ? 'Biểu đồ đường Thu & Chi theo quý' : 'Biểu đồ đường Thu & Chi theo tháng';
+                }
+
+                var totalRev = 0, totalExp = 0;
+                if (tbody) {
+                    tbody.innerHTML = rows.map(function (row) {
+                        var rev = Number(row.revenue || 0);
+                        var exp = Number(row.expenses || 0);
+                        var diff = rev - exp;
+                        totalRev += rev;
+                        totalExp += exp;
+                        var diffClass = diff < 0 ? 'is-diff-neg' : 'is-diff-pos';
+                        return '<tr data-month="' + escapeHtml(row.shortLabel) + '">' +
+                            '<td style="font-weight:600;">' + escapeHtml(row.label) + '</td>' +
+                            '<td class="text-right tabular-nums">' + escapeHtml(formatMoney(rev)) + '</td>' +
+                            '<td class="text-right tabular-nums">' + escapeHtml(formatMoney(exp)) + '</td>' +
+                            '<td class="text-right tabular-nums ' + diffClass + '">' + escapeHtml(formatMoney(diff)) + '</td>' +
+                            '</tr>';
+                    }).join('');
+                }
+                if (tfoot) {
+                    var totalDiff = totalRev - totalExp;
+                    tfoot.innerHTML = '<tr>' +
+                        '<td>Tổng cộng</td>' +
+                        '<td class="text-right tabular-nums">' + escapeHtml(formatMoney(totalRev)) + '</td>' +
+                        '<td class="text-right tabular-nums">' + escapeHtml(formatMoney(totalExp)) + '</td>' +
+                        '<td class="text-right tabular-nums">' + escapeHtml(formatMoney(totalDiff)) + '</td>' +
+                        '</tr>';
+                }
+
+                bindMonthlyRowHover();
+                renderMonthlySvgChart(rows);
+            }
+
+            function loadMonthlyData() {
+                var year = monthlyYearSelect ? monthlyYearSelect.value : '@(Model.MonthlyPanelYear > 0 ? Model.MonthlyPanelYear : currentYear)';
+                var period = monthlyPeriodSelect ? monthlyPeriodSelect.value : 'month';
+                fetch('@Url.Action("RedesignMonthlyData", "Statistics", new { area = "Admin" })' + '?year=' + encodeURIComponent(year) + '&period=' + encodeURIComponent(period), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+                    .then(function (res) {
+                        monthlyData = res.rows || [];
+                        renderMonthlySection(monthlyData, res.year, res.period);
+                    })
+                    .catch(function (err) { console.error(err); });
+            }
+
+            if (monthlyPeriodSelect) monthlyPeriodSelect.addEventListener('change', loadMonthlyData);
+            if (monthlyYearSelect) monthlyYearSelect.addEventListener('change', loadMonthlyData);
+
+            renderMonthlySvgChart(monthlyData);
+            bindMonthlyRowHover();
+
+            // --- Panel 2: Quarterly / Monthly Product & Category Breakdown ---
+            var qTargetSelect = document.getElementById('quarterly-target');
+            var qPeriodSelect = document.getElementById('quarterly-period');
+            var qYearSelect = document.getElementById('quarterly-year');
+            var qZoomBtn = document.getElementById('quarterly-zoom-btn');
+            var qGrid = document.getElementById('quarterly-grid');
+            var qHintBox = document.getElementById('quarterly-chart-hint');
+            var defaultQHint = qHintBox ? qHintBox.textContent.trim() : '';
+
+            if (qZoomBtn && qGrid) {
+                qZoomBtn.addEventListener('click', function () {
+                    var zoomed = qGrid.classList.toggle('is-zoomed');
+                    qZoomBtn.textContent = zoomed ? 'Thu nhỏ' : 'Phóng to';
+                });
+            }
+
+            function toggleSelectedItem(itemId) {
+                selectedItemId = selectedItemId === itemId ? null : itemId;
+                syncQuarterlySelectionState();
+                renderQuarterlyBars(quarterlyData);
+            }
+
+            function syncQuarterlySelectionState() {
+                document.querySelectorAll('#quarterly-table-body tr[data-item-id]').forEach(function (tr) {
+                    var id = Number(tr.getAttribute('data-item-id'));
+                    tr.classList.toggle('is-selected-item', selectedItemId !== null && id === selectedItemId);
+                });
+            }
+
+            function bindQuarterlyRowClicks() {
+                document.querySelectorAll('#quarterly-table-body tr[data-item-id]').forEach(function (tr) {
+                    tr.addEventListener('click', function () {
+                        var id = Number(tr.getAttribute('data-item-id'));
+                        if (!isNaN(id)) toggleSelectedItem(id);
+                    });
+                });
+                syncQuarterlySelectionState();
+            }
+
+            function renderQuarterlyBars(data) {
+                var barsRoot = document.getElementById('quarterly-bars-root');
+                var legendRoot = document.getElementById('quarterly-legend-root');
+                if (!barsRoot) return;
+
+                var items = Array.isArray(data.items) ? data.items : [];
+                var periodKeys = Array.isArray(data.periodKeys) ? data.periodKeys : [1, 2, 3, 4];
+                var periodLabels = Array.isArray(data.periodLabels) ? data.periodLabels : ['Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'];
+                var periodTotals = data.periodRevenueTotals || {};
+
+                var chartItems = items.slice(0, 7);
+                if (selectedItemId !== null && !chartItems.some(function (it) { return it.id === selectedItemId; })) {
+                    var extra = items.find(function (it) { return it.id === selectedItemId; });
+                    if (extra) chartItems = [extra];
+                }
+
+                if (items.length === 0) {
+                    barsRoot.innerHTML = '<div style="text-align:center;padding:3rem 1rem;color:#8e8981;font-size:0.875rem;">Chưa có dữ liệu bán hàng trong năm ' + escapeHtml(data.year || '') + '.</div>';
+                    if (legendRoot) legendRoot.innerHTML = '';
+                    return;
+                }
+
+                var maxCellRev = 0;
+                chartItems.forEach(function (item) {
+                    if (selectedItemId !== null && item.id !== selectedItemId) return;
+                    periodKeys.forEach(function (k) {
+                        var c = item.cells && (item.cells[k] || item.cells[String(k)]);
+                        if (c && Number(c.revenue) > maxCellRev) maxCellRev = Number(c.revenue);
+                    });
+                });
+                if (maxCellRev <= 0) maxCellRev = 1;
+
+                var gridClass = 'stat-redesign-qbars-grid' + (data.period === 'month' ? ' is-monthly warm-scroll' : '');
+                var colsHtml = periodKeys.map(function (key, pIdx) {
+                    var pLabel = periodLabels[pIdx] || ('Kỳ ' + key);
+                    var pTotal = selectedItemId !== null
+                        ? chartItems.reduce(function (sum, it) {
+                            if (it.id !== selectedItemId) return sum;
+                            var c = it.cells && (it.cells[key] || it.cells[String(key)]);
+                            return sum + (c ? Number(c.revenue) : 0);
+                        }, 0)
+                        : Number(periodTotals[key] || periodTotals[String(key)] || 0);
+
+                    var barsHtml = chartItems.map(function (item, idx) {
+                        var cell = item.cells && (item.cells[key] || item.cells[String(key)]) || { revenue: 0, quantity: 0 };
+                        var rev = Number(cell.revenue || 0);
+                        var qty = Number(cell.quantity || 0);
+                        var pct = rev <= 0 ? 3 : Math.max(6, Math.round((rev / maxCellRev) * 96));
+                        var color = barPalette[idx % barPalette.length];
+                        var stateClass = selectedItemId === null ? '' : (item.id === selectedItemId ? ' is-focused' : ' is-dimmed');
+                        var tip = item.name + ' · ' + pLabel + ': ' + formatMoney(rev) + ' (' + formatNumber(qty) + ' ly)';
+                        return '<div class="stat-redesign-bar' + stateClass + '"' +
+                            ' style="height:' + pct + '%;background-color:' + color + ';"' +
+                            ' data-item-id="' + item.id + '"' +
+                            ' data-detail="' + escapeHtml(tip) + '"' +
+                            ' title="' + escapeHtml(tip) + '"></div>';
+                    }).join('');
+
+                    return '<div class="stat-redesign-qcol">' +
+                        '<span class="stat-redesign-qtotal">' + escapeHtml(pTotal > 0 ? formatCompactMoney(pTotal) : '0 đ') + '</span>' +
+                        '<div class="stat-redesign-qwell">' + barsHtml + '</div>' +
+                        '<span class="stat-redesign-qlabel">' + escapeHtml(pLabel) + '</span>' +
+                        '</div>';
+                }).join('');
+
+                barsRoot.innerHTML = '<div class="' + gridClass + '">' + colsHtml + '</div>';
+
+                if (legendRoot) {
+                    legendRoot.innerHTML = chartItems.map(function (item, idx) {
+                        var color = barPalette[idx % barPalette.length];
+                        var activeClass = selectedItemId === item.id ? ' is-active' : '';
+                        return '<button type="button" class="stat-redesign-qlegend-btn' + activeClass + '" data-item-id="' + item.id + '">' +
+                            '<span class="stat-redesign-qlegend-dot" style="background-color:' + color + ';"></span>' +
+                            '<span>' + escapeHtml(item.name) + '</span>' +
+                            '</button>';
+                    }).join('');
+
+                    legendRoot.querySelectorAll('.stat-redesign-qlegend-btn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            var id = Number(btn.getAttribute('data-item-id'));
+                            if (!isNaN(id)) toggleSelectedItem(id);
+                        });
+                    });
+                }
+
+                barsRoot.querySelectorAll('.stat-redesign-bar').forEach(function (bar) {
+                    bar.addEventListener('mouseenter', function () {
+                        if (qHintBox) qHintBox.innerHTML = '<strong>' + escapeHtml(bar.getAttribute('data-detail') || '') + '</strong>';
+                    });
+                    bar.addEventListener('mouseleave', function () {
+                        if (qHintBox) qHintBox.textContent = defaultQHint;
+                    });
+                    bar.addEventListener('click', function () {
+                        var id = Number(bar.getAttribute('data-item-id'));
+                        if (!isNaN(id)) toggleSelectedItem(id);
+                    });
+                });
+            }
+
+            function renderQuarterlySection(data) {
+                var isMonth = data.period === 'month';
+                var isCategory = data.target === 'category';
+                var targetText = isCategory ? 'danh mục' : 'sản phẩm';
+                var periodText = isMonth ? 'tháng' : 'quý';
+                var periodCountText = isMonth ? '12 tháng' : '4 quý';
+
+                var eyebrowEl = document.getElementById('quarterly-eyebrow');
+                var titleEl = document.getElementById('quarterly-title');
+                var tableHeading = document.getElementById('quarterly-table-heading');
+                var chartEyebrow = document.getElementById('quarterly-chart-eyebrow');
+                var chartHeading = document.getElementById('quarterly-chart-heading');
+
+                if (eyebrowEl) eyebrowEl.textContent = isMonth ? 'THỐNG KÊ THEO THÁNG' : 'THỐNG KÊ THEO QUÝ';
+                if (titleEl) titleEl.textContent = 'Tổng tiền hóa đơn theo ' + targetText + ' và ' + periodText;
+                if (tableHeading) tableHeading.textContent = 'Thống kê theo ' + periodCountText + ' năm ' + data.year;
+                if (chartEyebrow) chartEyebrow.textContent = 'NỔI BẬT NĂM ' + data.year;
+                if (chartHeading) {
+                    var span = chartHeading.querySelector('span:last-child');
+                    if (span) span.textContent = 'Top 7 ' + targetText + ' bán chạy qua ' + periodCountText;
+                }
+
+                var thead = document.getElementById('quarterly-table-head');
+                var tbody = document.getElementById('quarterly-table-body');
+                var tfoot = document.getElementById('quarterly-table-foot');
+                var keys = data.periodKeys || [];
+                var labels = data.periodLabels || [];
+                var items = data.items || [];
+                var totals = data.periodRevenueTotals || {};
+
+                if (thead) {
+                    thead.innerHTML = '<tr><th>' + (isCategory ? 'Danh mục' : 'Sản phẩm') + '</th>' +
+                        labels.map(function (l) { return '<th class="text-right is-qcol">' + escapeHtml(l) + '</th>'; }).join('') +
+                        '<th class="text-right is-diff-head">Tổng cộng</th></tr>';
+                }
+                if (tbody) {
+                    if (items.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="' + (keys.length + 2) + '" style="text-align:center;padding:2rem 1rem;color:#8e8981;">Chưa có dữ liệu hóa đơn hoàn thành trong năm ' + escapeHtml(data.year) + '.</td></tr>';
+                    } else {
+                        tbody.innerHTML = items.map(function (item) {
+                            var cellsHtml = keys.map(function (k) {
+                                var c = item.cells && (item.cells[k] || item.cells[String(k)]) || { revenue: 0, quantity: 0 };
+                                return '<td class="text-right tabular-nums is-qcol">' +
+                                    '<p class="stat-redesign-val">' + escapeHtml(formatNumber(c.revenue)) + '</p>' +
+                                    '<p class="stat-redesign-qty">' + escapeHtml(formatNumber(c.quantity)) + ' ly</p>' +
+                                    '</td>';
+                            }).join('');
+                            return '<tr class="is-clickable" data-item-id="' + item.id + '" data-item-name="' + escapeHtml(item.name) + '">' +
+                                '<td><p class="stat-redesign-prod-name">' + escapeHtml(item.name) + '</p>' +
+                                '<p class="stat-redesign-prod-code">' + escapeHtml(item.code) + '</p></td>' +
+                                cellsHtml +
+                                '<td class="text-right tabular-nums is-diff-pos">' +
+                                '<p class="stat-redesign-total-val">' + escapeHtml(formatNumber(item.totalRevenue)) + '</p>' +
+                                '<p class="stat-redesign-total-qty">' + escapeHtml(formatNumber(item.totalQuantity)) + ' ly</p>' +
+                                '</td></tr>';
+                        }).join('');
+                    }
+                }
+                if (tfoot) {
+                    tfoot.innerHTML = '<tr><td>Tổng cộng</td>' +
+                        keys.map(function (k) { return '<td class="text-right tabular-nums is-qcol">' + escapeHtml(formatNumber(totals[k] || totals[String(k)] || 0)) + '</td>'; }).join('') +
+                        '<td class="text-right tabular-nums">' + escapeHtml(formatNumber(data.grandTotalRevenue || 0)) + '</td></tr>';
+                }
+
+                bindQuarterlyRowClicks();
+                renderQuarterlyBars(data);
+            }
+
+            function loadQuarterlyData() {
+                var year = qYearSelect ? qYearSelect.value : '@(Model.MonthlyPanelYear > 0 ? Model.MonthlyPanelYear : currentYear)';
+                var target = qTargetSelect ? qTargetSelect.value : 'product';
+                var period = qPeriodSelect ? qPeriodSelect.value : 'quarter';
+                selectedItemId = null;
+                fetch('@Url.Action("RedesignBreakdownData", "Statistics", new { area = "Admin" })' +
+                    '?year=' + encodeURIComponent(year) +
+                    '&target=' + encodeURIComponent(target) +
+                    '&period=' + encodeURIComponent(period), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+                    .then(function (res) {
+                        quarterlyData = res || {};
+                        renderQuarterlySection(quarterlyData);
+                    })
+                    .catch(function (err) { console.error(err); });
+            }
+
+            if (qTargetSelect) qTargetSelect.addEventListener('change', loadQuarterlyData);
+            if (qPeriodSelect) qPeriodSelect.addEventListener('change', loadQuarterlyData);
+            if (qYearSelect) qYearSelect.addEventListener('change', loadQuarterlyData);
+
+            bindQuarterlyRowClicks();
+            renderQuarterlyBars(quarterlyData);
+
+            // --- DateRangeFilterBar ("Xem" button) ---
+            var dateFromInput = document.getElementById('date-from');
+            var dateToInput = document.getElementById('date-to');
+            var dateViewBtn = document.getElementById('date-range-view-btn');
+            var dailyDrawer = document.getElementById('daily-breakdown-drawer');
+
+            function renderDailyDrawer(res) {
+                if (!dailyDrawer) return;
+                var days = Array.isArray(res.days) ? res.days : [];
+                var rowsHtml = days.length === 0
+                    ? '<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:#8e8981;">Không có phát sinh hóa đơn hoặc phiếu nhập trong khoảng ngày này.</td></tr>'
+                    : days.map(function (d) {
+                        var diff = Number(d.difference || 0);
+                        var diffClass = diff < 0 ? 'is-diff-neg' : 'is-diff-pos';
+                        return '<tr>' +
+                            '<td style="font-weight:600;">' + escapeHtml(d.dateLabel) + '</td>' +
+                            '<td class="text-right tabular-nums">' + escapeHtml(formatNumber(d.invoiceCount)) + '</td>' +
+                            '<td class="text-right tabular-nums">' + escapeHtml(formatMoney(d.revenue)) + '</td>' +
+                            '<td class="text-right tabular-nums">' + escapeHtml(formatMoney(d.expenses)) + '</td>' +
+                            '<td class="text-right tabular-nums ' + diffClass + '">' + escapeHtml(formatMoney(diff)) + '</td>' +
+                            '</tr>';
+                    }).join('');
+
+                dailyDrawer.innerHTML =
+                    '<div class="stat-redesign-table-head">' +
+                    '<h3>Chi tiết từng ngày (' + escapeHtml(res.fromDate) + ' – ' + escapeHtml(res.toDate) + ')</h3>' +
+                    '<button type="button" class="stat-redesign-zoom-btn" id="close-daily-drawer-btn">Ẩn</button>' +
+                    '</div>' +
+                    '<div class="stat-redesign-daily-kpis">' +
+                    '<div class="stat-redesign-daily-kpi"><span>Số hóa đơn</span><strong>' + escapeHtml(formatNumber(res.totalInvoices)) + ' đơn</strong></div>' +
+                    '<div class="stat-redesign-daily-kpi"><span>Tổng thu</span><strong style="color:#23845b;">' + escapeHtml(formatMoney(res.totalRevenue)) + '</strong></div>' +
+                    '<div class="stat-redesign-daily-kpi"><span>Tổng chi</span><strong style="color:#b84242;">' + escapeHtml(formatMoney(res.totalExpenses)) + '</strong></div>' +
+                    '<div class="stat-redesign-daily-kpi"><span>Chênh lệch</span><strong>' + escapeHtml(formatMoney(res.totalDifference)) + '</strong></div>' +
+                    '</div>' +
+                    '<div class="stat-redesign-table-frame"><div class="warm-scroll" style="max-height:320px;">' +
+                    '<table class="stat-redesign-table"><thead><tr><th>Ngày</th><th class="text-right">Số hóa đơn</th><th class="text-right">Tổng thu</th><th class="text-right">Tổng chi</th><th class="text-right is-diff-head">Chênh lệch</th></tr></thead>' +
+                    '<tbody>' + rowsHtml + '</tbody></table></div></div>';
+
+                dailyDrawer.hidden = false;
+                var closeBtn = document.getElementById('close-daily-drawer-btn');
+                if (closeBtn) closeBtn.addEventListener('click', function () { dailyDrawer.hidden = true; });
+            }
+
+            if (dateViewBtn && dateFromInput && dateToInput && dailyDrawer) {
+                dateViewBtn.addEventListener('click', function () {
+                    var fromVal = dateFromInput.value;
+                    var toVal = dateToInput.value;
+                    if (!fromVal || !toVal || fromVal > toVal) {
+                        dailyDrawer.innerHTML = '<div style="color:#b84242;font-weight:600;font-size:0.875rem;">Vui lòng chọn khoảng Từ ngày ≤ Đến ngày hợp lệ.</div>';
+                        dailyDrawer.hidden = false;
+                        return;
+                    }
+                    dateViewBtn.disabled = true;
+                    fetch('@Url.Action("RedesignDailyData", "Statistics", new { area = "Admin" })' +
+                        '?fromDate=' + encodeURIComponent(fromVal) + '&toDate=' + encodeURIComponent(toVal), {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    })
+                        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+                        .then(renderDailyDrawer)
+                        .catch(function (err) {
+                            console.error(err);
+                            dailyDrawer.innerHTML = '<div style="color:#b84242;font-weight:600;font-size:0.875rem;">Không tải được dữ liệu theo ngày. Vui lòng thử lại.</div>';
+                            dailyDrawer.hidden = false;
+                        })
+                        .finally(function () { dateViewBtn.disabled = false; });
+                });
+            }
+        })();
     </script>
 }

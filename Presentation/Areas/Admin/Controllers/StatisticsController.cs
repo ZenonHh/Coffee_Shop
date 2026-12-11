@@ -141,7 +141,7 @@ public class StatisticsController : Controller
 
         if (tab == "finance")
         {
-            await PopulateFinancialStatisticsAsync(model, financeYear);
+            await PopulateFinancialStatisticsAsync(model, financeYear, year.HasValue);
             ViewData["Title"] = "Thống kê";
             return View(model);
         }
@@ -478,7 +478,66 @@ public class StatisticsController : Controller
             .ToList();
     }
 
-    private async Task PopulateFinancialStatisticsAsync(CrmStatisticsViewModel model, int year)
+    [HttpGet("RedesignMonthlyData")]
+    public async Task<IActionResult> RedesignMonthlyData(int? year = null, string period = "month")
+    {
+        if (User.IsInRole("CRM"))
+            return Forbid();
+
+        var availableYears = await GetAvailableFinanceYearsAsync();
+        var targetYear = year.HasValue && availableYears.Contains(year.Value)
+            ? year.Value
+            : availableYears.FirstOrDefault(DateTime.Today.Year);
+        var normalizedPeriod = string.Equals(period, "quarter", StringComparison.OrdinalIgnoreCase)
+            ? "quarter"
+            : "month";
+
+        var rows = await BuildRedesignFinanceRowsAsync(targetYear, normalizedPeriod);
+        return Json(new
+        {
+            year = targetYear,
+            period = normalizedPeriod,
+            rows
+        });
+    }
+
+    [HttpGet("RedesignBreakdownData")]
+    public async Task<IActionResult> RedesignBreakdownData(int? year = null, string target = "product", string period = "quarter")
+    {
+        if (User.IsInRole("CRM"))
+            return Forbid();
+
+        var availableYears = await GetAvailableFinanceYearsAsync();
+        var targetYear = year.HasValue && availableYears.Contains(year.Value)
+            ? year.Value
+            : availableYears.FirstOrDefault(DateTime.Today.Year);
+        var normalizedTarget = string.Equals(target, "category", StringComparison.OrdinalIgnoreCase)
+            ? "category"
+            : "product";
+        var normalizedPeriod = string.Equals(period, "month", StringComparison.OrdinalIgnoreCase)
+            ? "month"
+            : "quarter";
+
+        var result = await BuildRedesignBreakdownAsync(targetYear, normalizedTarget, normalizedPeriod);
+        return Json(result);
+    }
+
+    [HttpGet("RedesignDailyData")]
+    public async Task<IActionResult> RedesignDailyData(DateTime? fromDate = null, DateTime? toDate = null)
+    {
+        if (User.IsInRole("CRM"))
+            return Forbid();
+
+        var start = (fromDate ?? DateTime.Today.AddDays(-29)).Date;
+        var end = (toDate ?? DateTime.Today).Date;
+        if (start > end)
+            return BadRequest("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.");
+
+        var result = await BuildDailyBreakdownAsync(start, end);
+        return Json(result);
+    }
+
+    private async Task PopulateFinancialStatisticsAsync(CrmStatisticsViewModel model, int year, bool yearSpecified = true)
     {
         var isCustomRange = model.Period == "custom";
         var isYearComparison = !isCustomRange && model.FinancePeriod == "year";
@@ -989,5 +1048,252 @@ public class StatisticsController : Controller
                         : product.RevenueByPeriod.GetValueOrDefault(period)
                 }))
             .ToList();
+
+        var availableYears = await GetAvailableFinanceYearsAsync();
+        model.AvailableFinanceYears = availableYears;
+        var panelYear = yearSpecified
+            ? year
+            : await ResolveDefaultPanelYearAsync(year, availableYears);
+        model.MonthlyPanelYear = panelYear;
+        model.MonthlyPanelPeriod = "month";
+        model.MonthlyPanelRows = await BuildRedesignFinanceRowsAsync(panelYear, "month");
+        model.QuarterlyBreakdown = await BuildRedesignBreakdownAsync(panelYear, "product", "quarter");
+    }
+
+    private async Task<List<int>> GetAvailableFinanceYearsAsync()
+    {
+        var completedStatuses = new[] { OrderStatuses.Completed, OrderStatuses.LegacyCompleted };
+        var orderYears = await _context.Orders.AsNoTracking()
+            .Where(order => completedStatuses.Contains(order.TrangThai))
+            .Select(order => order.NgayTao.Year)
+            .Distinct()
+            .ToListAsync();
+        var purchaseYears = await _context.Purchases.AsNoTracking()
+            .Where(purchase => purchase.TrangThai == "Đã duyệt" && (purchase.NgayDuyet.HasValue || purchase.NgayNhap.HasValue))
+            .Select(purchase => (purchase.NgayDuyet ?? purchase.NgayNhap)!.Value.Year)
+            .Distinct()
+            .ToListAsync();
+
+        return orderYears
+            .Concat(purchaseYears)
+            .Append(DateTime.Today.Year)
+            .Distinct()
+            .OrderByDescending(y => y)
+            .ToList();
+    }
+
+    private async Task<int> ResolveDefaultPanelYearAsync(int fallbackYear, List<int> availableYears)
+    {
+        var completedStatuses = new[] { OrderStatuses.Completed, OrderStatuses.LegacyCompleted };
+        var yearStart = new DateTime(fallbackYear, 1, 1);
+        var yearEnd = yearStart.AddYears(1);
+        var hasDataInFallback = await _context.Orders.AsNoTracking()
+            .AnyAsync(order => completedStatuses.Contains(order.TrangThai)
+                && order.NgayTao >= yearStart && order.NgayTao < yearEnd);
+        if (hasDataInFallback)
+            return fallbackYear;
+
+        var hasPurchasesInFallback = await _context.Purchases.AsNoTracking()
+            .AnyAsync(purchase => purchase.TrangThai == "Đã duyệt"
+                && (purchase.NgayDuyet ?? purchase.NgayNhap) >= yearStart
+                && (purchase.NgayDuyet ?? purchase.NgayNhap) < yearEnd);
+        if (hasPurchasesInFallback)
+            return fallbackYear;
+
+        var latestOrderYear = await _context.Orders.AsNoTracking()
+            .Where(order => completedStatuses.Contains(order.TrangThai))
+            .Select(order => (int?)order.NgayTao.Year)
+            .MaxAsync();
+        return latestOrderYear ?? availableYears.FirstOrDefault(fallbackYear);
+    }
+
+    private async Task<List<RedesignFinanceRowViewModel>> BuildRedesignFinanceRowsAsync(int targetYear, string period)
+    {
+        var completedStatuses = new[] { OrderStatuses.Completed, OrderStatuses.LegacyCompleted };
+        var yearStart = new DateTime(targetYear, 1, 1);
+        var yearEnd = yearStart.AddYears(1);
+
+        var monthlyRevenues = await _context.Orders.AsNoTracking()
+            .Where(order => completedStatuses.Contains(order.TrangThai)
+                && order.NgayTao >= yearStart && order.NgayTao < yearEnd)
+            .GroupBy(order => order.NgayTao.Month)
+            .Select(group => new { Month = group.Key, Amount = group.Sum(order => order.TongTien) })
+            .ToDictionaryAsync(item => item.Month, item => item.Amount);
+
+        var monthlyExpenses = await _context.Purchases.AsNoTracking()
+            .Where(purchase => purchase.TrangThai == "Đã duyệt"
+                && (purchase.NgayDuyet ?? purchase.NgayNhap) >= yearStart
+                && (purchase.NgayDuyet ?? purchase.NgayNhap) < yearEnd)
+            .GroupBy(purchase => (purchase.NgayDuyet ?? purchase.NgayNhap)!.Value.Month)
+            .Select(group => new { Month = group.Key, Amount = group.Sum(purchase => purchase.TongTien ?? 0m) })
+            .ToDictionaryAsync(item => item.Month, item => item.Amount);
+
+        if (period == "quarter")
+        {
+            return Enumerable.Range(1, 4)
+                .Select(quarter =>
+                {
+                    var startMonth = ((quarter - 1) * 3) + 1;
+                    var revenue = Enumerable.Range(startMonth, 3).Sum(month => monthlyRevenues.GetValueOrDefault(month));
+                    var expenses = Enumerable.Range(startMonth, 3).Sum(month => monthlyExpenses.GetValueOrDefault(month));
+                    return new RedesignFinanceRowViewModel
+                    {
+                        Label = $"Quý {quarter:00}/{targetYear}",
+                        ShortLabel = $"Q{quarter}",
+                        Revenue = revenue,
+                        Expenses = expenses
+                    };
+                })
+                .ToList();
+        }
+
+        return Enumerable.Range(1, 12)
+            .Select(month => new RedesignFinanceRowViewModel
+            {
+                Label = $"Tháng {month:00}/{targetYear}",
+                ShortLabel = $"T{month}",
+                Revenue = monthlyRevenues.GetValueOrDefault(month),
+                Expenses = monthlyExpenses.GetValueOrDefault(month)
+            })
+            .ToList();
+    }
+
+    private async Task<RedesignBreakdownResultViewModel> BuildRedesignBreakdownAsync(int targetYear, string target, string period)
+    {
+        var completedStatuses = new[] { OrderStatuses.Completed, OrderStatuses.LegacyCompleted };
+        var yearStart = new DateTime(targetYear, 1, 1);
+        var yearEnd = yearStart.AddYears(1);
+        var isMonth = period == "month";
+        var isCategory = target == "category";
+
+        var periodKeys = isMonth
+            ? Enumerable.Range(1, 12).ToList()
+            : Enumerable.Range(1, 4).ToList();
+        var periodLabels = isMonth
+            ? Enumerable.Range(1, 12).Select(m => $"T{m}").ToList()
+            : Enumerable.Range(1, 4).Select(q => $"Quý {q}").ToList();
+
+        var rawSales = await _context.OrderDetails.AsNoTracking()
+            .Where(detail => detail.Order != null
+                && completedStatuses.Contains(detail.Order.TrangThai)
+                && detail.Order.NgayTao >= yearStart
+                && detail.Order.NgayTao < yearEnd
+                && detail.Product != null)
+            .Select(detail => new
+            {
+                ProductId = detail.MaSP,
+                ProductName = detail.Product!.TenSP,
+                CategoryId = detail.Product!.MaLoaiSP,
+                CategoryName = detail.Product!.Category != null ? detail.Product.Category.TenLoaiSP : "Khác",
+                Period = isMonth ? detail.Order!.NgayTao.Month : ((detail.Order!.NgayTao.Month - 1) / 3) + 1,
+                detail.ThanhTien,
+                detail.SoLuong
+            })
+            .ToListAsync();
+
+        var groupedItems = rawSales
+            .GroupBy(item => new
+            {
+                Id = isCategory ? item.CategoryId : item.ProductId,
+                Code = isCategory ? $"DM{item.CategoryId:D3}" : $"SP{item.ProductId:D3}",
+                Name = isCategory ? item.CategoryName : item.ProductName
+            })
+            .Select(group =>
+            {
+                var cells = periodKeys.ToDictionary(
+                    key => key,
+                    key => new RedesignBreakdownCellViewModel
+                    {
+                        Revenue = group.Where(x => x.Period == key).Sum(x => x.ThanhTien),
+                        Quantity = group.Where(x => x.Period == key).Sum(x => x.SoLuong)
+                    });
+
+                return new RedesignBreakdownItemViewModel
+                {
+                    Id = group.Key.Id,
+                    Code = group.Key.Code,
+                    Name = group.Key.Name,
+                    Cells = cells,
+                    TotalRevenue = group.Sum(x => x.ThanhTien),
+                    TotalQuantity = group.Sum(x => x.SoLuong)
+                };
+            })
+            .OrderByDescending(item => item.TotalRevenue)
+            .ThenByDescending(item => item.TotalQuantity)
+            .ThenBy(item => item.Name)
+            .ToList();
+
+        var periodTotals = periodKeys.ToDictionary(
+            key => key,
+            key => groupedItems.Sum(item => item.Cells.GetValueOrDefault(key)?.Revenue ?? 0m));
+
+        return new RedesignBreakdownResultViewModel
+        {
+            Year = targetYear,
+            Target = target,
+            Period = period,
+            PeriodKeys = periodKeys,
+            PeriodLabels = periodLabels,
+            Items = groupedItems,
+            PeriodRevenueTotals = periodTotals,
+            GrandTotalRevenue = groupedItems.Sum(item => item.TotalRevenue),
+            GrandTotalQuantity = groupedItems.Sum(item => item.TotalQuantity)
+        };
+    }
+
+    private async Task<DailyFinanceBreakdownResultViewModel> BuildDailyBreakdownAsync(DateTime start, DateTime end)
+    {
+        var completedStatuses = new[] { OrderStatuses.Completed, OrderStatuses.LegacyCompleted };
+        var endExclusive = end.AddDays(1);
+
+        var dailyOrders = await _context.Orders.AsNoTracking()
+            .Where(order => completedStatuses.Contains(order.TrangThai)
+                && order.NgayTao >= start && order.NgayTao < endExclusive)
+            .GroupBy(order => order.NgayTao.Date)
+            .Select(group => new
+            {
+                Date = group.Key,
+                InvoiceCount = group.Count(),
+                Revenue = group.Sum(order => order.TongTien)
+            })
+            .ToDictionaryAsync(item => item.Date);
+
+        var dailyPurchases = await _context.Purchases.AsNoTracking()
+            .Where(purchase => purchase.TrangThai == "Đã duyệt"
+                && (purchase.NgayDuyet ?? purchase.NgayNhap) >= start
+                && (purchase.NgayDuyet ?? purchase.NgayNhap) < endExclusive)
+            .GroupBy(purchase => (purchase.NgayDuyet ?? purchase.NgayNhap)!.Value.Date)
+            .Select(group => new
+            {
+                Date = group.Key,
+                Expenses = group.Sum(purchase => purchase.TongTien ?? 0m)
+            })
+            .ToDictionaryAsync(item => item.Date, item => item.Expenses);
+
+        var activeDates = dailyOrders.Keys
+            .Concat(dailyPurchases.Keys)
+            .Distinct()
+            .OrderByDescending(date => date)
+            .ToList();
+
+        var days = activeDates
+            .Select(date => new DailyFinanceBreakdownRowViewModel
+            {
+                DateLabel = date.ToString("dd/MM/yyyy"),
+                InvoiceCount = dailyOrders.TryGetValue(date, out var ord) ? ord.InvoiceCount : 0,
+                Revenue = dailyOrders.TryGetValue(date, out var ordRev) ? ordRev.Revenue : 0m,
+                Expenses = dailyPurchases.GetValueOrDefault(date)
+            })
+            .ToList();
+
+        return new DailyFinanceBreakdownResultViewModel
+        {
+            FromDate = start.ToString("dd/MM/yyyy"),
+            ToDate = end.ToString("dd/MM/yyyy"),
+            TotalInvoices = days.Sum(day => day.InvoiceCount),
+            TotalRevenue = days.Sum(day => day.Revenue),
+            TotalExpenses = days.Sum(day => day.Expenses),
+            Days = days
+        };
     }
 }
