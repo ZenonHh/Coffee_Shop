@@ -1,7 +1,42 @@
 @model CoffeeShop.Business.ViewModels.CustomerManagementViewModel
 @{
     ViewData["Title"] = "Khách hàng";
+    ViewData["ShowPageSize"] = true;
 }
+
+<style>
+    .customer-page-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 10px;
+    }
+    .customer-filter-form .customer-filter-select {
+        flex: 1 1 140px;
+        min-width: 125px;
+    }
+    .customer-filter-form .customer-filter-reset {
+        flex: 0 0 auto;
+        min-height: 38px;
+        white-space: nowrap;
+    }
+    .customer-icon-actions {
+        flex-wrap: nowrap !important;
+        min-width: 0 !important;
+    }
+    .customer-icon-actions .customer-icon-action {
+        width: 32px;
+        height: 32px;
+        min-height: 32px !important;
+        padding: 0 !important;
+        border-radius: 8px !important;
+    }
+</style>
+
+<div class="customer-page-actions">
+    <button type="button" class="button button-primary btn-add js-create-customer" data-url="@Url.Action("Create", "KhachHang", new { area = "Admin" })">
+        + Thêm khách hàng
+    </button>
+</div>
 
 <section class="panel table-panel">
     <div class="panel-heading table-card-header customer-list-heading">
@@ -9,53 +44,41 @@
             <h2>Danh sách khách hàng</h2>
             <p>Tổng cộng @Model.CustomerAccountCount khách hàng; @Model.ActiveCustomerCount đang hoạt động, @Model.LockedCustomerCount đã khóa.</p>
         </div>
-        <button type="button" class="button button-primary btn-add js-create-customer" data-url="@Url.Action("Create", "KhachHang", new { area = "Admin" })">
-            + Thêm khách hàng
-        </button>
     </div>
     <form asp-area="Admin" asp-controller="KhachHang" asp-action="Index" method="get" class="customer-filter-form" role="search">
         <div class="customer-filter-search">
-                <input type="search" name="search" value="@Model.Search" class="form-control account-search"
-                       placeholder="Tìm tên, tài khoản, email, số điện thoại..." aria-label="Tìm khách hàng" />
+            <input type="search" name="search" value="@Model.Search" class="form-control account-search"
+                   placeholder="Tìm tên, tài khoản, email, số điện thoại..." aria-label="Tìm khách hàng" />
         </div>
-        <label>Trạng thái
-            <select name="status" class="form-control">
-                <option value="all" selected="@(Model.Status == "all")">Tất cả</option>
-                <option value="active" selected="@(Model.Status == "active")">Hoạt động</option>
-                <option value="locked" selected="@(Model.Status == "locked")">Đã khóa</option>
-            </select>
-        </label>
-        <label>Hạng thẻ
-            <select name="tier" class="form-control">
-                <option value="">Tất cả</option>
-                @foreach (var tier in new[] { "Đồng", "Bạc", "Vàng", "Kim Cương" })
-                {
-                    <option value="@tier" selected="@(Model.Tier == tier)">@tier</option>
-                }
-            </select>
-        </label>
-        <label>Nhóm tuổi
-            <select name="ageGroup" class="form-control">
-                <option value="">Tất cả</option>
-                <option value="under18" selected="@(Model.AgeGroup == "under18")">Dưới 18</option>
-                <option value="18-24" selected="@(Model.AgeGroup == "18-24")">18–24</option>
-                <option value="25-34" selected="@(Model.AgeGroup == "25-34")">25–34</option>
-                <option value="35-44" selected="@(Model.AgeGroup == "35-44")">35–44</option>
-                <option value="45plus" selected="@(Model.AgeGroup == "45plus")">45 trở lên</option>
-                <option value="missing" selected="@(Model.AgeGroup == "missing")">Chưa khai báo</option>
-            </select>
-        </label>
-        <label>Sở thích
-            <select name="interest" class="form-control">
-                <option value="">Tất cả</option>
-                @foreach (var item in Model.InterestOptions)
-                {
-                    <option value="@item" selected="@(Model.Interest == item)">@item</option>
-                }
-            </select>
-        </label>
-        <button type="submit" class="button button-primary">Lọc</button>
-        <a asp-action="Index" class="button button-outline">Xóa lọc</a>
+        <select name="status" class="form-control customer-filter-select" aria-label="Lọc theo trạng thái" onchange="this.form.submit()">
+            <option value="all" selected="@(Model.Status == "all")">Trạng thái: Tất cả</option>
+            <option value="active" selected="@(Model.Status == "active")">Trạng thái: Hoạt động</option>
+            <option value="locked" selected="@(Model.Status == "locked")">Trạng thái: Đã khóa</option>
+        </select>
+        <select name="tier" class="form-control customer-filter-select" aria-label="Lọc theo hạng thẻ" onchange="this.form.submit()">
+            <option value="">Hạng thẻ: Tất cả</option>
+            @foreach (var tier in new[] { "Đồng", "Bạc", "Vàng", "Kim Cương" })
+            {
+                <option value="@tier" selected="@(Model.Tier == tier)">Hạng thẻ: @tier</option>
+            }
+        </select>
+        <select name="ageGroup" class="form-control customer-filter-select" aria-label="Lọc theo nhóm tuổi" onchange="this.form.submit()">
+            <option value="">Nhóm tuổi: Tất cả</option>
+            <option value="under18" selected="@(Model.AgeGroup == "under18")">Nhóm tuổi: Dưới 18</option>
+            <option value="18-24" selected="@(Model.AgeGroup == "18-24")">Nhóm tuổi: 18–24</option>
+            <option value="25-34" selected="@(Model.AgeGroup == "25-34")">Nhóm tuổi: 25–34</option>
+            <option value="35-44" selected="@(Model.AgeGroup == "35-44")">Nhóm tuổi: 35–44</option>
+            <option value="45plus" selected="@(Model.AgeGroup == "45plus")">Nhóm tuổi: 45 trở lên</option>
+            <option value="missing" selected="@(Model.AgeGroup == "missing")">Nhóm tuổi: Chưa khai báo</option>
+        </select>
+        <select name="interest" class="form-control customer-filter-select" aria-label="Lọc theo sở thích" onchange="this.form.submit()">
+            <option value="">Sở thích: Tất cả</option>
+            @foreach (var item in Model.InterestOptions)
+            {
+                <option value="@item" selected="@(Model.Interest == item)">Sở thích: @item</option>
+            }
+        </select>
+        <a asp-action="Index" class="button button-outline customer-filter-reset">Xóa lọc</a>
     </form>
 
     <div class="table-scroll">
@@ -101,21 +124,29 @@
                             </span>
                         </td>
                         <td>
-                            <div class="table-actions account-actions">
-                                <button type="button" class="button button-small button-outline js-edit-customer"
-                                        data-url="@Url.Action("Edit", "KhachHang", new { area = "Admin", id = customer.MaKH })">Sửa</button>
+                            <div class="table-actions account-actions customer-icon-actions">
+                                <button type="button" class="button button-small button-outline customer-icon-action js-edit-customer"
+                                        data-url="@Url.Action("Edit", "KhachHang", new { area = "Admin", id = customer.MaKH })"
+                                        title="Sửa khách hàng" aria-label="Sửa khách hàng">
+                                    <i class="fas fa-pen" aria-hidden="true"></i>
+                                </button>
                                 <form asp-area="Admin" asp-controller="KhachHang" asp-action="ToggleStatus" method="post"
                                       onsubmit="return confirm('Bạn có chắc muốn đổi trạng thái tài khoản khách hàng @customer.HoTen?');">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="id" value="@customer.MaKH" />
-                                    <button class="button button-small @(customer.TrangThai ? "button-outline text-danger" : "button-primary")" type="submit">
-                                        @(customer.TrangThai ? "Khóa" : "Mở khóa")
+                                    <button class="button button-small customer-icon-action @(customer.TrangThai ? "button-outline text-danger" : "button-primary")"
+                                            type="submit" title="@(customer.TrangThai ? "Khóa khách hàng" : "Mở khóa khách hàng")"
+                                            aria-label="@(customer.TrangThai ? "Khóa khách hàng" : "Mở khóa khách hàng")">
+                                        <i class="fas @(customer.TrangThai ? "fa-lock" : "fa-unlock")" aria-hidden="true"></i>
                                     </button>
                                 </form>
                                 <form asp-area="Admin" asp-controller="KhachHang" asp-action="Delete" asp-route-id="@customer.MaKH" method="post"
                                       onsubmit="return confirm('Xóa khách hàng @customer.HoTen? Chỉ khách hàng chưa có lịch sử mới được xóa.');">
                                     @Html.AntiForgeryToken()
-                                    <button class="button button-small button-outline text-danger" type="submit">Xóa</button>
+                                    <button class="button button-small button-outline text-danger customer-icon-action"
+                                            type="submit" title="Xóa khách hàng" aria-label="Xóa khách hàng">
+                                        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                                    </button>
                                 </form>
                             </div>
                         </td>
@@ -139,6 +170,18 @@
         (function () {
             const modal = $("#customerModal");
             const detailsModal = $("#customerDetailsModal");
+            const filterForm = document.querySelector(".customer-filter-form");
+            const filterSearch = filterForm ? filterForm.querySelector('input[name="search"]') : null;
+            let filterTimer;
+
+            if (filterSearch) {
+                filterSearch.addEventListener("input", function () {
+                    window.clearTimeout(filterTimer);
+                    filterTimer = window.setTimeout(function () {
+                        filterForm.submit();
+                    }, 450);
+                });
+            }
 
             async function loadCustomerForm(url) {
                 const response = await fetch(url, {

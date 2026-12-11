@@ -19,29 +19,51 @@
             Hiển thị @((currentPage - 1) * Model.PageSize + 1)–@Math.Min(currentPage * Model.PageSize, Model.TotalCount)
             trên @Model.TotalCount mục
         </small>
-        @if (totalPages > 1)
-        {
-            <ul class="pagination pagination-sm mb-2">
-                @{
-                    routeValues[Model.PageParameter] = Math.Max(1, currentPage - 1);
-                }
-                <li class="page-item @(currentPage == 1 ? "disabled" : "")">
-                    <a class="page-link" asp-all-route-data="@(routeValues.ToDictionary(pair => pair.Key, pair => pair.Value?.ToString() ?? string.Empty))" aria-label="Trang trước">‹</a>
-                </li>
-                @for (var pageNumber = firstPage; pageNumber <= lastPage; pageNumber++)
-                {
-                    routeValues[Model.PageParameter] = pageNumber;
-                    <li class="page-item @(pageNumber == currentPage ? "active" : "")">
-                        <a class="page-link" asp-all-route-data="@(routeValues.ToDictionary(pair => pair.Key, pair => pair.Value?.ToString() ?? string.Empty))">@pageNumber</a>
+        <div class="d-flex align-items-center gap-2 mb-2">
+            @if (ViewData["ShowPageSize"] as bool? == true)
+            {
+                <form method="get" class="d-flex align-items-center gap-1">
+                    @foreach (var pair in ViewContext.HttpContext.Request.Query)
+                    {
+                        if (!string.Equals(pair.Key, "pageSize", StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(pair.Key, Model.PageParameter, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <input type="hidden" name="@pair.Key" value="@pair.Value.ToString()" />
+                        }
+                    }
+                    <label for="customerPageSize" class="text-muted mb-0">Mỗi trang</label>
+                    <select id="customerPageSize" name="pageSize" class="form-control form-control-sm" style="width:auto;" onchange="this.form.submit()">
+                        @foreach (var size in new[] { 10, 20, 50 })
+                        {
+                            <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+                        }
+                    </select>
+                </form>
+            }
+            @if (totalPages > 1)
+            {
+                <ul class="pagination pagination-sm mb-0">
+                    @{
+                        routeValues[Model.PageParameter] = Math.Max(1, currentPage - 1);
+                    }
+                    <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" asp-all-route-data="@(routeValues.ToDictionary(pair => pair.Key, pair => pair.Value?.ToString() ?? string.Empty))" aria-label="Trang trước">‹</a>
                     </li>
-                }
-                @{
-                    routeValues[Model.PageParameter] = Math.Min(totalPages, currentPage + 1);
-                }
-                <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
-                    <a class="page-link" asp-all-route-data="@(routeValues.ToDictionary(pair => pair.Key, pair => pair.Value?.ToString() ?? string.Empty))" aria-label="Trang sau">›</a>
-                </li>
-            </ul>
-        }
+                    @for (var pageNumber = firstPage; pageNumber <= lastPage; pageNumber++)
+                    {
+                        routeValues[Model.PageParameter] = pageNumber;
+                        <li class="page-item @(pageNumber == currentPage ? "active" : "")">
+                            <a class="page-link" asp-all-route-data="@(routeValues.ToDictionary(pair => pair.Key, pair => pair.Value?.ToString() ?? string.Empty))">@pageNumber</a>
+                        </li>
+                    }
+                    @{
+                        routeValues[Model.PageParameter] = Math.Min(totalPages, currentPage + 1);
+                    }
+                    <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                        <a class="page-link" asp-all-route-data="@(routeValues.ToDictionary(pair => pair.Key, pair => pair.Value?.ToString() ?? string.Empty))" aria-label="Trang sau">›</a>
+                    </li>
+                </ul>
+            }
+        </div>
     </nav>
 }

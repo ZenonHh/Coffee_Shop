@@ -6,7 +6,7 @@
     var statusHistory = selectedOrder?.StatusHistory ?? new();
     var cancelledHistory = statusHistory.LastOrDefault(history => history.TrangThai == "Đã hủy");
     var now = DateTime.Now;
-    var overdueThreshold = TimeSpan.FromMinutes(30);
+    var overdueThreshold = TimeSpan.FromDays(1);
     var defaultOldestFirst = Model.SelectedStatus is "Chờ xác nhận" or "Đã xác nhận" or "Đang giao";
     var updatedOrderId = TempData["UpdatedOrderId"] is int updatedId ? updatedId : (int?)null;
     var statusSteps = new[] { "Chờ xác nhận", "Đã xác nhận", "Đang giao", "Hoàn thành" };
@@ -60,7 +60,9 @@
     string WaitingDurationClass(DateTime enteredAt)
     {
         var elapsed = now - enteredAt;
-        return elapsed >= overdueThreshold ? "is-overdue" : string.Empty;
+        if (elapsed >= overdueThreshold) return "is-overdue";
+        if (elapsed >= TimeSpan.FromMinutes(30)) return "is-warning";
+        return string.Empty;
     }
     string PhoneLink(string phone) => $"tel:{new string(phone.Where(character => char.IsDigit(character) || character == '+').ToArray())}";
     string PaginationUrl(int requestedPage) => Url.Action("Index", new
@@ -91,7 +93,7 @@
         display: flex;
         align-items: center;
         gap: 8px;
-        margin-bottom: 8px;
+        margin-bottom: 10px;
     }
     .order-status-group {
         display: inline-flex;
@@ -153,18 +155,36 @@
         color: #a7a29b;
     }
     .order-filter-toolbar {
-        margin: 0 0 16px;
+        margin: 0 0 14px;
     }
     .order-filter-form {
         display: flex;
-        align-items: flex-end;
+        align-items: center;
         flex-wrap: nowrap;
         gap: 8px;
         margin: 0;
     }
     .order-filter-search {
+        position: relative;
         flex: 1 1 280px;
         min-width: 180px;
+    }
+    .order-filter-search-icon {
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #8e8981;
+        font-size: 12px;
+        pointer-events: none;
+    }
+    .order-filter-search input {
+        height: 36px;
+        padding-left: 30px;
+        border-radius: 8px;
+        border: 1px solid #ded7cf;
+        font-size: 13px;
+        background: #fff;
     }
     .order-filter-date {
         display: grid;
@@ -172,29 +192,31 @@
         gap: 4px;
     }
     .order-filter-date input {
-        flex: 0 0 130px;
-        width: 130px;
-        height: 32px;
+        flex: 0 0 140px;
+        width: 140px;
+        height: 36px;
         font-size: 13px;
+        border-radius: 8px;
+        border: 1px solid #ded7cf;
     }
     .order-detail-close {
         display: inline-grid;
-        width: 34px;
-        height: 34px;
-        flex: 0 0 34px;
+        width: 32px;
+        height: 32px;
+        flex: 0 0 32px;
         place-items: center;
-        border: 1px solid #e9e3dc;
-        border-radius: 6px;
+        border: 1px solid #e2dad0;
+        border-radius: 8px;
         background: #fff;
-        color: #62574e;
-        font-size: 21px;
+        color: #4d453e;
+        font-size: 14px;
         line-height: 1;
         text-decoration: none;
     }
     .order-detail-close:hover {
-        border-color: #cdb9a8;
-        background: #fbf8f5;
-        color: #4d3528;
+        border-color: #c8bcb0;
+        background: #f7f2ec;
+        color: #28251f;
         text-decoration: none;
     }
     .order-filter-date label {
@@ -206,7 +228,7 @@
     }
     .order-filter-controls {
         display: flex;
-        align-items: end;
+        align-items: center;
         flex: 0 0 auto;
         flex-wrap: nowrap;
         gap: 8px;
@@ -226,11 +248,14 @@
         display: flex;
         align-items: center;
         justify-content: flex-end;
-        height: 32px;
+        height: 36px;
         gap: 6px;
     }
-    .order-filter-reset {
-        font-size: 12px;
+    .order-filter-reset,
+    .order-filter-submit {
+        min-height: 36px;
+        height: 36px;
+        font-size: 13px;
     }
     .order-table-responsive {
         margin: 0;
@@ -242,28 +267,33 @@
     }
     .admin-table--orders th,
     .admin-table--orders td {
-        padding: 4px 8px !important;
+        padding: 10px 12px !important;
         vertical-align: middle !important;
-        font-size: 12.5px;
-        line-height: 1.2;
+        font-size: 13px;
+        line-height: 1.35;
         white-space: nowrap;
     }
     .admin-table--orders thead th {
         position: sticky;
         top: 0;
         z-index: 3;
-        background: #f5f1ec;
-        color: #62574e;
-        font-weight: 600;
+        background: #fbf8f4;
+        color: #6b6158;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        border-bottom: 1px solid #ebe3d9;
     }
     .admin-table--orders tbody tr.order-table-row {
-        height: clamp(40px, calc((100dvh - 360px) / 10), 52px);
+        height: auto;
+        border-bottom: 1px solid #f1ece5;
     }
     .admin-table--orders .order-total-column {
-        padding-right: 24px !important;
+        padding-right: 12px !important;
     }
     .admin-table--orders .order-status-column {
-        padding-left: 16px !important;
+        padding-left: 12px !important;
     }
     .order-table-row {
         cursor: pointer;
@@ -289,12 +319,12 @@
         100% { background-color: transparent; }
     }
     .order-table-code {
-        color: #b42318;
+        color: #4d3528;
         font-weight: 700;
         text-decoration: none !important;
     }
     .order-table-code:hover {
-        color: #8f1d14;
+        color: #2f2119;
     }
     .order-table-customer {
         display: block;
@@ -338,15 +368,24 @@
         font-size: 11px;
     }
     .order-wait-time {
-        display: block;
+        display: inline-flex;
         width: max-content;
-        margin-top: 2px;
-        color: #746f68;
-        font-size: 12px;
-        font-weight: 500;
+        margin-top: 4px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: #f4efe8;
+        color: #6b6158;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.45;
+    }
+    .order-wait-time.is-warning {
+        background: #fff5df;
+        color: #a56b11;
     }
     .order-wait-time.is-overdue {
-        color: #a33324;
+        background: #fbeceb;
+        color: #9c3d32;
         font-weight: 700;
     }
     .order-sort-arrow {
@@ -360,11 +399,10 @@
         top: 0;
         z-index: 9;
         margin: -16px -16px 0;
-        padding: 16px;
-        border-bottom: 1px solid #e9e3dc;
-        border-radius: 8px 8px 0 0;
-        background: rgba(255, 255, 255, .98);
-        box-shadow: 0 8px 12px -12px rgba(45, 35, 24, .45);
+        padding: 16px 16px 12px;
+        border-bottom: 1px solid #efe9e1;
+        border-radius: 11px 11px 0 0;
+        background: #fff;
     }
     .order-detail-heading {
         position: relative;
@@ -374,14 +412,15 @@
         gap: 12px;
     }
     .order-detail-heading h2 {
-        color: #302b26;
-        font-size: 17px;
+        color: #28251f;
+        font-size: 16px;
         font-weight: 700;
+        margin: 0;
     }
     .order-detail-heading p {
         margin-top: 3px;
-        color: #575149;
-        font-size: 13px;
+        color: #7a7067;
+        font-size: 12.5px;
         font-weight: 500;
     }
     .order-detail-actions {
@@ -1074,6 +1113,7 @@
             <div class="order-filter-search">
                 <div asp-validation-summary="ModelOnly" class="text-danger small"></div>
                 <label for="orderSearch" class="order-filter-visually-hidden">Tìm theo mã đơn, tên khách hoặc số điện thoại</label>
+                <i class="fas fa-search order-filter-search-icon" aria-hidden="true"></i>
                 <input id="orderSearch" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" placeholder="Tìm mã đơn, khách hàng, SĐT..." autocomplete="off" />
             </div>
             <div class="order-filter-controls">
@@ -1086,10 +1126,9 @@
                     <input id="orderToDate" name="toDate" type="text" value="@(Model.ToDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" placeholder="Đến ngày" aria-label="Đến ngày" autocomplete="off" />
                 </div>
                 <div class="order-filter-actions">
-                    <button type="submit" class="btn btn-sm btn-primary order-filter-submit">Lọc</button>
                     @if (!string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.FromDate.HasValue || Model.ToDate.HasValue || !string.IsNullOrWhiteSpace(Model.SelectedStatus))
                     {
-                        <a asp-action="Index" asp-route-pageSize="@Model.Pagination.PageSize" class="btn btn-sm btn-outline-secondary order-filter-reset">Xóa lọc</a>
+                        <a asp-action="Index" asp-route-pageSize="@Model.Pagination.PageSize" class="button button-small button-outline order-filter-reset">Xóa lọc</a>
                     }
                 </div>
             </div>
@@ -1108,9 +1147,9 @@
         <div class="table-responsive order-table-responsive">
             <table class="table table-hover mb-0 admin-data-table admin-table--orders">
                 <colgroup>
-                    <col style="width: 20%;" />
+                    <col style="width: 22%;" />
                     <col style="width: 26%;" />
-                    <col style="width: 26%;" />
+                    <col style="width: 24%;" />
                     <col style="width: 28%;" />
                 </colgroup>
                 <thead>
