@@ -3,23 +3,15 @@
     ViewData["Title"] = "Khách hàng";
 }
 
-<div class="welcome-row page-title-row">
-    <div>
-        <div class="eyebrow">HỆ THỐNG &amp; CRM</div>
-        <h1>Khách hàng</h1>
-        <p class="page-subtitle">Quản lý hồ sơ, tài khoản và trạng thái thành viên.</p>
-    </div>
-    <button type="button" class="button button-primary btn-add js-create-customer" data-url="@Url.Action("Create", "KhachHang", new { area = "Admin" })">
-        + Thêm khách hàng
-    </button>
-</div>
-
 <section class="panel table-panel">
     <div class="panel-heading table-card-header customer-list-heading">
         <div>
             <h2>Danh sách khách hàng</h2>
             <p>Tổng cộng @Model.CustomerAccountCount khách hàng; @Model.ActiveCustomerCount đang hoạt động, @Model.LockedCustomerCount đã khóa.</p>
         </div>
+        <button type="button" class="button button-primary btn-add js-create-customer" data-url="@Url.Action("Create", "KhachHang", new { area = "Admin" })">
+            + Thêm khách hàng
+        </button>
     </div>
     <form asp-area="Admin" asp-controller="KhachHang" asp-action="Index" method="get" class="customer-filter-form" role="search">
         <div class="customer-filter-search">
