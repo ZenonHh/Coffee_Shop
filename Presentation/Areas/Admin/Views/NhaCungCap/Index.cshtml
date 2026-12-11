@@ -4,14 +4,6 @@
     var isPurchasesTab = Model.ActiveTab == "purchases";
 }
 
-<div class="welcome-row page-title-row">
-    <div>
-        <div class="eyebrow">ĐỐI TÁC &amp; KHO HÀNG</div>
-        <h1>Quản lý nhà cung cấp</h1>
-        <p class="page-subtitle">Quản lý danh bạ đối tác cung ứng, tiếp nhận hàng hóa và theo dõi phiếu nhập kho toàn diện.</p>
-    </div>
-</div>
-
 @if (ViewBag.FormError != null)
 {
     <div class="alert alert-danger mb-4">@ViewBag.FormError</div>
@@ -21,16 +13,45 @@
     <div class="alert alert-success mb-4">@TempData["Success"]</div>
 }
 
+<style>
+    .page-content {
+        max-width: 100% !important;
+        padding: 20px 25px !important;
+    }
+    .supplier-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 1.5rem;
+        border-bottom: 1px solid #e8e1d9;
+        padding-bottom: 4px;
+    }
+    .supplier-tab-link {
+        border: 1px solid transparent;
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+        font-weight: 600;
+        text-decoration: none !important;
+    }
+    .supplier-tab-link:hover,
+    .supplier-tab-link:focus {
+        text-decoration: none !important;
+    }
+    .supplier-tab-link.button-primary,
+    .supplier-tab-link:active,
+    .supplier-tab-link:focus-visible {
+        border-color: #4d3528 !important;
+    }
+</style>
+
 <!-- TAB NAVIGATION CHUYỂN ĐỔI GIỮA NHÀ CUNG CẤP & PHIẾU NHẬP -->
-<div class="d-flex mb-4" style="gap: 8px; border-bottom: 2px solid rgba(255,255,255,0.08); padding-bottom: 2px;">
-    <a asp-action="Index" asp-route-tab="suppliers" 
-       class="button @(!isPurchasesTab ? "button-primary" : "button-outline")" 
-       style="border-bottom-left-radius: 0; border-bottom-right-radius: 0; font-weight: 600;">
+<div class="supplier-tabs">
+    <a asp-action="Index" asp-route-tab="suppliers"
+       class="button supplier-tab-link @(!isPurchasesTab ? "button-primary" : "button-outline")">
         🏢 Danh sách nhà cung cấp (@Model.SupplierCount)
     </a>
-    <a asp-action="Index" asp-route-tab="purchases" 
-       class="button @(isPurchasesTab ? "button-primary" : "button-outline")" 
-       style="border-bottom-left-radius: 0; border-bottom-right-radius: 0; font-weight: 600;">
+    <a asp-action="Index" asp-route-tab="purchases"
+       class="button supplier-tab-link @(isPurchasesTab ? "button-primary" : "button-outline")">
         📥 Lịch sử &amp; Phiếu nhập kho (@Model.PurchaseCount)
     </a>
 </div>
@@ -81,20 +102,22 @@
                                     <i></i>@(supplier.TrangThai == true ? "Đang hoạt động" : "Đã ngừng")
                                 </span>
                             </td>
-                            <td style="white-space: nowrap;">
-                                @if (supplier.TrangThai == true)
-                                {
-                                    <a asp-controller="PhieuNhap" asp-action="Create" class="button button-small button-primary mr-1" title="Tạo phiếu nhập từ NCC này">
-                                        + Nhập hàng
-                                    </a>
-                                }
-                                <form asp-action="ToggleStatus" method="post" class="d-inline">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@supplier.MaNCC" />
-                                    <button type="submit" class="button button-small button-outline">
-                                        @(supplier.TrangThai == true ? "Ngừng" : "Kích hoạt")
-                                    </button>
-                                </form>
+                            <td>
+                                <div class="table-actions">
+                                    @if (supplier.TrangThai == true)
+                                    {
+                                        <a asp-controller="PhieuNhap" asp-action="Create" class="button button-small button-primary" title="Tạo phiếu nhập từ NCC này">
+                                            + Nhập hàng
+                                        </a>
+                                    }
+                                    <form asp-action="ToggleStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@supplier.MaNCC" />
+                                        <button type="submit" class="button button-small button-outline">
+                                            @(supplier.TrangThai == true ? "Ngừng" : "Kích hoạt")
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     }

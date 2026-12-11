@@ -294,6 +294,15 @@ public class KhachHangController : Controller
         var customer = await _context.Customers.FindAsync(id);
         if (customer == null) return NotFound();
         customer.TrangThai = !customer.TrangThai;
+        if (!string.IsNullOrWhiteSpace(customer.TaiKhoan))
+        {
+            var account = await _context.Accounts
+                .FirstOrDefaultAsync(item => item.TenDangNhap == customer.TaiKhoan);
+            if (account != null)
+            {
+                account.TrangThai = customer.TrangThai;
+            }
+        }
         await _context.SaveChangesAsync();
         TempData["Success"] = $"Đã {(customer.TrangThai ? "mở khóa" : "khóa")} tài khoản khách hàng {customer.HoTen} ({customer.TaiKhoan ?? customer.Sdt}).";
         return RedirectToAction(nameof(Index));

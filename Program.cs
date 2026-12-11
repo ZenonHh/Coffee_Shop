@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using CoffeeShop.Data;
@@ -71,6 +73,50 @@ builder.Services.AddAuthentication(options =>
         context.Response.Redirect("/Account/AccessDenied");
         return Task.CompletedTask;
     };
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var principal = context.Principal;
+        if (principal?.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var isCustomerPrincipal = principal.IsInRole("Customer") || principal.HasClaim(c => c.Type == "CustomerId");
+        if (!isCustomerPrincipal)
+        {
+            return;
+        }
+
+        var db = context.HttpContext.RequestServices.GetRequiredService<CoffeeShopDbContext>();
+        var customerIdClaim = principal.FindFirstValue("CustomerId");
+        var username = principal.Identity?.Name;
+
+        CoffeeShop.Data.Entities.Customer? customer = null;
+        if (int.TryParse(customerIdClaim, out var customerId) && customerId > 0)
+        {
+            customer = await db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaKH == customerId, context.HttpContext.RequestAborted);
+        }
+        else if (!string.IsNullOrWhiteSpace(username))
+        {
+            customer = await db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.TaiKhoan == username, context.HttpContext.RequestAborted);
+        }
+
+        var accountLocked = false;
+        if (customer != null && !string.IsNullOrWhiteSpace(customer.TaiKhoan))
+        {
+            accountLocked = await db.Accounts.AsNoTracking()
+                .AnyAsync(item => item.TenDangNhap == customer.TaiKhoan && !item.TrangThai, context.HttpContext.RequestAborted);
+        }
+
+        if (customer == null || !customer.TrangThai || accountLocked)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            context.HttpContext.Items["LockedCustomerSignOut"] = true;
+        }
+    };
 })
 .AddCookie("AdminCookie", options =>
 {
@@ -90,6 +136,50 @@ builder.Services.AddAuthentication(options =>
     {
         context.Response.Redirect("/Account/AccessDenied");
         return Task.CompletedTask;
+    };
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var principal = context.Principal;
+        if (principal?.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        var isCustomerPrincipal = principal.IsInRole("Customer") || principal.HasClaim(c => c.Type == "CustomerId");
+        if (!isCustomerPrincipal)
+        {
+            return;
+        }
+
+        var db = context.HttpContext.RequestServices.GetRequiredService<CoffeeShopDbContext>();
+        var customerIdClaim = principal.FindFirstValue("CustomerId");
+        var username = principal.Identity?.Name;
+
+        CoffeeShop.Data.Entities.Customer? customer = null;
+        if (int.TryParse(customerIdClaim, out var customerId) && customerId > 0)
+        {
+            customer = await db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.MaKH == customerId, context.HttpContext.RequestAborted);
+        }
+        else if (!string.IsNullOrWhiteSpace(username))
+        {
+            customer = await db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.TaiKhoan == username, context.HttpContext.RequestAborted);
+        }
+
+        var accountLocked = false;
+        if (customer != null && !string.IsNullOrWhiteSpace(customer.TaiKhoan))
+        {
+            accountLocked = await db.Accounts.AsNoTracking()
+                .AnyAsync(item => item.TenDangNhap == customer.TaiKhoan && !item.TrangThai, context.HttpContext.RequestAborted);
+        }
+
+        if (customer == null || !customer.TrangThai || accountLocked)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            context.HttpContext.Items["LockedCustomerSignOut"] = true;
+        }
     };
 });
 builder.Services.AddHttpContextAccessor();
@@ -234,6 +324,35 @@ using (var scope = app.Services.CreateScope())
                 ALTER TABLE [dbo].[ChiTietHoaDon] ADD [PromotionId] [int] NULL;
             IF COL_LENGTH(N'dbo.ChiTietHoaDon', N'VoucherId') IS NULL
                 ALTER TABLE [dbo].[ChiTietHoaDon] ADD [VoucherId] [int] NULL;
+
+            IF COL_LENGTH(N'dbo.Voucher', N'AudienceType') IS NULL
+                ALTER TABLE [dbo].[Voucher] ADD [AudienceType] [nvarchar](10) NOT NULL CONSTRAINT [DF_Voucher_AudienceType] DEFAULT (N'all');
+            IF COL_LENGTH(N'dbo.Voucher', N'AudienceTier') IS NULL
+                ALTER TABLE [dbo].[Voucher] ADD [AudienceTier] [nvarchar](20) NULL;
+            IF OBJECT_ID(N'dbo.VoucherCustomer', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [dbo].[VoucherCustomer](
+                    [MaVoucher] [int] NOT NULL,
+                    [MaKH] [int] NOT NULL,
+                    [IsUsed] [bit] NOT NULL CONSTRAINT [DF_VoucherCustomer_IsUsed] DEFAULT (0),
+                    [UsedAt] [datetime2](7) NULL,
+                    CONSTRAINT [PK_VoucherCustomer] PRIMARY KEY ([MaVoucher], [MaKH]),
+                    CONSTRAINT [FK_VoucherCustomer_Voucher] FOREIGN KEY ([MaVoucher]) REFERENCES [dbo].[Voucher]([MaVoucher]) ON DELETE CASCADE,
+                    CONSTRAINT [FK_VoucherCustomer_KhachHang] FOREIGN KEY ([MaKH]) REFERENCES [dbo].[KhachHang]([MaKH])
+                );
+            END;
+            IF OBJECT_ID(N'dbo.LichSuTrangThaiHoaDon', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [dbo].[LichSuTrangThaiHoaDon](
+                    [MaLichSu] [int] IDENTITY(1,1) NOT NULL,
+                    [MaHD] [int] NOT NULL,
+                    [TrangThai] [nvarchar](50) NOT NULL,
+                    [ThoiGian] [datetime2](7) NOT NULL,
+                    [NguoiXuLy] [nvarchar](100) NULL,
+                    CONSTRAINT [PK_LichSuTrangThaiHoaDon] PRIMARY KEY ([MaLichSu]),
+                    CONSTRAINT [FK_LichSuTrangThaiHoaDon_HoaDon_MaHD] FOREIGN KEY ([MaHD]) REFERENCES [dbo].[HoaDon]([MaHD]) ON DELETE CASCADE
+                );
+            END;
         ");
     }
     catch

@@ -7,6 +7,9 @@
     var topSellingProductsJson = JsonSerializer.Serialize(Model.TopSellingProducts);
     var customerTrendJson = JsonSerializer.Serialize(Model.CustomerTrend);
     var surveyParticipationJson = JsonSerializer.Serialize(Model.SurveyParticipation);
+    var currentQuarter = Model.ProductSalesYear == DateTime.Now.Year
+        ? ((DateTime.Now.Month - 1) / 3) + 1
+        : 0;
 }
 
 <style>
@@ -95,10 +98,12 @@
         gap: 28px;
     }
     .dashboard-product-report-table-wrap {
-        overflow-x: auto;
+        overflow-x: visible;
     }
     .dashboard-product-report-table {
-        min-width: 620px;
+        width: 100%;
+        min-width: 0;
+        table-layout: fixed;
         margin-bottom: 0;
     }
     .dashboard-product-report-table thead th {
@@ -107,7 +112,7 @@
         color: #505b66;
         font-size: 11px;
         text-transform: uppercase;
-        white-space: nowrap;
+        white-space: normal;
     }
     .dashboard-product-report-table th,
     .dashboard-product-report-table td {
@@ -115,9 +120,18 @@
         vertical-align: middle;
         font-size: 12px;
     }
+    .dashboard-product-report-table th:first-child {
+        width: 35%;
+    }
+    .dashboard-product-report-table th:nth-child(n + 2):nth-child(-n + 5) {
+        width: 11.5%;
+    }
+    .dashboard-product-report-table th:last-child {
+        width: 19%;
+    }
     .dashboard-product-report-table .dashboard-product-name {
         display: inline-block;
-        max-width: 175px;
+        max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         vertical-align: middle;
@@ -428,9 +442,9 @@
                                                     </td>
                                                     @foreach (var quarter in product.QuarterlySales)
                                                     {
-                                                        <td class="text-right text-nowrap @(quarter.TotalRevenue == 0 ? "text-muted" : "")">@(quarter.TotalRevenue == 0 ? "—" : quarter.TotalRevenue.ToString("N0") + " đ")</td>
+                                                        <td class="text-right @(quarter.TotalRevenue == 0 ? "text-muted" : "")">@(quarter.TotalRevenue == 0 ? "—" : quarter.TotalRevenue.ToString("N0") + " đ")</td>
                                                     }
-                                                    <td class="text-right text-nowrap font-weight-bold @(product.TotalRevenue == 0 ? "text-muted" : "")">@(product.TotalRevenue == 0 ? "—" : product.TotalRevenue.ToString("N0") + " đ")</td>
+                                                    <td class="text-right font-weight-bold @(product.TotalRevenue == 0 ? "text-muted" : "")">@(product.TotalRevenue == 0 ? "—" : product.TotalRevenue.ToString("N0") + " đ")</td>
                                                 </tr>
                                             }
                                         </tbody>
@@ -772,7 +786,8 @@ else
 
             var topSellingCanvas = document.getElementById('topSellingProductsChart');
             if (topSellingCanvas && topSellingProducts.length > 0) {
-                var productColors = ['#18a5d9', '#f4a20b', '#18b885', '#8757e8', '#ed4264'];
+                var productColors = ['#6f4e37', '#a67c52', '#d6b98c', '#e8d9c4', '#b89a78'];
+                var currentQuarter = @currentQuarter;
                 new Chart(topSellingCanvas, {
                     type: 'bar',
                     data: {
@@ -781,7 +796,11 @@ else
                             return {
                                 label: product.ProductName,
                                 data: product.QuarterlySales.map(function (quarter) { return quarter.QuantitySold; }),
-                                backgroundColor: productColors[index % productColors.length],
+                                backgroundColor: product.QuarterlySales.map(function (_, quarterIndex) {
+                                    return quarterIndex + 1 === currentQuarter
+                                        ? '#4d3528'
+                                        : productColors[index % productColors.length];
+                                }),
                                 borderRadius: 4,
                                 maxBarThickness: 16
                             };

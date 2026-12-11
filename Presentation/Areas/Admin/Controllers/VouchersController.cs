@@ -181,14 +181,58 @@ public class VouchersController : Controller
         var program = await _context.PromotionPrograms.FindAsync(id);
         if (program == null) return NotFound();
 
-        var isPausing = string.Equals(program.Status, "active", StringComparison.OrdinalIgnoreCase);
-        program.Status = isPausing ? "paused" : "active";
-        program.TrangThai = !isPausing;
+        var isCurrentlyActive = string.Equals(program.Status, "active", StringComparison.OrdinalIgnoreCase) && program.TrangThai;
+        program.Status = isCurrentlyActive ? "paused" : "active";
+        program.TrangThai = !isCurrentlyActive;
         await _context.SaveChangesAsync();
-        TempData["Success"] = isPausing
-            ? $"Đã tạm dừng chương trình {program.TenCTKM}."
+        TempData["Success"] = isCurrentlyActive
+            ? $"Đã ngừng chương trình {program.TenCTKM}."
             : $"Đã kích hoạt chương trình {program.TenCTKM}.";
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteProgram(int id)
+    {
+        var program = await _context.PromotionPrograms
+            .Include(p => p.Vouchers)
+            .Include(p => p.PromotionProducts)
+            .FirstOrDefaultAsync(p => p.MaCTKM == id);
+        if (program == null) return NotFound();
+
+        var linkedVoucherIds = program.Vouchers.Select(v => v.MaVoucher).ToList();
+        var hasUsage = program.Vouchers.Any(v => v.SoLuongDaDung > 0)
+            || await _context.Orders.AnyAsync(o => o.MaCTKM == id || (o.MaVoucher.HasValue && linkedVoucherIds.Contains(o.MaVoucher.Value)));
+
+        if (hasUsage)
+        {
+            program.Status = "paused";
+            program.TrangThai = false;
+            await _context.SaveChangesAsync();
+            TempData["Success"] = $"Chương trình \"{program.TenCTKM}\" đã phát sinh lượt dùng nên hệ thống chuyển sang trạng thái Đã ngừng để giữ lịch sử hóa đơn.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (program.PromotionProducts.Any())
+            _context.PromotionProducts.RemoveRange(program.PromotionProducts);
+        foreach (var voucher in program.Vouchers)
+            voucher.MaCTKM = null;
+
+        _context.PromotionPrograms.Remove(program);
+        await _context.SaveChangesAsync();
+        TempData["Success"] = $"Đã xóa chương trình \"{program.TenCTKM}\".";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnlinkProgramProduct(int id)
+    {
+        var link = await _context.PromotionProducts.FindAsync(id);
+        if (link == null) return NotFound();
+
+        _context.PromotionProducts.Remove(link);
+        await _context.SaveChangesAsync();
+        return Json(new { success = true, id });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -443,9 +487,6 @@ public class VouchersController : Controller
 
         voucher.AudienceType = normalizedType;
         voucher.AudienceTier = normalizedType == "tier" ? audienceTier?.Trim() : null;
-
-        if (voucher.EffectiveDiscountType == 1 && normalizedType == "all")
-            ModelState.AddModelError(nameof(Voucher.AudienceType), "Voucher giảm phần trăm phải giới hạn theo hạng thẻ hoặc khách cụ thể.");
 
         if (normalizedType == "tier" && !new[] { "Đồng", "Bạc", "Vàng", "Kim Cương" }.Contains(voucher.AudienceTier))
             ModelState.AddModelError(nameof(Voucher.AudienceTier), "Vui lòng chọn hạng thẻ hợp lệ.");

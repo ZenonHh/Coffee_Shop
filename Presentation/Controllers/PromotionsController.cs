@@ -49,8 +49,6 @@ namespace CoffeeShop.Controllers
                             || v.AudienceType == "tier" && v.AudienceTier == customerTier
                             || v.AudienceType == "selected" && v.CustomerAssignments
                                 .Any(target => target.MaKH == customerId.Value && !target.IsUsed))
-                        && (v.AudienceType != "all" || v.IsRedeemableByPoints
-                            || v.LoaiGiamGia == 2 || v.LoaiGiamGia == 3)
                         && v.TrangThai
                         && !v.CustomerAssignments.Any(target => target.MaKH == customerId.Value && target.IsUsed)
                         && (v.SoLuongToiDa <= 0 || v.SoLuongDaDung < v.SoLuongToiDa)
@@ -65,7 +63,6 @@ namespace CoffeeShop.Controllers
                 .Where(v => v.TrangThai
                     && !v.MaKH.HasValue
                     && v.AudienceType == "all"
-                    && (v.IsRedeemableByPoints || v.LoaiGiamGia == 2 || v.LoaiGiamGia == 3)
                     && (v.SoLuongToiDa <= 0 || v.SoLuongDaDung < v.SoLuongToiDa)
                     && (v.TenChuongTrinh == null || !v.TenChuongTrinh.StartsWith("Đổi điểm thưởng")))
                 .OrderByDescending(v => v.GiaTriGiam)
@@ -149,6 +146,12 @@ namespace CoffeeShop.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
+            if (HttpContext.Items["LockedCustomerSignOut"] is true)
+            {
+                TempData["WarningMessage"] = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để được hỗ trợ.";
+                return RedirectToAction("Contact", "Home");
+            }
+
             if (User.Identity?.IsAuthenticated != true)
             {
                 const string prompt = "Vui lòng đăng nhập tài khoản để đổi điểm lấy ưu đãi.";
@@ -158,10 +161,10 @@ namespace CoffeeShop.Controllers
 
             await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var customer = await _context.Customers.FirstOrDefaultAsync(c => c.TaiKhoan == User.Identity.Name);
-            if (customer == null)
+            if (customer == null || !customer.TrangThai)
             {
-                TempData["Error"] = "Không tìm thấy thông tin tài khoản thành viên.";
-                return RedirectToAction("Login", "Account");
+                TempData["WarningMessage"] = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để được hỗ trợ.";
+                return RedirectToAction("Contact", "Home");
             }
 
             if (customer.DiemTichLuy < reward.PointsRequired)

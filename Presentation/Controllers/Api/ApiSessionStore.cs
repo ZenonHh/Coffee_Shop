@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
+using CoffeeShop.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace CoffeeShop.Controllers.Api;
@@ -21,9 +23,9 @@ public sealed class ApiSessionStore(IMemoryCache cache)
         cache.TryGetValue($"mobile-session:{token}", out customerId);
 }
 
-public sealed class ApiSessionAuthorizationFilter(ApiSessionStore sessions) : IAsyncAuthorizationFilter
+public sealed class ApiSessionAuthorizationFilter(ApiSessionStore sessions, CoffeeShopDbContext db) : IAsyncAuthorizationFilter
 {
-    public Task OnAuthorizationAsync(AuthorizationFilterContext context)
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         var authorization = context.HttpContext.Request.Headers.Authorization.ToString();
         if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
@@ -35,10 +37,22 @@ public sealed class ApiSessionAuthorizationFilter(ApiSessionStore sessions) : IA
                 Title = "Unauthorized",
                 Detail = "Phiên đăng nhập không hợp lệ hoặc đã hết hạn."
             });
-            return Task.CompletedTask;
+            return;
+        }
+
+        var isActiveCustomer = await db.Customers.AsNoTracking()
+            .AnyAsync(item => item.MaKH == customerId && item.TrangThai, context.HttpContext.RequestAborted);
+        if (!isActiveCustomer)
+        {
+            context.Result = new UnauthorizedObjectResult(new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "AccountLocked",
+                Detail = "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ admin để được hỗ trợ."
+            });
+            return;
         }
 
         context.HttpContext.Items["MobileCustomerId"] = customerId;
-        return Task.CompletedTask;
     }
 }

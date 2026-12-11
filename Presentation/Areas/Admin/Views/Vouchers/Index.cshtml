@@ -2,9 +2,8 @@
 @using System.Globalization
 @using System.Text.Json
 @{
-    ViewData["Title"] = "Quản lý Khuyến mãi & Voucher";
+    ViewData["Title"] = "Quản lý Khuyến mãi";
     var editing = ViewBag.EditVoucher as CoffeeShop.Data.Entities.Voucher;
-    var stats = ViewBag.Stats as CoffeeShop.Business.ViewModels.VoucherStatisticsViewModel ?? new CoffeeShop.Business.ViewModels.VoucherStatisticsViewModel();
     var programs = ViewBag.PromotionPrograms as List<CoffeeShop.Data.Entities.PromotionProgram> ?? new List<CoffeeShop.Data.Entities.PromotionProgram>();
     var promotedProducts = ViewBag.PromotedProducts as List<CoffeeShop.Business.ViewModels.PromotedProductAdminItemViewModel> ?? new List<CoffeeShop.Business.ViewModels.PromotedProductAdminItemViewModel>();
     var promoOrders = ViewBag.PromoOrders as List<CoffeeShop.Business.ViewModels.PromoOrderAdminItemViewModel> ?? new List<CoffeeShop.Business.ViewModels.PromoOrderAdminItemViewModel>();
@@ -17,24 +16,38 @@
     var programVouchers = ViewBag.ProgramVouchers as List<CoffeeShop.Business.ViewModels.VoucherListItemViewModel> ?? Model;
     var allProductsJson = JsonSerializer.Serialize(ViewBag.AllProductsForPicker ?? new List<object>());
 
-    string DateValue(DateTime? value) => value?.ToString("yyyy-MM-ddTHH:mm") ?? "";
     var isSingleUse = editing?.IsSingleUse ?? false;
     var editDiscountType = editing?.EffectiveDiscountType ?? 1;
+    var now = DateTime.Now;
 
-    string ProgramStatusLabel(CoffeeShop.Data.Entities.PromotionProgram program)
+    bool IsProgramEnabled(CoffeeShop.Data.Entities.PromotionProgram p)
+        => string.Equals(p.Status, "active", StringComparison.OrdinalIgnoreCase) && p.TrangThai;
+
+    string ProgramTimeKey(CoffeeShop.Data.Entities.PromotionProgram p)
     {
-        var now = DateTime.Now;
-        if (program.Status == "paused") return "Tạm dừng";
-        if (program.Status == "draft") return "Nháp";
-        if ((program.NgayBatDau.HasValue && program.NgayBatDau > now)
-            || (program.NgayKetThuc.HasValue && program.NgayKetThuc < now))
-            return program.NgayBatDau > now ? "Sắp diễn ra" : "Đã kết thúc";
-        return "Đang chạy";
+        if (p.NgayBatDau.HasValue && p.NgayBatDau.Value > now) return "upcoming";
+        if (p.NgayKetThuc.HasValue && p.NgayKetThuc.Value < now) return "ended";
+        return "running";
     }
 
-    var initialProgram = programs.FirstOrDefault(program => ProgramStatusLabel(program) == "Đang chạy")
+    string ProgramTimeLabel(string timeKey) => timeKey switch
+    {
+        "upcoming" => "Sắp diễn ra",
+        "ended" => "Đã hết hạn",
+        _ => "Đang diễn ra"
+    };
+
+    var initialProgram = programs.FirstOrDefault(p => IsProgramEnabled(p) && ProgramTimeKey(p) == "running")
         ?? programs.FirstOrDefault();
     var initialProgramId = initialProgram?.MaCTKM ?? 0;
+
+    var customersJson = JsonSerializer.Serialize(customers.Select(c => new
+    {
+        maKH = c.MaKH,
+        hoTen = c.HoTen,
+        email = c.Email ?? "",
+        hangTV = c.HangTV
+    }));
 
     var vouchersJson = JsonSerializer.Serialize(programVouchers.Select(v => new
     {
@@ -49,6 +62,8 @@
         loaiGiamGia = v.EffectiveDiscountType,
         phanLoaiGiam = v.PhanLoaiGiam,
         giaTriGiam = v.GiaTriGiam,
+        ngayBatDau = v.NgayBatDau?.ToString("dd/MM/yyyy HH:mm") ?? "",
+        ngayKetThuc = v.NgayKetThuc?.ToString("dd/MM/yyyy HH:mm") ?? "",
         ngayBatDauInput = v.NgayBatDau?.ToString("yyyy-MM-ddTHH:mm") ?? "",
         ngayKetThucInput = v.NgayKetThuc?.ToString("yyyy-MM-ddTHH:mm") ?? "",
         donToiThieu = v.DonToiThieu,
@@ -57,8 +72,10 @@
         soLuongDaDung = v.SoLuongDaDung,
         usageType = v.UsageType,
         trangThai = v.TrangThai,
-        isSingleUse = v.IsSingleUse
+        isSingleUse = v.IsSingleUse,
+        timeKey = (v.NgayBatDau.HasValue && v.NgayBatDau.Value > now) ? "upcoming" : ((v.NgayKetThuc.HasValue && v.NgayKetThuc.Value < now) ? "ended" : "running")
     }));
+
     var promoOrdersJson = JsonSerializer.Serialize(promoOrders.Select(order => new
     {
         maHD = order.MaHD,
@@ -72,47 +89,187 @@
         tienGiamGia = order.TienGiamGia,
         trangThai = order.TrangThai
     }));
-    var programsJson = JsonSerializer.Serialize(programs.Select(p => new
+
+    var programsJson = JsonSerializer.Serialize(programs.Select(p =>
     {
-        maCTKM = p.MaCTKM,
-        tenCTKM = p.TenCTKM,
-        discountType = p.DiscountType,
-        discountValue = p.DiscountValue,
-        maxDiscountAmount = p.MaxDiscountAmount,
-        minOrderAmount = p.MinOrderAmount,
-        status = p.Status,
-        ngayBatDau = p.NgayBatDau?.ToString("yyyy-MM-ddTHH:mm") ?? "",
-        ngayKetThuc = p.NgayKetThuc?.ToString("yyyy-MM-ddTHH:mm") ?? "",
-        productIds = p.PromotionProducts.Select(pp => pp.MaSP).ToList()
+        var enabled = IsProgramEnabled(p);
+        var timeKey = ProgramTimeKey(p);
+        return new
+        {
+            maCTKM = p.MaCTKM,
+            tenCTKM = p.TenCTKM,
+            discountType = p.DiscountType,
+            scopeType = p.DiscountType == "order_threshold" ? "order" : "product",
+            discountValue = p.DiscountValue,
+            maxDiscountAmount = p.MaxDiscountAmount,
+            minOrderAmount = p.MinOrderAmount,
+            status = enabled ? "active" : "paused",
+            isEnabled = enabled,
+            timeKey,
+            timeLabel = ProgramTimeLabel(timeKey),
+            ngayBatDauText = p.NgayBatDau?.ToString("dd/MM/yyyy") ?? "",
+            ngayKetThucText = p.NgayKetThuc?.ToString("dd/MM/yyyy") ?? "",
+            ngayBatDau = p.NgayBatDau?.ToString("yyyy-MM-ddTHH:mm") ?? "",
+            ngayKetThuc = p.NgayKetThuc?.ToString("yyyy-MM-ddTHH:mm") ?? "",
+            usedCount = p.Vouchers.Sum(v => v.SoLuongDaDung),
+            productIds = p.PromotionProducts.Select(pp => pp.MaSP).ToList()
+        };
+    }));
+
+    var promotedProductsJson = JsonSerializer.Serialize(promotedProducts.Select(pp => new
+    {
+        maKMSP = pp.MaKMSP,
+        maCTKM = pp.MaCTKM,
+        maSP = pp.MaSP,
+        tenSP = pp.TenSP,
+        hinhAnh = pp.HinhAnh ?? "",
+        giaGoc = pp.GiaGoc,
+        giaSauGiam = pp.GiaSauGiam,
+        loaiGiamGia = pp.LoaiGiamGia,
+        giaTriGiam = pp.GiaTriGiam
     }));
 }
 
 <style>
-    .voucher-admin-page { padding-top: 40px; }
-    .voucher-admin-page { padding-top: 40px; }
+    .voucher-admin-page { padding-top: 0; }
+    .promo-toolbar {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 14px;
+    }
+    .promo-header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; margin-left: 0; }
+    .promo-filter-bar { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; min-width: 0; width: 100%; }
+    .promo-search-box { position: relative; flex: 1 1 auto; max-width: none; min-width: 0; }
+    .promo-search-box i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #8e8981; font-size: 12px; pointer-events: none; }
+    .promo-search-box input { padding-left: 30px; height: 36px; font-size: 13px; border-radius: 8px; border: 1px solid #ded7cf; background: #fff; }
+    .promo-filter-select { height: 36px; font-size: 13px; border-radius: 8px; border: 1px solid #ded7cf; background: #fff; padding: 0 10px; color: #39332e; width: auto; min-width: 132px; flex: 0 0 auto; }
+
+    .promotion-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 18px; align-items: start; }
+    .promotion-table-panel { display: flex; flex-direction: column; min-width: 0; padding: 16px; align-self: start; }
+    .promotion-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .promotion-panel-head h2 { font-size: 16px; font-weight: 700; color: #28251f; margin: 0; }
+    .promotion-panel-head .promo-count-muted { font-weight: 500; color: #7a7067; font-size: 12px; margin-left: 4px; }
+    .list-mode-tabs { display: inline-flex; border: 1px solid #ded7cf; border-radius: 8px; overflow: hidden; background: #fff; }
+    .list-mode-tab { border: 1px solid transparent; background: transparent; color: #4a3b32; font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer; line-height: 1.35; white-space: nowrap; text-decoration: none !important; }
+    .list-mode-tab + .list-mode-tab { border-left: 1px solid #ded7cf; }
+    .list-mode-tab:hover, .list-mode-tab:focus { background: #fbf8f5; color: #6f4e37; text-decoration: none !important; outline: none; }
+    .list-mode-tab:active, .list-mode-tab:focus-visible { border-color: #4d3528; box-shadow: inset 0 0 0 1px #4d3528; text-decoration: none !important; }
+    .list-mode-tab.active { background: #4d3528; border-color: #4d3528; color: #fff; text-decoration: none !important; }
+    .list-mode-tab.active .promo-count-muted { color: rgba(255,255,255,.78); }
+    .promotion-table-wrap { border: 0; border-radius: 0; overflow: auto; background: transparent; flex: 0 0 auto; }
+    .promotion-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 0; font-size: 13px; }
+    .promotion-table thead th { background: #fbf8f4; color: #6b6158; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 10px 12px; border-bottom: 1px solid #ebe3d9; white-space: nowrap; }
+    .promotion-table tbody tr.promotion-card { min-height: 56px; cursor: pointer; transition: background .14s ease; border-bottom: 1px solid #f1ece5; }
+    .promotion-table tbody tr.promotion-card:last-of-type { border-bottom: 0; }
+    .promotion-table tbody tr.promotion-card:hover { background: #fcf9f5; }
+    .promotion-table tbody tr.promotion-card.selected { background: #f5ede3 !important; box-shadow: inset 3px 0 0 #6f4e37; }
+    .promotion-table tbody td { padding: 11px 12px; vertical-align: middle; }
+    .promotion-card-title { font-size: 13.5px; font-weight: 700; color: #28251f; line-height: 1.35; }
+    .promotion-card-sub { font-size: 12px; color: #7a7067; margin-top: 2px; line-height: 1.35; }
+    .promo-time-cell { font-size: 12px; line-height: 1.45; color: #39332e; white-space: nowrap; }
+    .promo-time-cell .promo-time-end { color: #7a7067; }
+    .promo-time-cell .promo-time-end::before { content: "→ "; color: #b5aba0; }
+
+    .promo-scope-pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: #f4efe8; color: #5b4d42; border: 1px solid #e6ddd2; white-space: nowrap; }
+    .promo-scope-pill.is-order { background: #eef4fa; color: #2b5c8f; border-color: #d7e5f3; }
+    .promo-scope-pill.is-private { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+
+    .promo-status-stack { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+    .promo-switch-pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+    .promo-switch-pill.is-on { background: #e8f6ed; color: #16794c; border: 1px solid #c6ebd3; }
+    .promo-switch-pill.is-off { background: #f2efeb; color: #6d665f; border: 1px solid #e0dad2; }
+    .promo-time-state { font-size: 11px; font-weight: 600; white-space: nowrap; padding-left: 2px; }
+    .promo-time-state.is-running { color: #15803d; }
+    .promo-time-state.is-upcoming { color: #d97706; }
+    .promo-time-state.is-ended { color: #78716c; }
+    .promo-time-state.is-off { color: #8a8178 !important; }
+
+    .promo-icon-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+    .promo-icon-btn { width: 32px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid #e2dad0; background: #fff; color: #4d453e; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; cursor: pointer; transition: all .14s ease; }
+    .promo-icon-btn:hover { background: #f7f2ec; border-color: #c8bcb0; color: #28251f; }
+    .promo-icon-btn.is-danger { color: #b91c1c; border-color: #f3d4d4; }
+    .promo-icon-btn.is-danger:hover { background: #fef2f2; border-color: #e5a9a9; }
+    .promo-icon-btn.is-active-pin { background: #f5ede3; border-color: #6f4e37; color: #6f4e37; }
+
+    .promo-pagination-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: auto; padding: 10px 0 0; background: transparent; font-size: 12px; color: #62574e; }
+    .promo-pagination-right { display: inline-flex; align-items: center; gap: 10px; }
+    .promo-page-size-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #6b6158; }
+    .promo-page-size-select { height: 30px; border-radius: 7px; border: 1px solid #e2dad0; background: #fff; color: #28251f; padding: 0 8px; font-size: 12.5px; font-weight: 600; }
+    .promo-pagination-btns { display: inline-flex; align-items: center; gap: 4px; }
+    .promo-page-btn { min-width: 30px; height: 30px; padding: 0 8px; border-radius: 7px; border: 1px solid #e2dad0; background: #fff; color: #39332e; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .promo-page-btn.active { background: #4d3528; border-color: #4d3528; color: #fff; }
+    .promo-page-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* Panel chi tiết bên phải */
+    .promotion-detail-panel { display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; min-height: 0; }
+    .promotion-detail-header { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid #efe9e1; background: #fff; }
+    .promotion-detail-header h2 { font-size: 16px; font-weight: 700; margin: 0 0 2px; color: #28251f; }
+    .promotion-pin-hint { font-size: 11.5px; color: #7a7067; margin: 0; }
+    .promotion-detail-scroll { flex: 1 1 auto; overflow-y: auto; padding: 16px 18px; min-height: 0; }
+    .promotion-detail-footer { flex: 0 0 auto; padding: 14px 18px 16px; border-top: 1px solid #efe9e1; background: #fdfbf8; }
+
+    .detail-mode-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; background: #f3ede5; border: 1px solid #e6ddd2; border-radius: 10px; margin-bottom: 14px; }
+    .detail-mode-tab { border: 1px solid transparent; background: transparent; color: #615c54; font-size: 12px; font-weight: 600; padding: 7px 6px; border-radius: 7px; cursor: pointer; text-align: center; transition: all .15s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none !important; }
+    .detail-mode-tab:hover, .detail-mode-tab:focus { color: #28251f; text-decoration: none !important; outline: none; }
+    .detail-mode-tab:active, .detail-mode-tab:focus-visible { border-color: #4d3528; text-decoration: none !important; }
+    .detail-mode-tab.active { background: #4d3528; border-color: #4d3528; color: #fff; box-shadow: 0 1px 4px rgba(40, 37, 31, .14); }
+
+    .detail-voucher-card { border: 1px solid #eae2d8; border-radius: 9px; padding: 11px 12px; background: #fff; margin-bottom: 9px; }
+    .detail-voucher-card:last-child { margin-bottom: 0; }
+    .detail-voucher-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    .detail-voucher-code { font-size: 14px; font-weight: 800; color: #4d3528; display: inline-flex; align-items: center; gap: 6px; }
+    .detail-voucher-meta { font-size: 12px; color: #6b6158; line-height: 1.45; margin-bottom: 8px; }
+    .detail-voucher-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px dashed #ede6dd; }
+
+    .detail-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .detail-program-name { font-size: 19px; font-weight: 800; color: #28251f; line-height: 1.25; margin: 0; }
+    .detail-inline-status { font-size: 12px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; }
+    .detail-inline-status .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .detail-meta-line { font-size: 12.5px; color: #6b6158; margin-bottom: 14px; }
+
+    .detail-config-box { border: 1px solid #eae2d8; border-radius: 10px; padding: 13px 14px; background: #fcfaf7; margin-bottom: 12px; }
+    .detail-config-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: nowrap; }
+    .detail-config-head > div { min-width: 0; flex: 1 1 auto; }
+    .detail-config-head .button { flex: 0 0 auto; white-space: nowrap; }
+    .detail-config-title { font-size: 13.5px; font-weight: 700; color: #28251f; margin: 0 0 2px; }
+    .detail-config-sub { font-size: 12px; color: #7a7067; margin: 0; }
+
+    .detail-product-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid #efe9e1; border-radius: 8px; background: #fff; margin-bottom: 8px; }
+    .detail-product-row:last-child { margin-bottom: 0; }
+    .detail-product-img { width: 38px; height: 38px; border-radius: 7px; object-fit: cover; flex: 0 0 38px; border: 1px solid #eee6dc; background: #f8f5f1; }
+    .detail-product-img-placeholder { display: flex; align-items: center; justify-content: center; color: #a48b72; font-size: 14px; }
+    .detail-product-info { flex: 1 1 auto; min-width: 0; }
+    .detail-product-name { font-size: 13px; font-weight: 700; color: #28251f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .detail-product-prices { font-size: 12px; margin-top: 2px; }
+    .detail-price-old { color: #8e8981; text-decoration: line-through; margin-right: 4px; }
+    .detail-price-new { color: #b45309; font-weight: 700; margin-left: 4px; }
+    .detail-unlink-btn { border: 0; background: transparent; color: #8e8981; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+    .detail-unlink-btn:hover { background: #fef2f2; color: #b91c1c; }
+
+    .detail-tier-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border: 1px solid #eae2d8; border-radius: 8px; overflow: hidden; }
+    .detail-tier-table th { background: #f5efe8; color: #615c54; font-size: 11px; text-transform: uppercase; padding: 8px 12px; text-align: left; }
+    .detail-tier-table td { padding: 9px 12px; border-top: 1px solid #f0ebe4; color: #28251f; font-weight: 600; }
+    .detail-tier-table th:last-child, .detail-tier-table td:last-child { text-align: right; color: #6f4e37; }
+
+    .detail-footer-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .detail-footer-metric-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: #7a7067; letter-spacing: .03em; }
+    .detail-footer-metric-val { font-size: 16px; font-weight: 800; color: #28251f; margin-top: 2px; }
+
+    .voucher-customer-chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .voucher-customer-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px; font-size: 12px; background: #fff; border: 1px solid #e2dad0; color: #39332e; }
+
+    /* Modal helpers */
     .btn-active-coffee { background-color: #6f4e37 !important; border-color: #6f4e37 !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; padding: 5px 12px !important; }
     .btn-outline-coffee { background-color: #ffffff !important; border-color: #ded7cf !important; color: #615c54 !important; font-size: 12px !important; font-weight: 500 !important; padding: 5px 12px !important; }
-    .voucher-kpi-card { background: #fdfbf8; border: 1px solid #ede6dd; border-radius: 10px; padding: 10px 12px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
-    .voucher-kpi-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: #7a7067; margin-bottom: 4px; }
-    .voucher-kpi-num { font-size: 20px; font-weight: 800; color: #28251f; line-height: 1.2; }
-    .badge-discount-1 { background-color: #f5eee8; color: #4d3528; border: 1px solid #e6d8ca; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
-    .badge-discount-2 { background-color: #f2e9df; color: #6f4e37; border: 1px solid #dfcbb6; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
-    .badge-discount-3 { background-color: #f8f2e8; color: #8a6743; border: 1px solid #eadcc7; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 6px; display: inline-block; white-space: nowrap; }
     .voucher-customer-picker { border: 1px solid #e8e1d8; border-radius: 8px; padding: 12px; background: #fdfbf8; }
     .voucher-customer-list { max-height: 220px; overflow-y: auto; margin-top: 8px; border: 1px solid #e8e1d8; border-radius: 6px; background: #fff; }
     .voucher-customer-option { width: 100%; display: block; border: 0; border-bottom: 1px solid #f0ece7; padding: 9px 12px; text-align: left; background: #fff; color: #28251f; }
     .voucher-customer-option:last-child { border-bottom: 0; }
-    .voucher-customer-option[aria-pressed="true"] { background: #f5eee7; box-shadow: inset 3px 0 #6f4e37; }
     .voucher-customer-option small { display: block; color: #79736d; font-size: 12px; }
-    #voucherModalForm .voucher-option-toggle { display: flex; align-items: center; gap: 9px; margin: 0 0 8px; cursor: pointer; }
-    #voucherModalForm input[type="checkbox"] { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; flex: 0 0 16px; accent-color: #6f4e37; }
-    #voucherModalForm .voucher-option-toggle span { line-height: 1.4; }
-    .badge-warn-orphan { background-color: #fef9c3; color: #a16207; border: 1px solid #fde047; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; display: inline-block; margin-top: 3px; }
-    .voucher-nav-tabs { border-bottom: 2px solid #ede6dd; }
-    .voucher-nav-tabs .nav-link { color: #615c54; font-weight: 600; font-size: 13px; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; padding: 10px 14px; background: transparent; }
-    .voucher-nav-tabs .nav-link.active { color: #4d3528; background: #fdfbf8; border-bottom: 2px solid #6f4e37; }
-    .draggable-row { cursor: grab; }
-    .draggable-row.dragging { opacity: 0.5; background: #fcf8f3; }
+    #voucherModalForm .voucher-option-toggle, #programModal .voucher-option-toggle { display: flex; align-items: center; gap: 9px; margin: 0 0 8px; cursor: pointer; }
+    #voucherModalForm input[type="checkbox"], #programModal .voucher-option-toggle input[type="checkbox"] { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; flex: 0 0 16px; accent-color: #6f4e37; }
     #programModal .modal-content { max-height: calc(100vh - 24px); }
     #programModal .dialog-form { min-height: 0; overflow-y: auto; }
     .product-picker-list { max-height: min(230px, 30vh); overflow-y: auto; border: 1px solid #e7dfd5; border-radius: 8px; padding: 4px; background: #fff; }
@@ -120,251 +277,178 @@
     #programModal .product-picker-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
     #programModal .product-picker-toolbar .button { min-height: 28px; padding: 0 8px; border-radius: 6px; font-size: 10px; white-space: nowrap; }
     #programModal .product-picker-toolbar .product-picker-search { width: 170px; min-width: 145px; height: 30px; min-height: 30px; margin: 0; padding: 4px 8px; font-size: 11px; }
-    #programModal label.product-picker-item { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 76px; margin: 0; padding: 9px 10px; border-bottom: 1px solid #f0ece7; color: #39332e; font-size: 12px; font-weight: 500; cursor: pointer; transition: background .15s ease; }
+    #programModal label.product-picker-item { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 64px; margin: 0; padding: 8px 10px; border-bottom: 1px solid #f0ece7; color: #39332e; font-size: 12px; font-weight: 500; cursor: pointer; }
     #programModal label.product-picker-item:hover { background: #fdf8f3; }
-    #programModal .product-picker-item input[type="checkbox"] { flex: 0 0 18px; width: 18px; min-width: 18px; height: 18px; min-height: 18px; margin: 0; padding: 0; accent-color: #6f4e37; cursor: pointer; }
-    .product-picker-image { flex: 0 0 56px; width: 56px; height: 56px; object-fit: cover; border: 1px solid #eee6dc; border-radius: 8px; background: #f8f5f1; }
-    .product-picker-image-placeholder { display: flex; align-items: center; justify-content: center; color: #a48b72; font-size: 18px; }
-    .product-picker-name { flex: 1 1 auto; min-width: 0; color: #332a23; font-size: 12px; font-weight: 600; line-height: 1.4; }
-    .product-picker-price { flex: 0 0 auto; color: #71675f; font-size: 11px; font-weight: 600; white-space: nowrap; }
-    .copy-code-btn { border: 1px solid #ded7cf; background: #fff; color: #6f4e37; border-radius: 5px; padding: 2px 6px; font-size: 11px; cursor: pointer; line-height: 1.2; }
-    .copy-code-btn:hover { background: #f5eee8; }
+    #programModal .product-picker-item input[type="checkbox"] { flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #6f4e37; }
+    .product-picker-image { flex: 0 0 46px; width: 46px; height: 46px; object-fit: cover; border: 1px solid #eee6dc; border-radius: 8px; background: #f8f5f1; }
+    .product-picker-image-placeholder { display: flex; align-items: center; justify-content: center; color: #a48b72; font-size: 16px; }
+    .product-picker-name { flex: 1 1 auto; min-width: 0; color: #332a23; font-size: 12.5px; font-weight: 600; }
+    .product-picker-price { flex: 0 0 auto; color: #71675f; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
     .copy-toast { position: fixed; bottom: 24px; right: 24px; background: #4d3528; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; z-index: 9999; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
-    .promotion-workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr); gap: 20px; margin-bottom: 24px; align-items: start; }
-    .promotion-panel { min-height: 0; }
-    .promotion-panel h2, .promotion-statistics h2 { font-size: 1rem; font-weight: 600; }
-    .promotion-toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
-    .promotion-toolbar input { flex: 1 1 180px; }
-    .promotion-cards { display: grid; gap: 10px; max-height: 540px; overflow-y: auto; padding: 3px; }
-    .promotion-card { position: relative; border: 1px solid #ede6dd; border-radius: 10px; padding: 13px 14px; cursor: pointer; background: #fff; transition: border-color .15s, background .15s; }
-    .promotion-card:hover, .promotion-card.selected { border-color: #6f4e37; background: #fdfbf8; }
-    .promotion-card.selected::before { position: absolute; inset: 9px auto 9px 0; width: 3px; border-radius: 0 3px 3px 0; background: #6f4e37; content: ""; }
-    .promotion-card-title { font-weight: 700; color: #332a23; }
-    .promotion-card-meta { color: #7a7067; font-size: 12px; }
-    .promotion-card-actions { display: flex; gap: 6px; margin-top: 10px; }
-    .program-detail-tabs { display: flex; gap: 6px; border-bottom: 1px solid #ede6dd; margin: 14px 0; }
-    .program-detail-tab { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 8px 10px; color: #71675f; font-weight: 600; }
-    .program-detail-tab.active { color: #4d3528; border-color: #6f4e37; }
-    .program-detail-list { max-height: 300px; overflow-y: auto; }
-    .program-detail-item { padding: 10px; border: 1px solid #eee8e0; border-radius: 8px; margin-bottom: 8px; background: #fff; }
-    .program-products { margin-top: 16px; }
-    .program-products tr[hidden] { display: none !important; }
-    .stats-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 18px; }
-    .stats-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
-    .stats-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-    .stats-period.active, .stats-metric.active { background: #6f4e37 !important; color: #fff !important; border-color: #6f4e37 !important; }
-    .stats-table tr[data-stat-kind] { cursor: pointer; }
-    .stats-table tr[data-stat-kind]:hover { background: #fdf8f3; }
-    .stats-chart-wrap { min-height: 320px; position: relative; }
-    .voucher-audience-note { color: #71675f; font-size: 12px; margin: 0 0 10px; }
-    .voucher-customer-option[aria-pressed="true"] { background: #f5eee7; box-shadow: inset 3px 0 #6f4e37; }
-    @@media (max-width: 900px) { .promotion-workspace, .stats-layout { grid-template-columns: 1fr; } }
-    @@media (max-width: 700px) { .stats-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .voucher-admin-page { padding-top: 24px; } }
-    @@media (max-width: 576px) { #programModal .product-picker-header { align-items: flex-start; } #programModal .product-picker-toolbar { width: 100%; } #programModal .product-picker-toolbar .product-picker-search { flex: 1 1 145px; width: auto; } .product-picker-image { flex-basis: 48px; width: 48px; height: 48px; } #programModal label.product-picker-item { gap: 9px; min-height: 66px; padding: 8px; } }
+
+    @@media (max-width: 1080px) {
+        .promo-toolbar, .promotion-workspace { grid-template-columns: 1fr; }
+        .promo-header-actions { justify-content: flex-start; }
+        .promotion-detail-panel { height: auto; max-height: none; }
+    }
+    @@media (max-width: 820px) {
+        .promotion-table thead { display: none; }
+        .promotion-table, .promotion-table tbody, .promotion-table tr.promotion-card, .promotion-table td { display: block; width: 100% !important; height: auto !important; }
+        .promotion-table tbody tr.promotion-card { padding: 10px 12px; }
+        .promotion-table tbody td { padding: 4px 0; }
+        .promo-icon-actions { justify-content: flex-start; margin-top: 4px; }
+    }
+    @@media (max-width: 700px) {
+        .promo-filter-bar { justify-content: flex-start; flex-wrap: wrap; }
+    }
 </style>
 
 <div class="voucher-admin-page">
 <div id="copyToast" class="copy-toast"><i class="fas fa-check mr-1"></i> Đã sao chép</div>
-
-<div class="welcome-row page-title-row">
-    <div>
-        <div class="eyebrow">KHUYẾN MÃI &amp; VOUCHER</div>
-        <h1>Quản lý Khuyến mãi &amp; Voucher</h1>
-        <p class="page-subtitle">Theo dõi danh sách chương trình, mã giảm giá và thống kê trực quan theo thời gian thực.</p>
-    </div>
-    <div class="d-flex" style="gap: 8px;">
-        <button type="button" class="button button-outline" onclick="openCreateProgramModal()">
-            <i class="fas fa-tags mr-1"></i> Tạo chương trình mới
-        </button>
-        <button type="button" class="button button-primary" onclick="openCreateVoucherModal()">
-            <i class="fas fa-plus mr-1"></i> Tạo voucher mới
-        </button>
-    </div>
-</div>
+@Html.AntiForgeryToken()
 
 @if (ViewBag.FormError != null)
 {
     <div class="alert alert-danger">@ViewBag.FormError</div>
 }
 
-<div class="promotion-workspace">
-    <section class="panel promotion-panel">
-        <div class="d-flex justify-content-between align-items-center flex-wrap mb-3 pb-2 border-bottom" style="gap:10px;">
-            <h2 class="mb-0">Các chương trình</h2>
-            <div class="promotion-toolbar">
-                <input type="search" id="programSearch" class="form-control form-control-sm" placeholder="Tìm chương trình..." />
-                <select id="programStatusFilter" class="form-control form-control-sm" aria-label="Lọc trạng thái">
-                    <option value="">Tất cả trạng thái</option>
-                    <option value="active">Đang chạy</option>
-                    <option value="upcoming">Sắp diễn ra</option>
-                    <option value="ended">Đã kết thúc</option>
-                    <option value="paused">Tạm dừng</option>
-                    <option value="draft">Nháp</option>
-                </select>
-            </div>
+<div class="promo-toolbar">
+    <div class="promo-filter-bar">
+        <div class="promo-search-box">
+            <i class="fas fa-search"></i>
+            <input type="search" id="promoSearchInput" class="form-control" placeholder="Tìm theo tên chương trình..." oninput="onFilterChange()" />
         </div>
-        <div class="promotion-cards" id="promotionCards">
-            @foreach (var pr in programs)
-            {
-                var usedTotal = pr.Vouchers.Sum(v => v.SoLuongDaDung);
-                var programStatus = ProgramStatusLabel(pr);
-                var statusKey = programStatus switch
-                {
-                    "Đang chạy" => "active",
-                    "Sắp diễn ra" => "upcoming",
-                    "Đã kết thúc" => "ended",
-                    "Tạm dừng" => "paused",
-                    _ => "draft"
-                };
-                var discountSummary = pr.DiscountType switch
-                {
-                    "percent" => $"Theo sản phẩm · Giảm {pr.DiscountValue:N0}%",
-                    "fixed" => $"Theo sản phẩm · Giảm {pr.DiscountValue:N0} đ/món",
-                    _ => $"Theo hóa đơn · Đơn từ {pr.MinOrderAmount:N0} đ giảm {pr.DiscountValue:N0} đ"
-                };
-                <article class="promotion-card @(pr.MaCTKM == initialProgramId ? "selected" : "")"
-                         data-program-id="@pr.MaCTKM" data-search="@pr.TenCTKM.ToLowerInvariant()" data-status="@statusKey"
-                         onclick="selectProgram(@pr.MaCTKM)">
-                    <div class="d-flex justify-content-between align-items-start" style="gap:10px;">
-                        <div>
-                            <div class="promotion-card-title">@pr.TenCTKM</div>
-                            <div class="promotion-card-meta">@discountSummary</div>
-                            <div class="promotion-card-meta">
-                                @(pr.NgayBatDau?.ToString("dd/MM/yyyy") ?? "Không giới hạn")
-                                – @(pr.NgayKetThuc?.ToString("dd/MM/yyyy") ?? "Không giới hạn")
-                                · @usedTotal lượt dùng
-                            </div>
-                        </div>
-                        <span class="badge @(programStatus == "Đang chạy" ? "badge-success" : programStatus == "Tạm dừng" ? "badge-warning" : "badge-secondary")">@programStatus</span>
-                    </div>
-                    <div class="promotion-card-actions">
-                        <button type="button" class="button button-small button-outline" onclick="event.stopPropagation();openEditProgramModal(@pr.MaCTKM)">Sửa</button>
-                        @if (programStatus == "Đang chạy" || programStatus == "Tạm dừng")
-                        {
-                            <form asp-action="ToggleProgramStatus" method="post" onclick="event.stopPropagation()">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="id" value="@pr.MaCTKM" />
-                                <button type="submit" class="button button-small button-outline">@(programStatus == "Đang chạy" ? "Tạm dừng" : "Kích hoạt")</button>
-                            </form>
-                        }
-                    </div>
-                </article>
-            }
-            @if (!programs.Any())
-            {
-                <div class="text-center py-5">
-                    <p class="text-muted mb-2">Chưa có chương trình khuyến mãi nào.</p>
-                    <button type="button" class="button button-primary" onclick="openCreateProgramModal()">Tạo chương trình đầu tiên</button>
-                </div>
-            }
-            @if (programVouchers.Any(voucher => !voucher.MaCTKM.HasValue))
-            {
-                var unlinkedCount = programVouchers.Count(voucher => !voucher.MaCTKM.HasValue);
-                <article class="promotion-card" data-program-id="unlinked" data-search="voucher chưa gắn chương trình" data-status="active" onclick="selectUnlinkedVouchers()">
-                    <div class="promotion-card-title">Voucher chưa gắn chương trình</div>
-                    <div class="promotion-card-meta">@unlinkedCount mã voucher · quản lý riêng</div>
-                </article>
-            }
-        </div>
-    </section>
-
-    <section class="panel promotion-panel">
-        <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <h2 class="mb-1">Chi tiết chương trình</h2>
-                <div id="programDetailTitle" class="text-muted small">Chọn chương trình để xem chi tiết</div>
-            </div>
-            <button type="button" class="button button-small button-outline" onclick="openCreateVoucherModal()">+ Tạo voucher</button>
-        </div>
-        <div id="programDetailBody">
-            <div class="program-detail-tabs" role="tablist" aria-label="Loại ưu đãi">
-                <button type="button" class="program-detail-tab active" data-detail-type="voucher" onclick="switchProgramDetail('voucher')">Voucher</button>
-                <button type="button" class="program-detail-tab" data-detail-type="percent" onclick="switchProgramDetail('percent')">Giảm %</button>
-                <button type="button" class="program-detail-tab" data-detail-type="fixed" onclick="switchProgramDetail('fixed')">Giảm số tiền</button>
-            </div>
-            <div id="programDetailList" class="program-detail-list"></div>
-            <div id="programProductSection" class="program-products" style="display:none;">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <strong>Sản phẩm khuyến mãi</strong>
-                    <button type="button" class="button button-small button-outline" onclick="openEditProgramModal(Number(document.querySelector('.promotion-card.selected')?.dataset.programId))">Sửa sản phẩm</button>
-                </div>
-                <div class="small text-muted mb-2">Kéo thả để đổi thứ tự hiển thị trên trang cửa hàng.</div>
-                <div id="programNoProductsMessage" class="small text-muted mb-2" style="display:none;">
-                    Chưa gắn sản phẩm.
-                    <button type="button" class="button button-small button-outline ml-2" onclick="openEditProgramModal(Number(document.querySelector('.promotion-card.selected')?.dataset.programId))">Chọn sản phẩm</button>
-                </div>
-                <div class="table-scroll">
-                    <table class="data-table admin-data-table custom-admin-table">
-                        <thead><tr><th>THỨ TỰ</th><th>SẢN PHẨM</th><th>GIÁ SAU GIẢM</th><th>HIỆN ĐẦU TRANG</th></tr></thead>
-                        <tbody id="promotedProductsSortable">
-                            @foreach (var sp in promotedProducts)
-                            {
-                                <tr class="draggable-row" draggable="true" data-kmsp-id="@sp.MaKMSP" data-program-id="@(sp.MaCTKM?.ToString() ?? "")">
-                                    <td class="col-center text-muted"><i class="fas fa-grip-vertical mr-1"></i><span class="sort-order-num">@sp.SortOrder</span></td>
-                                    <td><strong>@sp.TenSP</strong></td>
-                                    <td class="money-cell font-weight-bold">@sp.GiaSauGiam.ToString("N0") đ</td>
-                                    <td class="col-center">
-                                        <div class="custom-control custom-switch">
-                                            <input type="checkbox" class="custom-control-input" id="sw_@sp.MaKMSP" checked="@sp.ShowOnStorefront" onchange="toggleStorefront(@sp.MaKMSP, this.checked)" />
-                                            <label class="custom-control-label" for="sw_@sp.MaKMSP"></label>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                            @if (!promotedProducts.Any())
-                            {
-                                <tr><td colspan="4" class="text-center py-3 muted-cell">Chưa gắn sản phẩm.</td></tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <div id="programDetailEmpty" class="small text-muted py-4" style="display:none;">Chọn một chương trình ở bên trái để xem nội dung áp dụng.</div>
-    </section>
+        <select id="promoStatusFilter" class="promo-filter-select" aria-label="Lọc theo trạng thái" onchange="onFilterChange()">
+            <option value="">Trạng thái: Tất cả</option>
+            <option value="enabled">Kích hoạt</option>
+            <option value="disabled">Đã ngừng</option>
+            <option value="running">Đang diễn ra</option>
+            <option value="upcoming">Sắp diễn ra</option>
+            <option value="ended">Đã hết hạn</option>
+        </select>
+        <select id="promoTypeFilter" class="promo-filter-select" aria-label="Lọc theo loại giảm" onchange="onFilterChange()">
+            <option value="">Loại giảm: Tất cả</option>
+            <option value="order">Hóa đơn</option>
+            <option value="product">Sản phẩm</option>
+        </select>
+    </div>
+    <div class="promo-header-actions">
+        <button type="button" class="button button-outline" onclick="$('#pricingPreviewModal').modal('show')">
+            <i class="fas fa-calculator mr-1"></i> Tính thử
+        </button>
+        <button type="button" class="button button-outline" onclick="openCreateProgramModal()">
+            <i class="fas fa-plus mr-1"></i> Chương trình
+        </button>
+    </div>
 </div>
 
-<section class="panel promotion-statistics">
-    <div class="d-flex justify-content-between align-items-center flex-wrap" style="gap:10px;">
-        <h2>Thống kê khuyến mãi</h2>
-        <div class="stats-controls" role="group" aria-label="Khoảng thời gian thống kê">
-            <button type="button" class="button button-small button-outline stats-period" data-period="month" onclick="setStatsPeriod('month')">Tháng</button>
-            <button type="button" class="button button-small button-outline stats-period active" data-period="quarter" onclick="setStatsPeriod('quarter')">Quý</button>
-            <button type="button" class="button button-small button-outline stats-period" data-period="year" onclick="setStatsPeriod('year')">Năm</button>
-            <button type="button" class="button button-small button-outline stats-period" data-period="custom" onclick="setStatsPeriod('custom')">Tùy chọn</button>
-            <button type="button" class="button button-small button-primary" onclick="$('#pricingPreviewModal').modal('show')"><i class="fas fa-calculator mr-1"></i>Tính thử</button>
-            <button type="button" class="button button-small button-outline" onclick="exportPromotionStats()"><i class="fas fa-file-export mr-1"></i>Xuất Excel</button>
+<div class="promotion-workspace">
+    <!-- BÊN TRÁI (60%): BẢNG CHƯƠNG TRÌNH KHUYẾN MÃI GIỐNG KHUNG QUẢN LÝ ĐƠN HÀNG -->
+    <section class="panel promotion-table-panel" id="promoTablePanel">
+        <div class="promotion-panel-head">
+            <h2>Chương trình <span class="promo-count-muted">(@programs.Count)</span></h2>
         </div>
-    </div>
-    <div id="customStatsRange" class="stats-controls mt-2" style="display:none;">
-        <label class="small mb-0">Từ <input type="date" id="statsStartDate" class="form-control form-control-sm d-inline-block" style="width:auto;" onchange="renderPromotionStatistics()" /></label>
-        <label class="small mb-0">Đến <input type="date" id="statsEndDate" class="form-control form-control-sm d-inline-block" style="width:auto;" onchange="renderPromotionStatistics()" /></label>
-    </div>
-    <div class="stats-kpis">
-        <div class="voucher-kpi-card"><div class="voucher-kpi-title">Lượt dùng</div><div class="voucher-kpi-num" id="statsUsageKpi">@stats.TotalUsedCount</div></div>
-        <div class="voucher-kpi-card"><div class="voucher-kpi-title">Tổng tiền giảm</div><div class="voucher-kpi-num" id="statsDiscountKpi">@stats.TotalDiscountAmount.ToString("N0") đ</div></div>
-        <div class="voucher-kpi-card"><div class="voucher-kpi-title">Hóa đơn áp dụng</div><div class="voucher-kpi-num" id="statsOrdersKpi">@stats.PromoOrdersCount</div></div>
-        <div class="voucher-kpi-card"><div class="voucher-kpi-title">Voucher còn hiệu lực</div><div class="voucher-kpi-num" id="statsVouchersKpi">@stats.ActiveVouchers / @stats.TotalVouchers</div><div class="small text-muted">đang hoạt động / tổng voucher</div></div>
-    </div>
-    <div class="d-flex justify-content-between align-items-center flex-wrap mb-2" style="gap:8px;">
-        <strong id="statsTableTitle">Số liệu theo quý</strong>
-        <div class="stats-controls">
-            <span class="small text-muted">Hiển thị:</span>
-            <button type="button" class="button button-small button-outline stats-metric active" data-metric="uses" onclick="setStatsMetric('uses')">Lượt dùng</button>
-            <button type="button" class="button button-small button-outline stats-metric" data-metric="discount" onclick="setStatsMetric('discount')">Tiền giảm</button>
-        </div>
-    </div>
-    <div class="stats-layout">
-        <div class="table-scroll">
-            <table class="data-table admin-data-table custom-admin-table stats-table">
-                <thead id="promotionStatsHead"></thead>
-                <tbody id="promotionStatsBody"></tbody>
+        <div class="promotion-table-wrap">
+            <table id="programsTable" class="promotion-table">
+                <thead>
+                    <tr>
+                        <th style="width: 29%;">Chương trình</th>
+                        <th style="width: 13%;">Loại giảm</th>
+                        <th style="width: 22%;">Thời gian</th>
+                        <th style="width: 17%;">Trạng thái</th>
+                        <th style="width: 19%; text-align: right;">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="programsTableBody">
+                    @foreach (var pr in programs)
+                    {
+                        var enabled = IsProgramEnabled(pr);
+                        var timeKey = ProgramTimeKey(pr);
+                        var timeLabel = ProgramTimeLabel(timeKey);
+                        var isOrderScope = pr.DiscountType == "order_threshold";
+                        var scopeKey = isOrderScope ? "order" : "product";
+                        var scopeLabel = isOrderScope ? "Hóa đơn" : "Sản phẩm";
+                        var discountDetailText = pr.DiscountType switch
+                        {
+                            "percent" => $"Giảm {pr.DiscountValue:N0}%" + (pr.MaxDiscountAmount.HasValue ? $" (tối đa {pr.MaxDiscountAmount.Value:N0} đ)" : ""),
+                            "fixed" => $"Giảm {pr.DiscountValue:N0} đ / món",
+                            _ => $"Đơn từ {pr.MinOrderAmount:N0} đ giảm {pr.DiscountValue:N0} đ"
+                        };
+                        var startText = pr.NgayBatDau?.ToString("dd/MM/yyyy HH:mm") ?? "Không giới hạn";
+                        var endText = pr.NgayKetThuc?.ToString("dd/MM/yyyy HH:mm") ?? "Không giới hạn";
+                        <tr class="promotion-card js-program-row @(pr.MaCTKM == initialProgramId ? "selected" : "")"
+                            data-program-id="@pr.MaCTKM"
+                            data-search="@pr.TenCTKM.ToLowerInvariant()"
+                            data-enabled="@(enabled ? "enabled" : "disabled")"
+                            data-time="@timeKey"
+                            data-scope="@scopeKey"
+                            onclick="openEditProgramModal(@pr.MaCTKM)">
+                            <td>
+                                <div class="promotion-card-title" title="@pr.TenCTKM">@pr.TenCTKM</div>
+                                <div class="promotion-card-sub" title="@discountDetailText">@discountDetailText</div>
+                            </td>
+                            <td>
+                                <span class="promo-scope-pill @(isOrderScope ? "is-order" : "")">@scopeLabel</span>
+                            </td>
+                            <td class="promo-time-cell">
+                                <div>@startText</div>
+                                <div class="promo-time-end">@endText</div>
+                            </td>
+                            <td>
+                                <div class="promo-status-stack">
+                                    <span class="promo-switch-pill @(enabled ? "is-on" : "is-off")">@(enabled ? "Kích hoạt" : "Đã ngừng")</span>
+                                    <span class="promo-time-state is-@timeKey @(enabled ? "" : "is-off")">@timeLabel</span>
+                                </div>
+                            </td>
+                            <td style="text-align: right;" onclick="event.stopPropagation()">
+                                <div class="promo-icon-actions">
+                                    <button type="button" class="promo-icon-btn" title="Sửa chương trình" aria-label="Sửa chương trình" onclick="openEditProgramModal(@pr.MaCTKM)">
+                                        <i class="fas fa-pen"></i>
+                                    </button>
+                                    <form asp-action="ToggleProgramStatus" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@pr.MaCTKM" />
+                                        <button type="submit" class="promo-icon-btn" title="@(enabled ? "Tạm dừng" : "Kích hoạt")" aria-label="@(enabled ? "Tạm dừng" : "Kích hoạt")">
+                                            <i class="fas @(enabled ? "fa-pause" : "fa-play")"></i>
+                                        </button>
+                                    </form>
+                                    <form asp-action="DeleteProgram" method="post" class="d-inline" onsubmit="return confirm('Xóa chương trình &quot;@pr.TenCTKM&quot;? Nếu đã có lượt dùng, hệ thống sẽ chuyển sang Đã ngừng để giữ lịch sử hóa đơn.');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@pr.MaCTKM" />
+                                        <button type="submit" class="promo-icon-btn is-danger" title="Xóa chương trình" aria-label="Xóa chương trình">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    <tr id="programsEmptyRow" style="display:none;">
+                        <td colspan="5" class="text-center py-5 text-muted">Không có chương trình khuyến mãi phù hợp.</td>
+                    </tr>
+                </tbody>
             </table>
         </div>
-        <div class="stats-chart-wrap"><canvas id="promotionQuarterChart"></canvas></div>
-    </div>
-</section>
 
+        <div class="promo-pagination-bar">
+            <span id="promoPaginationInfo">Hiển thị 0 trên 0 mục</span>
+            <div class="promo-pagination-right">
+                <label class="promo-page-size-wrap mb-0">
+                    <span>Mỗi trang</span>
+                    <select id="promoPageSizeSelect" class="promo-page-size-select" onchange="onPageSizeChange(this.value)">
+                        <option value="10" selected>10</option>
+                        <option value="20">20</option>
+                        <option value="50">50</option>
+                    </select>
+                </label>
+                <div class="promo-pagination-btns" id="promoPaginationBtns"></div>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+<!-- MODAL HÓA ĐƠN ĐÃ ÁP DỤNG -->
 <div class="modal fade" id="promoOrdersModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
         <div class="modal-content">
@@ -379,6 +463,7 @@
     </div>
 </div>
 
+<!-- MODAL TÍNH THỬ GIÁ -->
 <div class="modal fade" id="pricingPreviewModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
         <div class="modal-content">
@@ -400,7 +485,7 @@
     </div>
 </div>
 
-<!-- MODAL TẠO / SỬA CHƯƠNG TRÌNH KHUYẾN MÃI -->
+<!-- MODAL TẠO / SỬA CHƯƠNG TRÌNH KHUYẾN MÃI (THỐNG NHẤT 1 FORM) -->
 <div class="modal fade" id="programModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
         <div class="modal-content" style="border-radius: 12px;">
@@ -412,27 +497,26 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" id="progMaCTKM" name="maCTKM" value="0" />
                 <input type="hidden" id="progDiscountType" name="discountType" value="percent" />
+                <input type="hidden" id="progStatusInput" name="status" value="active" />
 
-                <ul class="nav nav-pills mb-3" id="programTypeTabs" style="gap: 6px;">
-                    <li class="nav-item"><button type="button" class="btn btn-sm btn-active-coffee js-prog-tab" data-ptype="percent" onclick="switchProgramType('percent')">Giảm %</button></li>
-                    <li class="nav-item"><button type="button" class="btn btn-sm btn-outline-coffee js-prog-tab" data-ptype="fixed" onclick="switchProgramType('fixed')">Giảm số tiền cố định</button></li>
-                    <li class="nav-item"><button type="button" class="btn btn-sm btn-outline-coffee js-prog-tab" data-ptype="order_threshold" onclick="switchProgramType('order_threshold')">Giảm theo hóa đơn</button></li>
-                </ul>
-
-                <div id="percentFixedWarning" class="alert alert-warning small py-2">
-                    <i class="fas fa-exclamation-triangle mr-1"></i> Lưu ý: Trong cùng một hóa đơn, <strong>Giảm %</strong> và <strong>Giảm số tiền cố định</strong> không áp dụng cùng lúc. Hệ thống sẽ tự động chọn chương trình có lợi hơn cho khách hàng.
+                <div class="mb-3">
+                    <div class="small font-weight-bold mb-2">Loại chương trình</div>
+                    <ul class="nav nav-pills" id="programTypeTabs" style="gap: 6px;">
+                        <li class="nav-item"><button type="button" class="btn btn-sm btn-active-coffee js-prog-tab" data-ptype="percent" onclick="switchProgramType('percent')">Sản phẩm · Giảm %</button></li>
+                        <li class="nav-item"><button type="button" class="btn btn-sm btn-outline-coffee js-prog-tab" data-ptype="fixed" onclick="switchProgramType('fixed')">Sản phẩm · Giảm tiền</button></li>
+                        <li class="nav-item"><button type="button" class="btn btn-sm btn-outline-coffee js-prog-tab" data-ptype="order_threshold" onclick="switchProgramType('order_threshold')">Hóa đơn</button></li>
+                    </ul>
                 </div>
 
                 <div class="dialog-fields">
-                    <label>Tên chương trình *<input id="progTenCTKM" name="tenCTKM" required maxlength="150" placeholder="VD: Ưu đãi cuối tuần" /></label>
-                    <label>Trạng thái
-                        <select id="progStatus" name="status">
-                            <option value="draft">Nháp</option>
-                            <option value="active" selected>Đang chạy</option>
-                            <option value="paused">Tạm dừng</option>
-                            <option value="expired">Hết hạn</option>
-                        </select>
-                    </label>
+                    <label>Tên chương trình *<input id="progTenCTKM" name="tenCTKM" required maxlength="150" placeholder="VD: Ưu đãi tháng 12" /></label>
+                    <div>
+                        <span class="small font-weight-bold d-block mb-2">Trạng thái kích hoạt</span>
+                        <label class="voucher-option-toggle mb-0" style="min-height:38px;">
+                            <input type="checkbox" id="progActiveSwitch" checked onchange="document.getElementById('progStatusInput').value = this.checked ? 'active' : 'paused';" />
+                            <span>Kích hoạt chương trình</span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="dialog-fields">
@@ -476,119 +560,36 @@
     </div>
 </div>
 
-<!-- MODAL TẠO / SỬA VOUCHER -->
-<div class="modal fade" id="voucherModal" tabindex="-1" role="dialog" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-        <div class="modal-content" style="border-radius: 12px;">
-            <div class="modal-header" style="background: #fdfbf8;">
-                <h5 class="modal-title font-weight-bold" id="voucherModalTitle">Tạo voucher mới</h5>
-                <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
-            </div>
-            <form id="voucherModalForm" asp-action="@(editing == null ? "Create" : "Edit")" method="post" class="dialog-form p-4">
-                @Html.AntiForgeryToken()
-                <input type="hidden" id="modalMaVoucher" name="MaVoucher" value="@(editing?.MaVoucher ?? 0)" />
-                <div class="dialog-fields">
-                    <label>Mã voucher (duy nhất) *<input id="modalMaCode" name="MaCode" value="@(editing?.MaCode ?? "")" maxlength="50" required placeholder="VD: COFFEE10" /></label>
-                    <label>Thuộc chương trình KM (tùy chọn)
-                        <select id="modalMaCTKM" name="MaCTKM">
-                            <option value="">-- Chưa gắn chương trình --</option>
-                            @foreach (var pr in programs) { <option value="@pr.MaCTKM" selected="@(editing?.MaCTKM == pr.MaCTKM)">@pr.TenCTKM</option> }
-                        </select>
-                    </label>
-                </div>
-                <label>Tên voucher / mô tả *<input id="modalTenChuongTrinh" name="TenChuongTrinh" value="@(editing?.TenChuongTrinh ?? "")" maxlength="150" required placeholder="VD: Giảm 10% đơn cuối tuần" /></label>
-                <div class="dialog-fields">
-                    <label>Hình thức sử dụng
-                        <select id="usageTypeInput" name="usageType" onchange="setUsageType(this.value)">
-                            <option value="multi" selected="@(!isSingleUse)">Dùng nhiều lần</option>
-                            <option value="single" selected="@(isSingleUse)">Dùng 1 lần</option>
-                        </select>
-                    </label>
-                    <label>Số lượt tối đa
-                        <input id="soLuongToiDaInput" name="SoLuongToiDa" type="number" min="1" value="@(editing?.SoLuongToiDa.ToString(CultureInfo.InvariantCulture) ?? "100")" required />
-                    </label>
-                </div>
-                <div class="dialog-fields">
-                    <label>Kiểu giảm giá
-                        <select id="modalLoaiGiamGia" name="LoaiGiamGia" onchange="onVoucherDiscountTypeChange(this.value)">
-                            <option value="1" selected="@(editDiscountType == 1)">Giảm %</option>
-                            <option value="2" selected="@(editDiscountType == 2)">Giảm số tiền cố định</option>
-                            <option value="3" selected="@(editDiscountType == 3)">Giảm theo hóa đơn</option>
-                        </select>
-                    </label>
-                    <label>Giá trị giảm *
-                        <input id="modalGiaTriGiam" name="GiaTriGiam" type="number" min="0" step="0.01" value="@(editing?.GiaTriGiam.ToString(CultureInfo.InvariantCulture) ?? "")" required />
-                    </label>
-                </div>
-                <div class="dialog-fields">
-                    <label><span id="modalDonToiThieuLabel">Đơn tối thiểu (đ)</span><input id="modalDonToiThieu" name="DonToiThieu" type="number" min="0" step="1000" value="@(editing?.DonToiThieu.ToString(CultureInfo.InvariantCulture) ?? "0")" /></label>
-                    <label>Giảm tối đa (đ)<input id="modalGiamToiDa" name="GiamToiDa" type="number" min="0" step="1000" value="@(editing?.GiamToiDa?.ToString(CultureInfo.InvariantCulture) ?? "")" placeholder="Không bắt buộc" /></label>
-                </div>
-                <div class="dialog-fields">
-                    <label>Thời gian bắt đầu<input id="modalNgayBatDau" name="NgayBatDau" type="datetime-local" value="@DateValue(editing?.NgayBatDau)" /></label>
-                    <label>Thời gian kết thúc<input id="modalNgayKetThuc" name="NgayKetThuc" type="datetime-local" value="@DateValue(editing?.NgayKetThuc)" /></label>
-                </div>
-                <div id="modalTrangThaiWrapper" style="@(editing != null ? "" : "display:none;")">
-                    <label class="voucher-option-toggle"><input id="modalTrangThaiCheckbox" name="TrangThai" type="checkbox" value="true" checked="@(editing?.TrangThai ?? true)" /><span>Đang hoạt động</span></label>
-                </div>
-                <div class="voucher-customer-picker mb-3">
-                    <label for="voucherAudienceType" class="font-weight-bold small">Đối tượng được dùng</label>
-                    <select id="voucherAudienceType" name="audienceType" class="form-control mb-2" onchange="refreshVoucherAudience()">
-                        <option value="all" selected="@(audienceType == "all")">Tất cả khách hàng · Công khai</option>
-                        <option value="tier" selected="@(audienceType == "tier")">Theo hạng thẻ · Riêng</option>
-                        <option value="selected" selected="@(audienceType == "selected")">Khách cụ thể · Riêng</option>
-                    </select>
-                    <p id="voucherPercentAudienceNote" class="voucher-audience-note">Voucher giảm % chỉ áp dụng riêng theo hạng thẻ hoặc khách được chọn; mỗi khách dùng tối đa một lần.</p>
-                    <div id="voucherTierPicker" style="@(audienceType == "tier" ? "" : "display:none;")">
-                        <label for="voucherAudienceTier" class="small mb-1">Hạng thẻ được áp dụng</label>
-                        <select id="voucherAudienceTier" name="audienceTier" class="form-control">
-                            <option value="">-- Chọn hạng thẻ --</option>
-                            @foreach (var tier in new[] { "Đồng", "Bạc", "Vàng", "Kim Cương" })
-                            {
-                                <option value="@tier" selected="@(audienceTier == tier)">@tier</option>
-                            }
-                        </select>
-                    </div>
-                    <div id="voucherCustomerPicker" class="mt-2" style="@(audienceType == "selected" ? "" : "display:none;")">
-                        <label class="small mb-1" for="voucherCustomerSearch">Chọn một hoặc nhiều khách hàng</label>
-                        <input type="search" id="voucherCustomerSearch" class="form-control" placeholder="Tìm tên, email hoặc hạng..." autocomplete="off" />
-                        <div id="voucherCustomerList" class="voucher-customer-list" aria-label="Danh sách khách hàng">
-                            @foreach (var customer in customers)
-                            {
-                                <label class="voucher-customer-option d-flex align-items-center" data-search="@($"{customer.HoTen} {customer.Email} {customer.HangTV}".Trim().ToLowerInvariant())">
-                                    <input type="checkbox" name="selectedCustomerIds" value="@customer.MaKH" checked="@selectedCustomerIds.Contains(customer.MaKH)" />
-                                    <span>@customer.HoTen <small>@customer.HangTV · @(customer.Email ?? "chưa có email")</small></span>
-                                </label>
-                            }
-                            @if (customers.Count == 0)
-                            {
-                                <p class="small text-muted p-2 mb-0">Chưa có khách hàng đang hoạt động.</p>
-                            }
-                        </div>
-                    </div>
-                </div>
-                <div class="dialog-actions mt-4 pt-3 border-top d-flex justify-content-end" style="gap: 8px;">
-                    <button type="button" class="button button-outline" data-dismiss="modal">Đóng</button>
-                    <button id="modalSubmitBtn" class="button button-primary" type="submit">@(editing == null ? "Tạo voucher" : "Lưu thay đổi")</button>
-                </div>
-            </form>
-        </div>
-    </div>
 </div>
 
-</div>
 @section Scripts {
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <script>
         var vouchersData = @Html.Raw(vouchersJson);
         var programsData = @Html.Raw(programsJson);
+        var promotedProductsData = @Html.Raw(promotedProductsJson);
         var allProducts = @Html.Raw(allProductsJson);
+        var customersData = @Html.Raw(customersJson);
         var promoOrdersData = @Html.Raw(promoOrdersJson);
+
+        var currentPage = 1;
+        var pageSize = 10;
+        var isDetailPinned = true;
+        var listMode = 'program';
+        var selectedProgramId = @initialProgramId;
+        var selectedVoucherId = 0;
+        var activeDetailTab = 'direct'; // 'voucher' | 'direct' | 'order'
         var previewLines = [];
-        var selectedProgramDetailType = 'voucher';
-        var selectedStatsPeriod = 'quarter';
-        var selectedStatsMetric = 'uses';
-        var promotionStatsChart = null;
+
+        function getAntiForgeryToken() {
+            var input = document.querySelector('input[name="__RequestVerificationToken"]');
+            return input ? input.value : '';
+        }
+
+        function escapeHtml(value) {
+            var el = document.createElement('span');
+            el.textContent = value == null ? '' : String(value);
+            return el.innerHTML;
+        }
 
         function copyVoucherCode(code) {
             if (navigator.clipboard) navigator.clipboard.writeText(code);
@@ -597,125 +598,440 @@
             setTimeout(function () { toast.style.display = 'none'; }, 1800);
         }
 
-        function escapeHtml(value) {
-            var element = document.createElement('span');
-            element.textContent = value == null ? '' : String(value);
-            return element.innerHTML;
+        function onPageSizeChange(val) {
+            pageSize = Math.max(1, Number(val) || 10);
+            currentPage = 1;
+            applyFiltersAndPagination();
         }
 
-        function selectProgram(id) {
-            var program = programsData.find(function (item) { return item.maCTKM === Number(id); });
-            if (!program) return;
-            document.querySelectorAll('.promotion-card').forEach(function (card) {
-                card.classList.toggle('selected', Number(card.dataset.programId) === Number(id));
-            });
-            document.getElementById('programDetailTitle').textContent = program.tenCTKM;
-            document.getElementById('programDetailBody').style.display = '';
-            document.getElementById('programDetailEmpty').style.display = 'none';
-            document.querySelectorAll('#promotedProductsSortable tr[data-kmsp-id]').forEach(function (row) {
-                row.hidden = Number(row.dataset.programId) !== Number(id);
-            });
-            var productRows = document.querySelectorAll('#promotedProductsSortable tr[data-kmsp-id]:not([hidden])');
-            var hasProductPromotion = program.discountType === 'percent' || program.discountType === 'fixed';
-            document.getElementById('programProductSection').style.display = productRows.length || hasProductPromotion ? '' : 'none';
-            document.getElementById('programNoProductsMessage').style.display = productRows.length ? 'none' : '';
-            renderProgramDetails();
+        function onFilterChange() {
+            currentPage = 1;
+            applyFiltersAndPagination();
         }
 
-        function selectUnlinkedVouchers() {
-            document.querySelectorAll('.promotion-card').forEach(function (card) {
-                card.classList.toggle('selected', card.dataset.programId === 'unlinked');
+        function switchListMode(mode) {
+            if (listMode === mode) return;
+            listMode = mode;
+            currentPage = 1;
+            isDetailPinned = true;
+            document.getElementById('programsTable').style.display = mode === 'program' ? '' : 'none';
+            document.getElementById('vouchersTable').style.display = mode === 'voucher' ? '' : 'none';
+            document.querySelectorAll('.list-mode-tab').forEach(function (tab) {
+                tab.classList.toggle('active', tab.getAttribute('data-list-mode') === mode);
             });
-            document.getElementById('programDetailTitle').textContent = 'Voucher chưa gắn chương trình';
-            document.getElementById('programDetailBody').style.display = '';
-            document.getElementById('programDetailEmpty').style.display = 'none';
-            document.getElementById('programProductSection').style.display = 'none';
-            document.querySelectorAll('#promotedProductsSortable tr[data-kmsp-id]').forEach(function (row) { row.hidden = true; });
-            renderProgramDetails();
-        }
-
-        function switchProgramDetail(type) {
-            selectedProgramDetailType = type;
-            document.querySelectorAll('.program-detail-tab').forEach(function (button) {
-                button.classList.toggle('active', button.dataset.detailType === type);
-            });
-            renderProgramDetails();
-        }
-
-        function renderProgramDetails() {
-            var selected = document.querySelector('.promotion-card.selected');
-            var isUnlinked = selected && selected.dataset.programId === 'unlinked';
-            var program = selected && !isUnlinked && programsData.find(function (item) { return item.maCTKM === Number(selected.dataset.programId); });
-            var list = document.getElementById('programDetailList');
-            if (!program && !isUnlinked) {
-                document.getElementById('programDetailBody').style.display = 'none';
-                document.getElementById('programDetailEmpty').style.display = '';
-                list.innerHTML = '';
-                return;
-            }
-
-            var linkedVouchers = isUnlinked
-                ? vouchersData.filter(function (voucher) { return !voucher.maCTKM; })
-                : vouchersData.filter(function (voucher) { return voucher.maCTKM === program.maCTKM; });
-            if (selectedProgramDetailType === 'voucher' || isUnlinked) {
-                if (isUnlinked && selectedProgramDetailType !== 'voucher') {
-                    linkedVouchers = linkedVouchers.filter(function (voucher) {
-                        return selectedProgramDetailType === 'percent' ? voucher.loaiGiamGia === 1 : voucher.loaiGiamGia !== 1;
-                    });
-                }
-                list.innerHTML = linkedVouchers.length ? linkedVouchers.map(function (voucher) {
-                    var audience = voucher.audienceType === 'selected'
-                        ? 'Riêng · ' + (voucher.audienceCustomerIds || []).length + ' khách'
-                        : voucher.audienceType === 'tier' ? 'Riêng · hạng ' + escapeHtml(voucher.audienceTier)
-                            : 'Công khai';
-                    return '<div class="program-detail-item d-flex justify-content-between align-items-center flex-wrap" style="gap:8px;">' +
-                        '<div><strong>' + escapeHtml(voucher.maCode) + '</strong><div class="small text-muted">' +
-                        audience + ' · ' + Number(voucher.soLuongToiDa - voucher.soLuongDaDung) + ' lượt còn lại</div></div>' +
-                        '<div class="d-flex" style="gap:6px;"><button type="button" class="button button-small button-outline js-copy-voucher" data-code="' + escapeHtml(voucher.maCode) + '">Sao chép</button>' +
-                        '<button type="button" class="button button-small button-outline js-edit-voucher" data-voucher-id="' + voucher.maVoucher + '">Sửa</button></div></div>';
-                }).join('') : '<div class="small text-muted py-3">Chưa có voucher gắn với chương trình này.</div>';
-                list.querySelectorAll('.js-copy-voucher').forEach(function (button) {
-                    button.addEventListener('click', function () { copyVoucherCode(button.dataset.code); });
-                });
-                list.querySelectorAll('.js-edit-voucher').forEach(function (button) {
-                    button.addEventListener('click', function () { openEditVoucherModal(Number(button.dataset.voucherId)); });
-                });
-            } else if (selectedProgramDetailType === 'percent' && program.discountType === 'percent') {
-                list.innerHTML = '<div class="program-detail-item"><strong>Giảm ' + Number(program.discountValue).toLocaleString('vi-VN') + '%</strong>' +
-                    (program.maxDiscountAmount ? '<div class="small text-muted">Tối đa ' + Number(program.maxDiscountAmount).toLocaleString('vi-VN') + ' đ</div>' : '') +
-                    '<div class="small text-muted">Đơn tối thiểu ' + Number(program.minOrderAmount).toLocaleString('vi-VN') + ' đ</div></div>';
-            } else if (selectedProgramDetailType === 'fixed' && (program.discountType === 'fixed' || program.discountType === 'order_threshold')) {
-                list.innerHTML = '<div class="program-detail-item"><strong>Giảm ' + Number(program.discountValue).toLocaleString('vi-VN') + ' đ</strong>' +
-                    '<div class="small text-muted">' + (program.discountType === 'order_threshold' ? 'Đơn tối thiểu ' + Number(program.minOrderAmount).toLocaleString('vi-VN') + ' đ' : 'Áp dụng theo sản phẩm') + '</div></div>';
+            document.getElementById('promoSearchInput').placeholder = mode === 'voucher'
+                ? 'Tìm theo mã voucher...'
+                : 'Tìm theo tên chương trình...';
+            var typeSel = document.getElementById('promoTypeFilter');
+            typeSel.innerHTML = mode === 'voucher'
+                ? '<option value="">Loại giảm: Tất cả</option><option value="percent">Phần trăm</option><option value="amount">Số tiền</option>'
+                : '<option value="">Loại giảm: Tất cả</option><option value="order">Hóa đơn</option><option value="product">Sản phẩm</option>';
+            applyFiltersAndPagination();
+            updatePinHint();
+            if (mode === 'program') {
+                selectedVoucherId = 0;
+                if (selectedProgramId) selectProgram(selectedProgramId, false);
+                else clearDetailSelection();
             } else {
-                list.innerHTML = '<div class="small text-muted py-3">Chương trình này không có mức giảm thuộc nhóm đang chọn.</div>';
+                selectedProgramId = 0;
+                document.querySelectorAll('.js-program-row').forEach(function (r) { r.classList.remove('selected'); });
+                var firstVoucher = document.querySelector('.js-voucher-row');
+                if (firstVoucher) selectVoucher(Number(firstVoucher.dataset.voucherId), false);
+                else clearDetailSelection();
             }
         }
 
-        function filterPrograms() {
-            var keyword = document.getElementById('programSearch').value.trim().toLocaleLowerCase();
-            var status = document.getElementById('programStatusFilter').value;
-            document.querySelectorAll('.promotion-card').forEach(function (card) {
-                card.style.display = (!keyword || card.dataset.search.includes(keyword))
-                    && (!status || card.dataset.status === status) ? '' : 'none';
+        function applyFiltersAndPagination() {
+            var q = (document.getElementById('promoSearchInput').value || '').trim().toLowerCase();
+            var statusVal = document.getElementById('promoStatusFilter').value;
+            var typeVal = document.getElementById('promoTypeFilter').value;
+            var rowSelector = '.js-program-row';
+            var emptyRowId = 'programsEmptyRow';
+
+            var allRows = Array.from(document.querySelectorAll(rowSelector));
+            var matchedRows = allRows.filter(function (row) {
+                var searchStr = row.dataset.search || '';
+                var enabled = row.dataset.enabled || '';
+                var time = row.dataset.time || '';
+                var scope = row.dataset.scope || '';
+
+                if (q && !searchStr.includes(q)) return false;
+                if (statusVal) {
+                    if (statusVal === 'enabled' || statusVal === 'disabled') {
+                        if (enabled !== statusVal) return false;
+                    } else if (time !== statusVal) {
+                        return false;
+                    }
+                }
+                if (typeVal && scope !== typeVal) return false;
+                return true;
+            });
+
+            var total = matchedRows.length;
+            var totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+            var startIdx = (currentPage - 1) * pageSize;
+            var endIdx = Math.min(startIdx + pageSize, total);
+
+            allRows.forEach(function (row) { row.style.display = 'none'; });
+            matchedRows.slice(startIdx, endIdx).forEach(function (row) { row.style.display = ''; });
+            var emptyRow = document.getElementById(emptyRowId);
+            if (emptyRow) emptyRow.style.display = total === 0 ? '' : 'none';
+
+            var infoEl = document.getElementById('promoPaginationInfo');
+            infoEl.textContent = total === 0
+                ? 'Hiển thị 0 trên 0 mục'
+                : 'Hiển thị ' + (startIdx + 1) + '–' + endIdx + ' trên ' + total + ' mục';
+
+            var btnsEl = document.getElementById('promoPaginationBtns');
+            var btnsHtml = '<button type="button" class="promo-page-btn" ' + (currentPage <= 1 ? 'disabled' : '') + ' onclick="goToPage(' + (currentPage - 1) + ')">‹</button>';
+            for (var p = 1; p <= totalPages; p++) {
+                btnsHtml += '<button type="button" class="promo-page-btn ' + (p === currentPage ? 'active' : '') + '" onclick="goToPage(' + p + ')">' + p + '</button>';
+            }
+            btnsHtml += '<button type="button" class="promo-page-btn" ' + (currentPage >= totalPages ? 'disabled' : '') + ' onclick="goToPage(' + (currentPage + 1) + ')">›</button>';
+            btnsEl.innerHTML = btnsHtml;
+        }
+
+        function goToPage(page) {
+            currentPage = Math.max(1, page);
+            applyFiltersAndPagination();
+        }
+
+        function updatePinHint() {
+            var hint = document.getElementById('detailPinHint');
+            var btn = document.getElementById('detailPinBtn');
+            var itemLabel = listMode === 'voucher' ? 'voucher' : 'chương trình';
+            hint.textContent = isDetailPinned
+                ? 'Đã ghim · Di chuột không đổi ' + itemLabel
+                : 'Di chuột để xem nhanh · Bấm để ghim ' + itemLabel;
+            btn.classList.toggle('is-active-pin', isDetailPinned);
+            btn.setAttribute('aria-pressed', isDetailPinned ? 'true' : 'false');
+        }
+
+        function toggleDetailPin() {
+            isDetailPinned = !isDetailPinned;
+            updatePinHint();
+        }
+
+        function clearDetailSelection() {
+            selectedProgramId = 0;
+            selectedVoucherId = 0;
+            document.querySelectorAll('.js-program-row, .js-voucher-row').forEach(function (r) { r.classList.remove('selected'); });
+            document.getElementById('detailPanelHeading').textContent = listMode === 'voucher' ? 'Chi tiết voucher' : 'Chi tiết chương trình';
+            document.getElementById('detailEmptyText').textContent = listMode === 'voucher'
+                ? 'Chọn một voucher để xem chi tiết'
+                : 'Chọn một chương trình để xem chi tiết';
+            document.getElementById('detailEmptyState').style.display = '';
+            document.getElementById('detailDynamicContent').innerHTML = '';
+            document.getElementById('detailFooter').style.display = 'none';
+        }
+
+        function hoverProgram(id) {
+            if (listMode !== 'program' || isDetailPinned) return;
+            selectProgram(id, false);
+        }
+
+        function hoverVoucher(id) {
+            if (listMode !== 'voucher' || isDetailPinned) return;
+            selectVoucher(id, false);
+        }
+
+        function selectProgram(id, pinOnClick) {
+            selectedProgramId = Number(id);
+            selectedVoucherId = 0;
+            if (pinOnClick && !isDetailPinned) {
+                isDetailPinned = true;
+                updatePinHint();
+            }
+            var p = programsData.find(function (item) { return item.maCTKM === selectedProgramId; });
+            if (p) {
+                activeDetailTab = p.scopeType === 'order' ? 'order' : 'direct';
+            }
+            document.querySelectorAll('.js-program-row').forEach(function (r) {
+                r.classList.toggle('selected', Number(r.dataset.programId) === selectedProgramId);
+            });
+            document.querySelectorAll('.js-voucher-row').forEach(function (r) { r.classList.remove('selected'); });
+            renderProgramDetail(selectedProgramId);
+        }
+
+        function selectVoucher(id, pinOnClick) {
+            selectedVoucherId = Number(id);
+            selectedProgramId = 0;
+            if (pinOnClick && !isDetailPinned) {
+                isDetailPinned = true;
+                updatePinHint();
+            }
+            document.querySelectorAll('.js-voucher-row').forEach(function (r) {
+                r.classList.toggle('selected', Number(r.dataset.voucherId) === selectedVoucherId);
+            });
+            document.querySelectorAll('.js-program-row').forEach(function (r) { r.classList.remove('selected'); });
+            renderVoucherDetail(selectedVoucherId);
+        }
+
+        function switchDetailTab(tab) {
+            activeDetailTab = tab;
+            renderProgramDetail(selectedProgramId);
+        }
+
+        function renderVoucherCardHtml(v) {
+            var valText = v.loaiGiamGia === 1
+                ? 'Giảm ' + Number(v.giaTriGiam).toLocaleString('vi-VN') + '%' + (v.giamToiDa ? ' (tối đa ' + Number(v.giamToiDa).toLocaleString('vi-VN') + ' đ)' : '')
+                : 'Giảm ' + Number(v.giaTriGiam).toLocaleString('vi-VN') + ' đ';
+            var audienceLabel = v.audienceType === 'selected'
+                ? 'Riêng · ' + (v.audienceCustomerIds || []).length + ' khách'
+                : v.audienceType === 'tier'
+                    ? 'Riêng · Hạng ' + escapeHtml(v.audienceTier)
+                    : 'Công khai';
+            var dateRange = (v.ngayBatDau || 'Không giới hạn') + ' → ' + (v.ngayKetThuc || 'Không giới hạn');
+            var statusPill = v.trangThai
+                ? '<span class="promo-switch-pill is-on">Kích hoạt</span>'
+                : '<span class="promo-switch-pill is-off">Đã ngừng</span>';
+
+            return '<div class="detail-voucher-card">' +
+                '<div class="detail-voucher-top">' +
+                    '<div class="detail-voucher-code">' + escapeHtml(v.maCode) +
+                        ' <button type="button" class="btn btn-link btn-sm p-0" title="Sao chép mã" onclick="copyVoucherCode(\'' + escapeHtml(v.maCode) + '\')"><i class="far fa-copy"></i></button>' +
+                    '</div>' +
+                    statusPill +
+                '</div>' +
+                '<div class="detail-voucher-meta">' +
+                    '<div><strong>' + valText + '</strong> · Đơn tối thiểu ' + Number(v.donToiThieu).toLocaleString('vi-VN') + ' đ</div>' +
+                    '<div>Đối tượng: <span class="promo-scope-pill ' + (v.audienceType !== 'all' ? 'is-private' : '') + '" style="padding:1px 7px;">' + audienceLabel + '</span> · Đã dùng <strong>' + v.soLuongDaDung + '/' + v.soLuongToiDa + '</strong></div>' +
+                    '<div>Hạn dùng: ' + dateRange + '</div>' +
+                '</div>' +
+                '<div class="detail-voucher-actions">' +
+                    '<button type="button" class="button button-small button-outline" onclick="openAssignVoucherCustomers(' + v.maVoucher + ')"><i class="fas fa-user-plus mr-1"></i>Gán khách</button>' +
+                    '<div class="promo-icon-actions">' +
+                        '<button type="button" class="promo-icon-btn" title="Sửa voucher" onclick="openEditVoucherModal(' + v.maVoucher + ')"><i class="fas fa-pen"></i></button>' +
+                        '<form action="@Url.Action("ToggleStatus", "Vouchers", new { area = "Admin" })" method="post" class="d-inline">' +
+                            '<input type="hidden" name="__RequestVerificationToken" value="' + getAntiForgeryToken() + '" />' +
+                            '<input type="hidden" name="id" value="' + v.maVoucher + '" />' +
+                            '<button type="submit" class="promo-icon-btn" title="' + (v.trangThai ? 'Tạm dừng' : 'Kích hoạt') + '"><i class="fas ' + (v.trangThai ? 'fa-pause' : 'fa-play') + '"></i></button>' +
+                        '</form>' +
+                        '<form action="@Url.Action("Delete", "Vouchers", new { area = "Admin" })" method="post" class="d-inline" onsubmit="return confirm(\'Xóa voucher ' + escapeHtml(v.maCode) + '?\');">' +
+                            '<input type="hidden" name="__RequestVerificationToken" value="' + getAntiForgeryToken() + '" />' +
+                            '<input type="hidden" name="id" value="' + v.maVoucher + '" />' +
+                            '<button type="submit" class="promo-icon-btn is-danger" title="Xóa voucher"><i class="fas fa-trash-alt"></i></button>' +
+                        '</form>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function renderProgramDetail(id) {
+            var p = programsData.find(function (item) { return item.maCTKM === Number(id); });
+            if (!p) { clearDetailSelection(); return; }
+
+            document.getElementById('detailPanelHeading').textContent = 'Chi tiết chương trình';
+            document.getElementById('detailEmptyState').style.display = 'none';
+            document.getElementById('detailFooter').style.display = '';
+
+            var dotColor = p.isEnabled ? '#16a34a' : '#78716c';
+            var statusSummary = (p.isEnabled ? 'Kích hoạt' : 'Đã ngừng') + ' · ' + p.timeLabel;
+            var dateRangeText = (p.ngayBatDauText || 'Không giới hạn') + ' → ' + (p.ngayKetThucText || 'Không giới hạn');
+            var linkedVouchers = vouchersData.filter(function (v) { return v.maCTKM === p.maCTKM; });
+            var unlinkedVouchers = vouchersData.filter(function (v) { return !v.maCTKM; });
+
+            var tabsHtml =
+                '<div class="detail-mode-tabs" role="tablist" aria-label="Hình thức giảm của chương trình">' +
+                    '<button type="button" class="detail-mode-tab ' + (activeDetailTab === 'voucher' ? 'active' : '') + '" onclick="switchDetailTab(\'voucher\')">Giảm theo voucher (' + linkedVouchers.length + ')</button>' +
+                    '<button type="button" class="detail-mode-tab ' + (activeDetailTab === 'direct' ? 'active' : '') + '" onclick="switchDetailTab(\'direct\')">Giảm trực tiếp tiền</button>' +
+                    '<button type="button" class="detail-mode-tab ' + (activeDetailTab === 'order' ? 'active' : '') + '" onclick="switchDetailTab(\'order\')">Giảm theo hóa đơn</button>' +
+                '</div>';
+
+            var tabContentHtml = '';
+
+            if (activeDetailTab === 'voucher') {
+                var linkedHtml = linkedVouchers.length
+                    ? linkedVouchers.map(renderVoucherCardHtml).join('')
+                    : '<div class="small text-muted py-2">Chưa có mã voucher nào gắn với chương trình này.</div>';
+
+                tabContentHtml =
+                    '<div class="detail-config-box">' +
+                        '<div class="detail-config-head">' +
+                            '<div><div class="detail-config-title">Voucher của chương trình</div><p class="detail-config-sub">Mã giảm giá áp dụng riêng hoặc công khai theo chương trình</p></div>' +
+                            '<button type="button" class="button button-small button-outline" onclick="openCreateVoucherForProgram(' + p.maCTKM + ')"><i class="fas fa-plus mr-1"></i>Thêm voucher</button>' +
+                        '</div>' +
+                        linkedHtml +
+                    '</div>';
+
+                if (unlinkedVouchers.length) {
+                    tabContentHtml +=
+                        '<div class="detail-config-box">' +
+                            '<div class="detail-config-head">' +
+                                '<div><div class="detail-config-title">Voucher độc lập (' + unlinkedVouchers.length + ')</div><p class="detail-config-sub">Các mã voucher chưa gắn vào chương trình nào</p></div>' +
+                            '</div>' +
+                            unlinkedVouchers.map(renderVoucherCardHtml).join('') +
+                        '</div>';
+                }
+            } else if (activeDetailTab === 'direct') {
+                if (p.scopeType === 'product') {
+                    var discountDesc = p.discountType === 'percent'
+                        ? 'Giảm ' + Number(p.discountValue).toLocaleString('vi-VN') + '%' + (p.maxDiscountAmount ? ' (tối đa ' + Number(p.maxDiscountAmount).toLocaleString('vi-VN') + ' đ)' : '')
+                        : 'Giảm ' + Number(p.discountValue).toLocaleString('vi-VN') + ' đ / sản phẩm';
+                    var linkedProducts = promotedProductsData.filter(function (pp) { return pp.maCTKM === p.maCTKM; });
+                    var rowsHtml = linkedProducts.length
+                        ? linkedProducts.map(function (pp) {
+                            var imgHtml = pp.hinhAnh
+                                ? '<img class="detail-product-img" src="/picture/' + escapeHtml(pp.hinhAnh) + '" alt="" />'
+                                : '<span class="detail-product-img detail-product-img-placeholder"><i class="fas fa-mug-hot"></i></span>';
+                            var expectedPrice = p.discountType === 'percent'
+                                ? Math.max(0, pp.giaGoc - Math.min(pp.giaGoc * p.discountValue / 100, p.maxDiscountAmount || Infinity))
+                                : Math.max(0, pp.giaGoc - p.discountValue);
+                            return '<div class="detail-product-row" id="detailProductRow_' + pp.maKMSP + '">' +
+                                imgHtml +
+                                '<div class="detail-product-info">' +
+                                    '<div class="detail-product-name" title="' + escapeHtml(pp.tenSP) + '">' + escapeHtml(pp.tenSP) + '</div>' +
+                                    '<div class="detail-product-prices">' +
+                                        '<span class="detail-price-old">' + Number(pp.giaGoc).toLocaleString('vi-VN') + ' đ</span> → ' +
+                                        '<span class="detail-price-new">' + Number(expectedPrice).toLocaleString('vi-VN') + ' đ</span>' +
+                                    '</div>' +
+                                '</div>' +
+                                '<button type="button" class="detail-unlink-btn" title="Bỏ gắn sản phẩm" aria-label="Bỏ gắn sản phẩm" onclick="unlinkProduct(' + pp.maKMSP + ', event)"><i class="fas fa-times"></i></button>' +
+                            '</div>';
+                        }).join('')
+                        : '<div class="small text-muted py-2">Chưa có sản phẩm nào được gắn vào chương trình này.</div>';
+
+                    tabContentHtml =
+                        '<div class="detail-config-box">' +
+                            '<div class="detail-config-head">' +
+                                '<div>' +
+                                    '<div class="detail-config-title">' + discountDesc + '</div>' +
+                                    '<p class="detail-config-sub">Giá dự kiến theo cấu hình giảm trực tiếp trên từng món</p>' +
+                                '</div>' +
+                                '<button type="button" class="button button-small button-outline" style="white-space:nowrap;" onclick="openEditProgramModal(' + p.maCTKM + ')"><i class="fas fa-plus mr-1"></i>Gắn sản phẩm</button>' +
+                            '</div>' +
+                            rowsHtml +
+                        '</div>';
+                } else {
+                    tabContentHtml =
+                        '<div class="detail-config-box">' +
+                            '<div class="detail-config-head">' +
+                                '<div><div class="detail-config-title">Chưa cấu hình giảm trực tiếp trên sản phẩm</div><p class="detail-config-sub">Chương trình này hiện đang cấu hình giảm theo hóa đơn.</p></div>' +
+                                '<button type="button" class="button button-small button-outline" onclick="openEditProgramModal(' + p.maCTKM + ')">Chuyển loại</button>' +
+                            '</div>' +
+                        '</div>';
+                }
+            } else {
+                if (p.scopeType === 'order') {
+                    tabContentHtml =
+                        '<div class="detail-config-box">' +
+                            '<div class="detail-config-title">Các bậc hóa đơn</div>' +
+                            '<p class="detail-config-sub mb-2">(Tính trên tiền hàng sau giảm sản phẩm)</p>' +
+                            '<table class="detail-tier-table">' +
+                                '<thead><tr><th>Khoảng tiền</th><th>Mức giảm</th></tr></thead>' +
+                                '<tbody><tr><td>Từ ' + Number(p.minOrderAmount).toLocaleString('vi-VN') + ' đ</td><td>' + Number(p.discountValue).toLocaleString('vi-VN') + ' đ</td></tr></tbody>' +
+                            '</table>' +
+                            '<div class="small text-muted mt-2"><i class="fas fa-info-circle mr-1"></i>Tự động áp dụng cho mọi đơn đủ điều kiện, không cần nhập mã.</div>' +
+                        '</div>';
+                } else {
+                    tabContentHtml =
+                        '<div class="detail-config-box">' +
+                            '<div class="detail-config-head">' +
+                                '<div><div class="detail-config-title">Chưa cấu hình giảm theo hóa đơn</div><p class="detail-config-sub">Chương trình này hiện đang áp dụng giảm trực tiếp trên sản phẩm.</p></div>' +
+                                '<button type="button" class="button button-small button-outline" onclick="openEditProgramModal(' + p.maCTKM + ')">Cấu hình</button>' +
+                            '</div>' +
+                        '</div>';
+                }
+            }
+
+            var bodyHtml =
+                '<div class="detail-title-row">' +
+                    '<h3 class="detail-program-name">' + escapeHtml(p.tenCTKM) + '</h3>' +
+                    '<span class="detail-inline-status" style="color:' + dotColor + ';"><span class="dot" style="background:' + dotColor + ';"></span>' + statusSummary + '</span>' +
+                '</div>' +
+                '<div class="detail-meta-line">' + dateRangeText + ' &nbsp;·&nbsp; Đã dùng ' + p.usedCount + ' / không giới hạn lượt</div>' +
+                tabsHtml +
+                tabContentHtml;
+
+            document.getElementById('detailDynamicContent').innerHTML = bodyHtml;
+
+            var matchedOrders = promoOrdersData.filter(function (o) { return o.maCTKM === p.maCTKM; });
+            var totalDiscount = matchedOrders.reduce(function (s, o) { return s + (Number(o.tienGiamGia) || 0); }, 0);
+            document.getElementById('detailMetricUses').textContent = Math.max(p.usedCount, matchedOrders.length).toLocaleString('vi-VN');
+            document.getElementById('detailMetricDiscount').textContent = Math.round(totalDiscount).toLocaleString('vi-VN') + ' đ';
+            document.getElementById('detailMetricOrders').textContent = matchedOrders.length.toLocaleString('vi-VN');
+        }
+
+        function renderVoucherDetail(id) {
+            var v = vouchersData.find(function (item) { return item.maVoucher === Number(id); });
+            if (!v) { clearDetailSelection(); return; }
+
+            document.getElementById('detailPanelHeading').textContent = 'Chi tiết voucher';
+            document.getElementById('detailEmptyState').style.display = 'none';
+            document.getElementById('detailFooter').style.display = '';
+
+            var timeLabel = v.timeKey === 'upcoming' ? 'Sắp diễn ra' : (v.timeKey === 'ended' ? 'Đã hết hạn' : 'Đang diễn ra');
+            var dotColor = v.trangThai ? '#16a34a' : '#78716c';
+            var statusSummary = (v.trangThai ? 'Kích hoạt' : 'Đã ngừng') + ' · ' + timeLabel;
+            var dateRangeText = (v.ngayBatDau || 'Không giới hạn') + ' → ' + (v.ngayKetThuc || 'Không giới hạn');
+            var programName = v.tenChuongTrinh || 'Voucher độc lập';
+
+            var bodyHtml =
+                '<div class="detail-title-row">' +
+                    '<h3 class="detail-program-name">' + escapeHtml(v.maCode) + '</h3>' +
+                    '<span class="detail-inline-status" style="color:' + dotColor + ';"><span class="dot" style="background:' + dotColor + ';"></span>' + statusSummary + '</span>' +
+                '</div>' +
+                '<div class="detail-meta-line">' + dateRangeText + ' &nbsp;·&nbsp; ' + escapeHtml(programName) + '</div>' +
+                renderVoucherCardHtml(v);
+
+            document.getElementById('detailDynamicContent').innerHTML = bodyHtml;
+
+            var matchedOrders = promoOrdersData.filter(function (o) { return o.maVoucher === v.maVoucher; });
+            var totalDiscount = matchedOrders.reduce(function (s, o) { return s + (Number(o.tienGiamGia) || 0); }, 0);
+            document.getElementById('detailMetricUses').textContent = Math.max(v.soLuongDaDung || 0, matchedOrders.length).toLocaleString('vi-VN');
+            document.getElementById('detailMetricDiscount').textContent = Math.round(totalDiscount).toLocaleString('vi-VN') + ' đ';
+            document.getElementById('detailMetricOrders').textContent = matchedOrders.length.toLocaleString('vi-VN');
+        }
+
+        function openCreateVoucherForProgram(programId) {
+            openCreateVoucherModal();
+            var sel = document.getElementById('modalMaCTKM');
+            if (sel) sel.value = String(programId);
+        }
+
+        function unlinkProduct(maKMSP, event) {
+            if (event) event.stopPropagation();
+            if (!confirm('Bỏ gắn sản phẩm này khỏi chương trình?')) return;
+            var body = new URLSearchParams();
+            body.append('__RequestVerificationToken', getAntiForgeryToken());
+            fetch('@Url.Action("UnlinkProgramProduct", "Vouchers", new { area = "Admin" })/' + maKMSP, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            }).then(function (r) {
+                if (!r.ok) throw new Error('Lỗi bỏ gắn');
+                return r.json();
+            }).then(function () {
+                var removed = promotedProductsData.find(function (pp) { return pp.maKMSP === maKMSP; });
+                promotedProductsData = promotedProductsData.filter(function (pp) { return pp.maKMSP !== maKMSP; });
+                if (removed && removed.maCTKM) {
+                    var prog = programsData.find(function (p) { return p.maCTKM === removed.maCTKM; });
+                    if (prog) prog.productIds = prog.productIds.filter(function (pid) { return pid !== removed.maSP; });
+                }
+                renderProgramDetail(selectedProgramId);
             });
         }
 
-        function setStatsPeriod(period) {
-            selectedStatsPeriod = period;
-            document.querySelectorAll('.stats-period').forEach(function (button) {
-                button.classList.toggle('active', button.dataset.period === period);
-            });
-            document.getElementById('customStatsRange').style.display = period === 'custom' ? '' : 'none';
-            renderPromotionStatistics();
+        function openSelectedItemOrders() {
+            if (listMode === 'voucher' && selectedVoucherId) {
+                openPromoOrders('voucher', selectedVoucherId);
+            } else if (selectedProgramId) {
+                openPromoOrders('program', selectedProgramId);
+            }
         }
 
-        function setStatsMetric(metric) {
-            selectedStatsMetric = metric;
-            document.querySelectorAll('.stats-metric').forEach(function (button) {
-                button.classList.toggle('active', button.dataset.metric === metric);
-            });
-            renderPromotionStatistics();
+        function openAssignVoucherCustomers(voucherId) {
+            openEditVoucherModal(voucherId);
+            setTimeout(function () {
+                var sel = document.getElementById('voucherAudienceType');
+                if (sel && sel.value === 'all') {
+                    sel.value = 'selected';
+                    refreshVoucherAudience();
+                }
+                var picker = document.getElementById('voucherCustomerPicker');
+                if (picker) picker.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 250);
         }
 
         function getPromoOrderGroup(order) {
@@ -724,163 +1040,31 @@
             return { kind: 'other', id: 0, label: 'Khuyến mãi khác' };
         }
 
-        function getStatsBuckets(orders) {
-            if (selectedStatsPeriod === 'month') return ['Th01', 'Th02', 'Th03', 'Th04', 'Th05', 'Th06', 'Th07', 'Th08', 'Th09', 'Th10', 'Th11', 'Th12'];
-            if (selectedStatsPeriod === 'year') {
-                return Array.from(new Set(orders.map(function (order) { return new Date(order.ngayTao).getFullYear(); })))
-                    .sort().map(String);
-            }
-            return ['Q1', 'Q2', 'Q3', 'Q4'];
-        }
-
-        function bucketForOrder(order) {
-            var date = new Date(order.ngayTao);
-            if (selectedStatsPeriod === 'month') return 'Th' + String(date.getMonth() + 1).padStart(2, '0');
-            if (selectedStatsPeriod === 'year') return String(date.getFullYear());
-            return 'Q' + (Math.floor(date.getMonth() / 3) + 1);
-        }
-
-        function renderPromotionStatistics() {
-            var orders = promoOrdersData.slice();
-            if (selectedStatsPeriod === 'custom') {
-                var start = document.getElementById('statsStartDate').value;
-                var end = document.getElementById('statsEndDate').value;
-                orders = orders.filter(function (order) {
-                    var date = new Date(order.ngayTao);
-                    return (!start || date >= new Date(start + 'T00:00:00'))
-                        && (!end || date <= new Date(end + 'T23:59:59'));
-                });
-            }
-            var buckets = getStatsBuckets(orders);
-            var grouped = new Map();
-            orders.forEach(function (order) {
-                var group = getPromoOrderGroup(order);
-                var key = group.kind + ':' + group.id;
-                if (!grouped.has(key)) grouped.set(key, { kind: group.kind, id: group.id, label: group.label, values: {} });
-                var row = grouped.get(key);
-                var bucket = bucketForOrder(order);
-                if (!row.values[bucket]) row.values[bucket] = { uses: 0, discount: 0 };
-                row.values[bucket].uses++;
-                row.values[bucket].discount += Number(order.tienGiamGia) || 0;
-            });
-
-            var metric = selectedStatsMetric;
-            document.getElementById('statsTableTitle').textContent = selectedStatsPeriod === 'month'
-                ? 'Số liệu theo tháng' : selectedStatsPeriod === 'year' ? 'Số liệu theo năm'
-                    : selectedStatsPeriod === 'custom' ? 'Số liệu trong khoảng tùy chọn' : 'Số liệu theo quý';
-            document.getElementById('promotionStatsHead').innerHTML = '<tr><th>CHƯƠNG TRÌNH / VOUCHER</th>' +
-                buckets.map(function (bucket) { return '<th class="text-right">' + bucket + '</th>'; }).join('') +
-                '<th class="text-right">TỔNG</th></tr>';
-
-            var totalUses = 0;
-            var totalDiscount = 0;
-            var rows = Array.from(grouped.values()).sort(function (a, b) { return a.label.localeCompare(b.label, 'vi'); });
-            var tableBody = rows.length ? rows.map(function (row) {
-                var rowUses = 0;
-                var rowDiscount = 0;
-                var cells = buckets.map(function (bucket) {
-                    var value = row.values[bucket] || { uses: 0, discount: 0 };
-                    rowUses += value.uses;
-                    rowDiscount += value.discount;
-                    return '<td class="text-right">' + (metric === 'uses' ? value.uses : Math.round(value.discount).toLocaleString('vi-VN')) + '</td>';
-                }).join('');
-                totalUses += rowUses;
-                totalDiscount += rowDiscount;
-                return '<tr data-stat-kind="' + row.kind + '" data-stat-id="' + row.id + '" onclick="openPromoOrders(\'' + row.kind + '\',' + row.id + ')">' +
-                    '<td><strong>' + escapeHtml(row.label) + '</strong></td>' + cells +
-                    '<td class="text-right font-weight-bold">' + (metric === 'uses' ? rowUses : Math.round(rowDiscount).toLocaleString('vi-VN')) + '</td></tr>';
-            }).join('') : '<tr><td colspan="' + (buckets.length + 2) + '" class="text-center text-muted py-4">Chưa có dữ liệu trong khoảng này.</td></tr>';
-            if (rows.length) {
-                var totalsByBucket = buckets.map(function (bucket) {
-                    return orders.filter(function (order) { return bucketForOrder(order) === bucket; })
-                        .reduce(function (sum, order) { return sum + (metric === 'uses' ? 1 : Number(order.tienGiamGia) || 0); }, 0);
-                });
-                tableBody += '<tr class="font-weight-bold" style="background:#f8f2eb;"><td>Tổng</td>' +
-                    totalsByBucket.map(function (value) {
-                        return '<td class="text-right">' + (metric === 'uses' ? value : Math.round(value).toLocaleString('vi-VN')) + '</td>';
-                    }).join('') + '<td class="text-right">' +
-                    (metric === 'uses' ? totalUses : Math.round(totalDiscount).toLocaleString('vi-VN')) + '</td></tr>';
-            }
-            document.getElementById('promotionStatsBody').innerHTML = tableBody;
-
-            document.getElementById('statsUsageKpi').textContent = totalUses.toLocaleString('vi-VN');
-            document.getElementById('statsOrdersKpi').textContent = orders.length.toLocaleString('vi-VN');
-            document.getElementById('statsDiscountKpi').textContent = Math.round(totalDiscount).toLocaleString('vi-VN') + ' đ';
-            renderPromotionChart(orders, buckets);
-        }
-
-        function renderPromotionChart(orders, buckets) {
-            var canvas = document.getElementById('promotionQuarterChart');
-            if (!canvas || typeof Chart === 'undefined') return;
-            if (promotionStatsChart) promotionStatsChart.destroy();
-
-            var years = Array.from(new Set(orders.map(function (order) { return new Date(order.ngayTao).getFullYear(); }))).sort();
-            var colors = ['#6f4e37', '#c4a484', '#8a6743', '#e2d2bf', '#4d3528'];
-            var datasets = selectedStatsPeriod === 'year'
-                ? [{ label: selectedStatsMetric === 'uses' ? 'Lượt dùng' : 'Tiền giảm', data: buckets.map(function (year) {
-                    return orders.filter(function (order) { return String(new Date(order.ngayTao).getFullYear()) === year; })
-                        .reduce(function (sum, order) { return sum + (selectedStatsMetric === 'uses' ? 1 : Number(order.tienGiamGia) || 0); }, 0);
-                }), backgroundColor: colors[0], borderRadius: 4 }]
-                : years.map(function (year, index) {
-                    return {
-                        label: String(year),
-                        data: buckets.map(function (bucket) {
-                            return orders.filter(function (order) {
-                                return new Date(order.ngayTao).getFullYear() === year && bucketForOrder(order) === bucket;
-                            }).reduce(function (sum, order) {
-                                return sum + (selectedStatsMetric === 'uses' ? 1 : Number(order.tienGiamGia) || 0);
-                            }, 0);
-                        }),
-                        backgroundColor: colors[index % colors.length],
-                        borderRadius: 4
-                    };
-                });
-            promotionStatsChart = new Chart(canvas, {
-                type: 'bar',
-                data: { labels: buckets, datasets: datasets.length ? datasets : [{ label: 'Chưa có dữ liệu', data: buckets.map(function () { return 0; }), backgroundColor: colors[0] }] },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { position: 'bottom' } },
-                    scales: {
-                        x: { stacked: false, grid: { display: false } },
-                        y: { beginAtZero: true, ticks: { precision: selectedStatsMetric === 'uses' ? 0 : undefined } }
-                    }
-                }
-            });
-        }
-
         function openPromoOrders(kind, id) {
             var filtered = promoOrdersData.filter(function (order) {
                 var group = getPromoOrderGroup(order);
                 return group.kind === kind && group.id === Number(id);
             });
-            document.getElementById('promoOrdersTitle').textContent = 'Hóa đơn áp dụng · ' + (filtered.length ? getPromoOrderGroup(filtered[0]).label : 'khuyến mãi');
+            var titleLabel = '';
+            if (kind === 'program') {
+                var pr = programsData.find(function (p) { return p.maCTKM === Number(id); });
+                titleLabel = pr ? pr.tenCTKM : 'chương trình';
+            } else if (kind === 'voucher') {
+                var vc = vouchersData.find(function (v) { return v.maVoucher === Number(id); });
+                titleLabel = vc ? vc.maCode : 'voucher';
+            }
+            document.getElementById('promoOrdersTitle').textContent = 'Hóa đơn áp dụng · ' + (titleLabel || 'khuyến mãi');
             document.getElementById('promoOrdersBody').innerHTML = filtered.length ? filtered.map(function (order) {
                 return '<tr><td><a class="font-weight-bold" href="/Admin/Orders/Details/' + order.maHD + '">#HD' + String(order.maHD).padStart(4, '0') + '</a></td>' +
                     '<td>' + new Date(order.ngayTao).toLocaleString('vi-VN') + '</td><td>' + escapeHtml(order.hoTenNguoiNhan) + '</td>' +
                     '<td>' + escapeHtml(order.maCode || order.tenCTKM || '—') + '</td>' +
                     '<td class="text-right">' + Number(order.tongTien).toLocaleString('vi-VN') + ' đ</td>' +
                     '<td class="text-right">-' + Number(order.tienGiamGia).toLocaleString('vi-VN') + ' đ</td></tr>';
-            }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Không có hóa đơn phù hợp.</td></tr>';
+            }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Chưa có hóa đơn nào áp dụng khuyến mãi này.</td></tr>';
             $('#promoOrdersModal').modal('show');
         }
 
-        function exportPromotionStats() {
-            var rows = [['Chương trình/Voucher', 'Quý', 'Lượt dùng', 'Tiền giảm']];
-            promoOrdersData.forEach(function (order) {
-                var group = getPromoOrderGroup(order);
-                rows.push([group.label, bucketForOrder(order), 1, Number(order.tienGiamGia) || 0]);
-            });
-            var csv = '\\ufeff' + rows.map(function (row) {
-                return row.map(function (value) { return '"' + String(value).replace(/"/g, '""') + '"'; }).join(',');
-            }).join('\\r\\n');
-            var link = document.createElement('a');
-            link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-            link.download = 'thong-ke-khuyen-mai.csv';
-            link.click();
-            URL.revokeObjectURL(link.href);
-        }
-
+        // ====== MODAL CHƯƠNG TRÌNH & VOUCHER ======
         function setUsageType(val) {
             var input = document.getElementById('soLuongToiDaInput');
             if (!input) return;
@@ -890,14 +1074,6 @@
 
         function refreshVoucherAudience() {
             var audienceType = document.getElementById('voucherAudienceType').value;
-            var discountType = document.getElementById('modalLoaiGiamGia').value;
-            var publicOption = document.querySelector('#voucherAudienceType option[value="all"]');
-            publicOption.disabled = discountType === '1';
-            if (discountType === '1' && audienceType === 'all') {
-                audienceType = 'tier';
-                document.getElementById('voucherAudienceType').value = audienceType;
-            }
-            document.getElementById('voucherPercentAudienceNote').style.display = discountType === '1' ? '' : 'none';
             document.getElementById('voucherTierPicker').style.display = audienceType === 'tier' ? '' : 'none';
             document.getElementById('voucherCustomerPicker').style.display = audienceType === 'selected' ? '' : 'none';
         }
@@ -923,15 +1099,12 @@
             var minOrderInput = document.getElementById('modalDonToiThieu');
             var label = document.getElementById('modalDonToiThieuLabel');
             if (val === '3') {
-                minOrderInput.min = '1';
-                minOrderInput.required = true;
+                minOrderInput.min = '1'; minOrderInput.required = true;
                 label.textContent = 'Đơn tối thiểu (đ) * (> 0)';
             } else {
-                minOrderInput.min = '0';
-                minOrderInput.required = false;
+                minOrderInput.min = '0'; minOrderInput.required = false;
                 label.textContent = 'Đơn tối thiểu (đ)';
             }
-            refreshVoucherAudience();
         }
 
         function switchProgramType(ptype) {
@@ -940,7 +1113,6 @@
                 var active = b.getAttribute('data-ptype') === ptype;
                 b.className = 'btn btn-sm js-prog-tab ' + (active ? 'btn-active-coffee' : 'btn-outline-coffee');
             });
-            document.getElementById('percentFixedWarning').style.display = (ptype === 'percent' || ptype === 'fixed') ? '' : 'none';
             document.getElementById('progMaxDiscountWrap').style.display = ptype === 'percent' ? '' : 'none';
             document.getElementById('progMinOrderWrap').style.display = ptype === 'order_threshold' ? '' : 'none';
             document.getElementById('progMinOrder').required = ptype === 'order_threshold';
@@ -950,19 +1122,16 @@
         }
 
         var selectedProgramProductIds = new Set();
-
         function updateSelectedProductCount() {
             var badge = document.getElementById('progSelectedCount');
             if (badge) badge.textContent = 'Đã chọn ' + selectedProgramProductIds.size + ' món';
         }
-
         function onPickerCheckboxChange(cb) {
             var id = Number(cb.value);
             if (cb.checked) selectedProgramProductIds.add(id);
             else selectedProgramProductIds.delete(id);
             updateSelectedProductCount();
         }
-
         function selectAllFilteredProducts(checked) {
             document.querySelectorAll('.js-prog-product-cb').forEach(function (cb) {
                 var row = cb.closest('.product-picker-item');
@@ -974,11 +1143,8 @@
             });
             updateSelectedProductCount();
         }
-
         function renderProductPicker(selectedIds, keyword) {
-            if (Array.isArray(selectedIds)) {
-                selectedProgramProductIds = new Set(selectedIds.map(Number));
-            }
+            if (Array.isArray(selectedIds)) selectedProgramProductIds = new Set(selectedIds.map(Number));
             var list = document.getElementById('progProductPickerList');
             var kw = (keyword || '').toLowerCase();
             list.innerHTML = allProducts.map(function (p) {
@@ -996,7 +1162,6 @@
             }).join('');
             updateSelectedProductCount();
         }
-
         function filterProductPicker(kw) {
             var q = (kw || '').toLowerCase();
             document.querySelectorAll('#progProductPickerList .product-picker-item').forEach(function (row) {
@@ -1009,7 +1174,8 @@
             document.getElementById('programModalTitle').textContent = 'Tạo chương trình khuyến mãi';
             document.getElementById('progMaCTKM').value = '0';
             document.getElementById('progTenCTKM').value = '';
-            document.getElementById('progStatus').value = 'active';
+            document.getElementById('progActiveSwitch').checked = true;
+            document.getElementById('progStatusInput').value = 'active';
             document.getElementById('progValue').value = '';
             document.getElementById('progMaxDiscount').value = '';
             document.getElementById('progMinOrder').value = '0';
@@ -1021,12 +1187,13 @@
         }
 
         function openEditProgramModal(id) {
-            var p = programsData.find(function (x) { return x.maCTKM === id; });
+            var p = programsData.find(function (x) { return x.maCTKM === Number(id); });
             if (!p) return;
             document.getElementById('programModalTitle').textContent = 'Sửa chương trình: ' + p.tenCTKM;
             document.getElementById('progMaCTKM').value = p.maCTKM;
             document.getElementById('progTenCTKM').value = p.tenCTKM;
-            document.getElementById('progStatus').value = p.status;
+            document.getElementById('progActiveSwitch').checked = p.isEnabled;
+            document.getElementById('progStatusInput').value = p.isEnabled ? 'active' : 'paused';
             document.getElementById('progValue').value = p.discountValue;
             document.getElementById('progMaxDiscount').value = p.maxDiscountAmount ?? '';
             document.getElementById('progMinOrder').value = p.minOrderAmount;
@@ -1035,12 +1202,6 @@
             switchProgramType(p.discountType);
             renderProductPicker(p.productIds, '');
             $('#programModal').modal('show');
-        }
-
-        function openAttachProductModal() {
-            var targetProg = programsData.find(function (p) { return p.discountType === 'percent' || p.discountType === 'fixed'; });
-            if (targetProg) openEditProgramModal(targetProg.maCTKM);
-            else openCreateProgramModal();
         }
 
         function openCreateVoucherModal() {
@@ -1066,7 +1227,7 @@
         }
 
         function openEditVoucherModal(id) {
-            var v = vouchersData.find(function (item) { return item.maVoucher === id; });
+            var v = vouchersData.find(function (item) { return item.maVoucher === Number(id); });
             if (!v) return;
             var form = document.getElementById('voucherModalForm');
             form.action = '@Url.Action("Edit", "Vouchers", new { area = "Admin" })';
@@ -1094,42 +1255,7 @@
             $('#voucherModal').modal('show');
         }
 
-        function toggleStorefront(id, show) {
-            fetch('@Url.Action("ToggleStorefront", "Vouchers", new { area = "Admin" })?id=' + id + '&show=' + show, { method: 'POST' });
-        }
-
-        (function initDragDrop() {
-            var tbody = document.getElementById('promotedProductsSortable');
-            if (!tbody) return;
-            var draggedRow = null;
-            tbody.addEventListener('dragstart', function (e) {
-                draggedRow = e.target.closest('tr');
-                if (draggedRow) draggedRow.classList.add('dragging');
-            });
-            tbody.addEventListener('dragend', function () {
-                if (draggedRow) draggedRow.classList.remove('dragging');
-                draggedRow = null;
-                var ids = Array.from(tbody.querySelectorAll('tr[data-kmsp-id]')).map(function (r, idx) {
-                    r.querySelector('.sort-order-num').textContent = idx + 1;
-                    return Number(r.getAttribute('data-kmsp-id'));
-                });
-                fetch('@Url.Action("UpdateProductOrder", "Vouchers", new { area = "Admin" })', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(ids)
-                });
-            });
-            tbody.addEventListener('dragover', function (e) {
-                e.preventDefault();
-                var target = e.target.closest('tr');
-                if (target && draggedRow && target !== draggedRow) {
-                    var rect = target.getBoundingClientRect();
-                    var next = (e.clientY - rect.top) > (rect.height / 2);
-                    tbody.insertBefore(draggedRow, next ? target.nextSibling : target);
-                }
-            });
-        })();
-
+        // ====== TÍNH THỬ GIÁ ======
         function addPreviewLine() {
             var sel = document.getElementById('previewProductSelect');
             var qty = Math.max(1, Number(document.getElementById('previewQtyInput').value) || 1);
@@ -1145,7 +1271,7 @@
             if (!previewLines.length) { box.innerHTML = '<span class="small text-muted">Chưa có món nào.</span>'; return; }
             box.innerHTML = previewLines.map(function (l, i) {
                 return '<div class="d-flex justify-content-between align-items-center small py-1 border-bottom">' +
-                    '<span><strong>' + l.productName + '</strong> x ' + l.quantity + ' (' + Number(l.unitPrice).toLocaleString('vi-VN') + ' đ)</span>' +
+                    '<span><strong>' + escapeHtml(l.productName) + '</strong> x ' + l.quantity + ' (' + Number(l.unitPrice).toLocaleString('vi-VN') + ' đ)</span>' +
                     '<button type="button" class="btn btn-xs btn-link text-danger p-0" onclick="previewLines.splice(' + i + ',1);renderPreviewLines();">Xóa</button></div>';
             }).join('');
         }
@@ -1176,12 +1302,7 @@
                 }).join('');
                 renderPreviewLines();
             }
-            document.getElementById('programSearch').addEventListener('input', filterPrograms);
-            document.getElementById('programStatusFilter').addEventListener('change', filterPrograms);
-            @if (initialProgramId > 0) { <text>selectProgram(@initialProgramId);</text> }
-            else { <text>renderProgramDetails();</text> }
-            @if (editing != null || ViewBag.FormError != null) { <text>$('#voucherModal').modal('show');</text> }
-            renderPromotionStatistics();
+            applyFiltersAndPagination();
         });
     </script>
 }
