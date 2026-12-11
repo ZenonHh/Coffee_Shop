@@ -550,15 +550,73 @@
         padding: 0.5rem;
         display: flex;
         align-items: flex-end;
-        justify-content: center;
-        gap: 0.25rem;
         border: 1px solid #efede9;
+        overflow-x: auto;
+    }
+
+    .stat-redesign-qbars-inner {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.25rem;
+        height: 100%;
+        margin: 0 auto;
     }
 
     .stat-redesign-bar {
-        width: 0.625rem;
-        border-top-left-radius: 0.125rem;
-        border-top-right-radius: 0.125rem;
+        width: 0.75rem;
+        flex: 0 0 auto;
+        border-top-left-radius: 0.25rem;
+        border-top-right-radius: 0.25rem;
+        transition: opacity 150ms ease, transform 150ms ease;
+    }
+
+    .stat-redesign-qbars-grid.is-monthly .stat-redesign-bar {
+        width: 0.45rem;
+    }
+
+    .stat-redesign-bar:hover {
+        transform: translateY(-2px);
+        opacity: 0.88;
+    }
+
+    .stat-redesign-bar.is-empty {
+        flex: 0 0 1.5rem;
+        max-width: none;
+        height: 3px;
+        border-radius: 9999px;
+        background: #ded7cf;
+    }
+
+    .stat-redesign-qlegend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+    }
+
+    .stat-redesign-qlegend-chip {
+        font-size: 11px;
+        font-weight: 600;
+        color: #4d3528;
+        background-color: #ffffff;
+        border: 1px solid #e5dcd2;
+        border-radius: 9999px;
+        padding: 0.2rem 0.6rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+    }
+
+    .stat-redesign-qlegend-dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 9999px;
+        flex-shrink: 0;
+    }
+
+    .stat-redesign-qqty {
+        font-size: 11px;
+        font-weight: 600;
+        color: #8e8981;
     }
 
     .stat-redesign-qlabel {
@@ -681,76 +739,10 @@
         }
     }
 
-    .stat-redesign-table tbody tr.is-clickable {
-        cursor: pointer;
-    }
-
-    .stat-redesign-table tbody tr.is-selected-item {
-        background-color: #f5eee8;
-        box-shadow: inset 3px 0 0 #5b3e29;
-    }
-
     .stat-redesign-qbars-grid.is-monthly {
         grid-template-columns: repeat(12, minmax(52px, 1fr));
         overflow-x: auto;
         padding-bottom: 0.25rem;
-    }
-
-    .stat-redesign-bar {
-        transition: opacity 150ms ease, transform 150ms ease, width 150ms ease;
-        cursor: pointer;
-    }
-
-    .stat-redesign-bar:hover {
-        transform: translateY(-2px);
-    }
-
-    .stat-redesign-bar.is-dimmed {
-        opacity: 0.18;
-    }
-
-    .stat-redesign-bar.is-focused {
-        width: 0.9rem;
-    }
-
-    .stat-redesign-qlegend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.375rem;
-    }
-
-    .stat-redesign-qlegend-btn {
-        font-family: inherit;
-        font-size: 11px;
-        font-weight: 600;
-        color: #4d3528;
-        background-color: #ffffff;
-        border: 1px solid #ded7cf;
-        border-radius: 9999px;
-        padding: 0.25rem 0.625rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        cursor: pointer;
-        transition: background-color 150ms ease, border-color 150ms ease;
-    }
-
-    .stat-redesign-qlegend-btn:hover {
-        background-color: #f5eee8;
-        border-color: #6f4e37;
-    }
-
-    .stat-redesign-qlegend-btn.is-active {
-        background-color: #5b3e29;
-        color: #ffffff;
-        border-color: #5b3e29;
-    }
-
-    .stat-redesign-qlegend-dot {
-        width: 0.5rem;
-        height: 0.5rem;
-        border-radius: 9999px;
-        flex-shrink: 0;
     }
 
     .stat-redesign-daily-drawer {
@@ -794,6 +786,11 @@
         font-size: 1rem;
         font-weight: 800;
         color: #28251f;
+    }
+
+    .statistics-toolbar[hidden],
+    .statistics-dashboard-sections[hidden] {
+        display: none !important;
     }
 </style>
 
@@ -1007,7 +1004,7 @@
                                 {
                                     foreach (var item in Model.QuarterlyBreakdown.Items)
                                     {
-                                        <tr class="is-clickable" data-item-id="@item.Id" data-item-name="@item.Name">
+                                        <tr>
                                             <td>
                                                 <p class="stat-redesign-prod-name">@item.Name</p>
                                                 <p class="stat-redesign-prod-code">@item.Code</p>
@@ -1035,22 +1032,30 @@
                                     <td>Tổng cộng</td>
                                     @foreach (var pKey in Model.QuarterlyBreakdown.PeriodKeys)
                                     {
-                                        <td class="text-right tabular-nums is-qcol">@Model.QuarterlyBreakdown.PeriodRevenueTotals.GetValueOrDefault(pKey).ToString("N0")</td>
+                                        var pRev = Model.QuarterlyBreakdown.PeriodRevenueTotals.GetValueOrDefault(pKey);
+                                        var pQty = Model.QuarterlyBreakdown.PeriodQuantityTotals.GetValueOrDefault(pKey);
+                                        <td class="text-right tabular-nums is-qcol">
+                                            <div>@pRev.ToString("N0")</div>
+                                            <div class="stat-redesign-total-qty">@pQty.ToString("N0") ly</div>
+                                        </td>
                                     }
-                                    <td class="text-right tabular-nums">@Model.QuarterlyBreakdown.GrandTotalRevenue.ToString("N0")</td>
+                                    <td class="text-right tabular-nums">
+                                        <div>@Model.QuarterlyBreakdown.GrandTotalRevenue.ToString("N0")</div>
+                                        <div class="stat-redesign-total-qty">@Model.QuarterlyBreakdown.GrandTotalQuantity.ToString("N0") ly</div>
+                                    </td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
                 </div>
             </div>
-            <!-- Right: Top 7 Grouped Bar Chart -->
+            <!-- Right: Total Sold Bar Chart -->
             <div class="stat-redesign-col-right">
                 <div class="stat-redesign-chart-head">
                     <div>
                         <p class="stat-redesign-eyebrow" id="quarterly-chart-eyebrow">NỔI BẬT NĂM @panelDefaultYear</p>
                         <h3 class="stat-redesign-chart-title" id="quarterly-chart-heading">
-                            <span aria-hidden="true">🏆</span> <span>Top 7 sản phẩm bán chạy qua 4 quý</span>
+                            <span aria-hidden="true">📊</span> <span>Các sản phẩm đã bán theo quý</span>
                         </h3>
                     </div>
                     <button class="stat-redesign-zoom-btn" id="quarterly-zoom-btn" type="button">Phóng to</button>
@@ -1060,7 +1065,7 @@
                 <div class="stat-redesign-qlegend" id="quarterly-legend-root"></div>
                 <!-- Hint Box -->
                 <div class="stat-redesign-hint" id="quarterly-chart-hint">
-                    Rê chuột vào cột để xem chi tiết, hoặc bấm vào sản phẩm để lọc riêng 1 cột.
+                    Rê chuột vào từng cột để xem tên sản phẩm, doanh thu và số ly đã bán trong kỳ.
                 </div>
             </div>
         </div>
@@ -3147,10 +3152,8 @@ else
             var quarterlyJsonEl = document.getElementById('redesign-quarterly-json');
             if (!monthlyJsonEl && !quarterlyJsonEl) return;
 
-            var barPalette = ['#5b3e29', '#c49b63', '#23845b', '#496eae', '#a56b11', '#0e8a9c', '#8a6f58'];
             var monthlyData = monthlyJsonEl ? JSON.parse(monthlyJsonEl.textContent || '[]') : [];
             var quarterlyData = quarterlyJsonEl ? JSON.parse(quarterlyJsonEl.textContent || '{}') : {};
-            var selectedItemId = null;
 
             function escapeHtml(text) {
                 var div = document.createElement('div');
@@ -3370,28 +3373,7 @@ else
                 });
             }
 
-            function toggleSelectedItem(itemId) {
-                selectedItemId = selectedItemId === itemId ? null : itemId;
-                syncQuarterlySelectionState();
-                renderQuarterlyBars(quarterlyData);
-            }
-
-            function syncQuarterlySelectionState() {
-                document.querySelectorAll('#quarterly-table-body tr[data-item-id]').forEach(function (tr) {
-                    var id = Number(tr.getAttribute('data-item-id'));
-                    tr.classList.toggle('is-selected-item', selectedItemId !== null && id === selectedItemId);
-                });
-            }
-
-            function bindQuarterlyRowClicks() {
-                document.querySelectorAll('#quarterly-table-body tr[data-item-id]').forEach(function (tr) {
-                    tr.addEventListener('click', function () {
-                        var id = Number(tr.getAttribute('data-item-id'));
-                        if (!isNaN(id)) toggleSelectedItem(id);
-                    });
-                });
-                syncQuarterlySelectionState();
-            }
+            var barPalette = ['#5b3e29', '#c49b63', '#23845b', '#496eae', '#a56b11', '#0e8a9c', '#8a6f58', '#b84242', '#6d7d47', '#7c5e8a', '#3f7a85', '#d48a48'];
 
             function renderQuarterlyBars(data) {
                 var barsRoot = document.getElementById('quarterly-bars-root');
@@ -3402,12 +3384,7 @@ else
                 var periodKeys = Array.isArray(data.periodKeys) ? data.periodKeys : [1, 2, 3, 4];
                 var periodLabels = Array.isArray(data.periodLabels) ? data.periodLabels : ['Quý 1', 'Quý 2', 'Quý 3', 'Quý 4'];
                 var periodTotals = data.periodRevenueTotals || {};
-
-                var chartItems = items.slice(0, 7);
-                if (selectedItemId !== null && !chartItems.some(function (it) { return it.id === selectedItemId; })) {
-                    var extra = items.find(function (it) { return it.id === selectedItemId; });
-                    if (extra) chartItems = [extra];
-                }
+                var periodQtyTotals = data.periodQuantityTotals || {};
 
                 if (items.length === 0) {
                     barsRoot.innerHTML = '<div style="text-align:center;padding:3rem 1rem;color:#8e8981;font-size:0.875rem;">Chưa có dữ liệu bán hàng trong năm ' + escapeHtml(data.year || '') + '.</div>';
@@ -3416,8 +3393,7 @@ else
                 }
 
                 var maxCellRev = 0;
-                chartItems.forEach(function (item) {
-                    if (selectedItemId !== null && item.id !== selectedItemId) return;
+                items.forEach(function (item) {
                     periodKeys.forEach(function (k) {
                         var c = item.cells && (item.cells[k] || item.cells[String(k)]);
                         if (c && Number(c.revenue) > maxCellRev) maxCellRev = Number(c.revenue);
@@ -3428,66 +3404,64 @@ else
                 var gridClass = 'stat-redesign-qbars-grid' + (data.period === 'month' ? ' is-monthly warm-scroll' : '');
                 var colsHtml = periodKeys.map(function (key, pIdx) {
                     var pLabel = periodLabels[pIdx] || ('Kỳ ' + key);
-                    var pTotal = selectedItemId !== null
-                        ? chartItems.reduce(function (sum, it) {
-                            if (it.id !== selectedItemId) return sum;
-                            var c = it.cells && (it.cells[key] || it.cells[String(key)]);
-                            return sum + (c ? Number(c.revenue) : 0);
-                        }, 0)
-                        : Number(periodTotals[key] || periodTotals[String(key)] || 0);
+                    var pTotalRev = Number(periodTotals[key] || periodTotals[String(key)] || 0);
+                    var pTotalQty = Number(periodQtyTotals[key] || periodQtyTotals[String(key)] || 0);
 
-                    var barsHtml = chartItems.map(function (item, idx) {
-                        var cell = item.cells && (item.cells[key] || item.cells[String(key)]) || { revenue: 0, quantity: 0 };
-                        var rev = Number(cell.revenue || 0);
-                        var qty = Number(cell.quantity || 0);
-                        var pct = rev <= 0 ? 3 : Math.max(6, Math.round((rev / maxCellRev) * 96));
-                        var color = barPalette[idx % barPalette.length];
-                        var stateClass = selectedItemId === null ? '' : (item.id === selectedItemId ? ' is-focused' : ' is-dimmed');
-                        var tip = item.name + ' · ' + pLabel + ': ' + formatMoney(rev) + ' (' + formatNumber(qty) + ' ly)';
-                        return '<div class="stat-redesign-bar' + stateClass + '"' +
-                            ' style="height:' + pct + '%;background-color:' + color + ';"' +
-                            ' data-item-id="' + item.id + '"' +
-                            ' data-detail="' + escapeHtml(tip) + '"' +
-                            ' title="' + escapeHtml(tip) + '"></div>';
-                    }).join('');
+                    var soldItems = items.map(function (item, idx) {
+                        var c = item.cells && (item.cells[key] || item.cells[String(key)]) || { revenue: 0, quantity: 0 };
+                        return { item: item, idx: idx, rev: Number(c.revenue || 0), qty: Number(c.quantity || 0) };
+                    }).filter(function (entry) {
+                        return entry.rev > 0 || entry.qty > 0;
+                    });
+
+                    var barsHtml = soldItems.length === 0
+                        ? '<div class="stat-redesign-bar is-empty" title="' + escapeHtml(pLabel + ': 0 đ (0 ly)') + '"></div>'
+                        : soldItems.map(function (entry) {
+                            var pct = entry.rev <= 0 ? 6 : Math.min(96, Math.max(8, Math.round((entry.rev / maxCellRev) * 96)));
+                            var color = barPalette[entry.idx % barPalette.length];
+                            var tipText = entry.item.name + ' · ' + pLabel + ': ' + formatMoney(entry.rev) + ' (' + formatNumber(entry.qty) + ' ly)';
+                            return '<div class="stat-redesign-bar"' +
+                                ' style="height:' + pct + '%;background-color:' + color + ';"' +
+                                ' data-name="' + escapeHtml(entry.item.name) + '"' +
+                                ' data-period="' + escapeHtml(pLabel) + '"' +
+                                ' data-money="' + escapeHtml(formatMoney(entry.rev)) + '"' +
+                                ' data-qty="' + escapeHtml(formatNumber(entry.qty)) + ' ly"' +
+                                ' title="' + escapeHtml(tipText) + '"></div>';
+                        }).join('');
 
                     return '<div class="stat-redesign-qcol">' +
-                        '<span class="stat-redesign-qtotal">' + escapeHtml(pTotal > 0 ? formatCompactMoney(pTotal) : '0 đ') + '</span>' +
-                        '<div class="stat-redesign-qwell">' + barsHtml + '</div>' +
+                        '<span class="stat-redesign-qtotal">' + escapeHtml(pTotalRev > 0 ? formatCompactMoney(pTotalRev) : '0 đ') + '</span>' +
+                        '<div class="stat-redesign-qwell warm-scroll"><div class="stat-redesign-qbars-inner">' + barsHtml + '</div></div>' +
                         '<span class="stat-redesign-qlabel">' + escapeHtml(pLabel) + '</span>' +
+                        '<span class="stat-redesign-qqty">' + escapeHtml(formatNumber(pTotalQty)) + ' ly</span>' +
                         '</div>';
                 }).join('');
 
                 barsRoot.innerHTML = '<div class="' + gridClass + '">' + colsHtml + '</div>';
 
                 if (legendRoot) {
-                    legendRoot.innerHTML = chartItems.map(function (item, idx) {
+                    legendRoot.innerHTML = items.map(function (item, idx) {
                         var color = barPalette[idx % barPalette.length];
-                        var activeClass = selectedItemId === item.id ? ' is-active' : '';
-                        return '<button type="button" class="stat-redesign-qlegend-btn' + activeClass + '" data-item-id="' + item.id + '">' +
+                        return '<span class="stat-redesign-qlegend-chip">' +
                             '<span class="stat-redesign-qlegend-dot" style="background-color:' + color + ';"></span>' +
                             '<span>' + escapeHtml(item.name) + '</span>' +
-                            '</button>';
+                            '</span>';
                     }).join('');
-
-                    legendRoot.querySelectorAll('.stat-redesign-qlegend-btn').forEach(function (btn) {
-                        btn.addEventListener('click', function () {
-                            var id = Number(btn.getAttribute('data-item-id'));
-                            if (!isNaN(id)) toggleSelectedItem(id);
-                        });
-                    });
                 }
 
-                barsRoot.querySelectorAll('.stat-redesign-bar').forEach(function (bar) {
+                barsRoot.querySelectorAll('.stat-redesign-bar:not(.is-empty)').forEach(function (bar) {
                     bar.addEventListener('mouseenter', function () {
-                        if (qHintBox) qHintBox.innerHTML = '<strong>' + escapeHtml(bar.getAttribute('data-detail') || '') + '</strong>';
+                        if (!qHintBox) return;
+                        var name = bar.getAttribute('data-name') || '';
+                        var pLabel = bar.getAttribute('data-period') || '';
+                        var money = bar.getAttribute('data-money') || '';
+                        var qty = bar.getAttribute('data-qty') || '';
+                        qHintBox.innerHTML =
+                            '<strong style="color:#28251f;">' + escapeHtml(name) + '</strong> &bull; ' +
+                            escapeHtml(pLabel) + ': <span style="color:#23845b;font-weight:700;">' + escapeHtml(money) + '</span> (' + escapeHtml(qty) + ')';
                     });
                     bar.addEventListener('mouseleave', function () {
                         if (qHintBox) qHintBox.textContent = defaultQHint;
-                    });
-                    bar.addEventListener('click', function () {
-                        var id = Number(bar.getAttribute('data-item-id'));
-                        if (!isNaN(id)) toggleSelectedItem(id);
                     });
                 });
             }
@@ -3511,7 +3485,7 @@ else
                 if (chartEyebrow) chartEyebrow.textContent = 'NỔI BẬT NĂM ' + data.year;
                 if (chartHeading) {
                     var span = chartHeading.querySelector('span:last-child');
-                    if (span) span.textContent = 'Top 7 ' + targetText + ' bán chạy qua ' + periodCountText;
+                    if (span) span.textContent = 'Các ' + targetText + ' đã bán theo ' + periodText;
                 }
 
                 var thead = document.getElementById('quarterly-table-head');
@@ -3521,6 +3495,7 @@ else
                 var labels = data.periodLabels || [];
                 var items = data.items || [];
                 var totals = data.periodRevenueTotals || {};
+                var qtyTotals = data.periodQuantityTotals || {};
 
                 if (thead) {
                     thead.innerHTML = '<tr><th>' + (isCategory ? 'Danh mục' : 'Sản phẩm') + '</th>' +
@@ -3539,7 +3514,7 @@ else
                                     '<p class="stat-redesign-qty">' + escapeHtml(formatNumber(c.quantity)) + ' ly</p>' +
                                     '</td>';
                             }).join('');
-                            return '<tr class="is-clickable" data-item-id="' + item.id + '" data-item-name="' + escapeHtml(item.name) + '">' +
+                            return '<tr>' +
                                 '<td><p class="stat-redesign-prod-name">' + escapeHtml(item.name) + '</p>' +
                                 '<p class="stat-redesign-prod-code">' + escapeHtml(item.code) + '</p></td>' +
                                 cellsHtml +
@@ -3552,11 +3527,20 @@ else
                 }
                 if (tfoot) {
                     tfoot.innerHTML = '<tr><td>Tổng cộng</td>' +
-                        keys.map(function (k) { return '<td class="text-right tabular-nums is-qcol">' + escapeHtml(formatNumber(totals[k] || totals[String(k)] || 0)) + '</td>'; }).join('') +
-                        '<td class="text-right tabular-nums">' + escapeHtml(formatNumber(data.grandTotalRevenue || 0)) + '</td></tr>';
+                        keys.map(function (k) {
+                            var pRev = totals[k] || totals[String(k)] || 0;
+                            var pQty = qtyTotals[k] || qtyTotals[String(k)] || 0;
+                            return '<td class="text-right tabular-nums is-qcol">' +
+                                '<div>' + escapeHtml(formatNumber(pRev)) + '</div>' +
+                                '<div class="stat-redesign-total-qty">' + escapeHtml(formatNumber(pQty)) + ' ly</div>' +
+                                '</td>';
+                        }).join('') +
+                        '<td class="text-right tabular-nums">' +
+                        '<div>' + escapeHtml(formatNumber(data.grandTotalRevenue || 0)) + '</div>' +
+                        '<div class="stat-redesign-total-qty">' + escapeHtml(formatNumber(data.grandTotalQuantity || 0)) + ' ly</div>' +
+                        '</td></tr>';
                 }
 
-                bindQuarterlyRowClicks();
                 renderQuarterlyBars(data);
             }
 
@@ -3564,7 +3548,6 @@ else
                 var year = qYearSelect ? qYearSelect.value : '@(Model.MonthlyPanelYear > 0 ? Model.MonthlyPanelYear : currentYear)';
                 var target = qTargetSelect ? qTargetSelect.value : 'product';
                 var period = qPeriodSelect ? qPeriodSelect.value : 'quarter';
-                selectedItemId = null;
                 fetch('@Url.Action("RedesignBreakdownData", "Statistics", new { area = "Admin" })' +
                     '?year=' + encodeURIComponent(year) +
                     '&target=' + encodeURIComponent(target) +
@@ -3583,7 +3566,6 @@ else
             if (qPeriodSelect) qPeriodSelect.addEventListener('change', loadQuarterlyData);
             if (qYearSelect) qYearSelect.addEventListener('change', loadQuarterlyData);
 
-            bindQuarterlyRowClicks();
             renderQuarterlyBars(quarterlyData);
 
             // --- DateRangeFilterBar ("Xem" button) ---

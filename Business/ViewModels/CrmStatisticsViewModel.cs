@@ -109,6 +109,7 @@ public sealed class RedesignBreakdownResultViewModel
     public List<string> PeriodLabels { get; set; } = new();
     public List<RedesignBreakdownItemViewModel> Items { get; set; } = new();
     public Dictionary<int, decimal> PeriodRevenueTotals { get; set; } = new();
+    public Dictionary<int, int> PeriodQuantityTotals { get; set; } = new();
     public decimal GrandTotalRevenue { get; set; }
     public int GrandTotalQuantity { get; set; }
 }

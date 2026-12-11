@@ -1227,6 +1227,10 @@ public class StatisticsController : Controller
             key => key,
             key => groupedItems.Sum(item => item.Cells.GetValueOrDefault(key)?.Revenue ?? 0m));
 
+        var periodQuantityTotals = periodKeys.ToDictionary(
+            key => key,
+            key => groupedItems.Sum(item => item.Cells.GetValueOrDefault(key)?.Quantity ?? 0));
+
         return new RedesignBreakdownResultViewModel
         {
             Year = targetYear,
@@ -1236,6 +1240,7 @@ public class StatisticsController : Controller
             PeriodLabels = periodLabels,
             Items = groupedItems,
             PeriodRevenueTotals = periodTotals,
+            PeriodQuantityTotals = periodQuantityTotals,
             GrandTotalRevenue = groupedItems.Sum(item => item.TotalRevenue),
             GrandTotalQuantity = groupedItems.Sum(item => item.TotalQuantity)
         };
