@@ -493,12 +493,24 @@ body.shop-filter-open {
 .cart-page .cart-discount-suggestion {
   margin: -0.35rem 0 0.9rem;
   padding: 0.7rem 0.8rem;
-  border: 1px solid rgba(196, 155, 99, 0.35);
-  border-radius: 4px;
-  background: rgba(196, 155, 99, 0.08);
-  color: #e6c997;
+  border: 1px solid rgba(230, 180, 95, 0.7);
+  border-left: 4px solid #e6b45f;
+  border-radius: 5px;
+  background: linear-gradient(135deg, rgba(196, 155, 99, 0.22), rgba(196, 155, 99, 0.08));
+  color: #fff0cf;
   font-size: 13px;
   line-height: 1.5;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.cart-page .cart-discount-suggestion-label {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: #ffd27b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .checkout-page {

@@ -252,6 +252,7 @@ namespace CoffeeShop.Controllers
 
         public async Task<IActionResult> Detail(int id)
         {
+            var now = DateTime.Now;
             var product = await _context.Products
                 .AsNoTracking()
                 .Where(p => p.MaSP == id && p.TrangThai)
@@ -262,7 +263,30 @@ namespace CoffeeShop.Controllers
                     TenSP = p.TenSP,
                     HinhAnh = p.HinhAnh,
                     TenLoaiSP = p.Category!.TenLoaiSP,
-                    SoLuongTon = p.SoLuongTon
+                    SoLuongTon = p.SoLuongTon,
+                    CoKhuyenMai = p.PromotionProducts.Any(pp => pp.TrangThai
+                        && (pp.PromotionProgram == null
+                            || (pp.PromotionProgram.TrangThai
+                                && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now)
+                                && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now)))),
+                    LoaiGiamGia = p.PromotionProducts
+                        .Where(pp => pp.TrangThai
+                            && (pp.PromotionProgram == null
+                                || (pp.PromotionProgram.TrangThai
+                                    && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now)
+                                    && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+                        .OrderBy(pp => pp.MaKMSP)
+                        .Select(pp => (int?)pp.LoaiGiamGia)
+                        .FirstOrDefault(),
+                    GiaTriGiam = p.PromotionProducts
+                        .Where(pp => pp.TrangThai
+                            && (pp.PromotionProgram == null
+                                || (pp.PromotionProgram.TrangThai
+                                    && (!pp.PromotionProgram.NgayBatDau.HasValue || pp.PromotionProgram.NgayBatDau <= now)
+                                    && (!pp.PromotionProgram.NgayKetThuc.HasValue || pp.PromotionProgram.NgayKetThuc >= now))))
+                        .OrderBy(pp => pp.MaKMSP)
+                        .Select(pp => (decimal?)pp.GiaTriGiam)
+                        .FirstOrDefault()
                 })
                 .FirstOrDefaultAsync();
 

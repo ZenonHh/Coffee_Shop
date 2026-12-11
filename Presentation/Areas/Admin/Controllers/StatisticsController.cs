@@ -31,16 +31,45 @@ public class StatisticsController : Controller
         string invoiceSortOrder = "desc",
         string productMetric = "revenue",
         string? productCategory = null,
-        string financeSection = "periods")
+        string financeSection = "periods",
+        string? periodType = null,
+        int? month = null,
+        int? quarter = null,
+        string? invoiceStatus = null,
+        string? invoiceSortBy = null)
     {
         tab ??= User.IsInRole("CRM") ? "customers" : "finance";
         tab = tab is "customers" or "satisfaction" or "surveys" or "finance" ? tab : "customers";
         if (User.IsInRole("CRM") && string.Equals(tab, "finance", StringComparison.OrdinalIgnoreCase))
             return Forbid();
         period = period is "quarter" or "year" or "custom" ? period : "30days";
-        financePeriod = financePeriod is "month" or "year" ? financePeriod : "quarter";
+        financePeriod = financePeriod is "month" or "quarter" or "year" ? financePeriod : "quarter";
         financeSection = financeSection is "staff" or "products" or "invoices" ? financeSection : "periods";
         var today = DateTime.Today;
+        var selectedInvoicePeriodType = (periodType ?? (period == "custom" ? "custom" : financePeriod)).ToLowerInvariant();
+        selectedInvoicePeriodType = selectedInvoicePeriodType is "month" or "quarter" or "year" or "custom"
+            ? selectedInvoicePeriodType
+            : financePeriod;
+        if (tab == "finance" && financeSection == "invoices")
+        {
+            if (selectedInvoicePeriodType == "custom")
+                period = "custom";
+            else
+            {
+                financePeriod = selectedInvoicePeriodType;
+                period = "quarter";
+            }
+        }
+        var selectedInvoiceMonth = month is >= 1 and <= 12 ? month.Value : today.Month;
+        var selectedInvoiceQuarter = quarter is >= 1 and <= 4 ? quarter.Value : ((today.Month - 1) / 3) + 1;
+        var selectedInvoiceStatus = (invoiceStatus ?? "all").ToLowerInvariant();
+        selectedInvoiceStatus = selectedInvoiceStatus is "all" or "completed" or "cancelled"
+            ? selectedInvoiceStatus
+            : "all";
+        var selectedInvoiceSortBy = (invoiceSortBy ?? string.Empty).ToLowerInvariant();
+        selectedInvoiceSortBy = selectedInvoiceSortBy is "date-desc" or "date-asc" or "month-asc" or "quarter-asc" or "total-desc" or "total-asc"
+            ? selectedInvoiceSortBy
+            : invoiceSortOrder == "asc" ? "date-asc" : "date-desc";
         var financeYear = year ?? today.Year;
         var start = period switch
         {
@@ -63,7 +92,12 @@ public class StatisticsController : Controller
             ProductCategory = string.IsNullOrWhiteSpace(productCategory) ? null : productCategory,
             InvoiceFromDate = start,
             InvoiceToDate = end,
-            InvoiceSortOrder = invoiceSortOrder is "asc" ? "asc" : "desc"
+            InvoiceSortOrder = selectedInvoiceSortBy == "date-asc" ? "asc" : "desc",
+            InvoicePeriodType = selectedInvoicePeriodType,
+            InvoiceMonth = selectedInvoiceMonth,
+            InvoiceQuarter = selectedInvoiceQuarter,
+            InvoiceSortBy = selectedInvoiceSortBy,
+            InvoiceStatus = selectedInvoiceStatus
         };
 
         if (tab == "finance" && (financeYear < 2000 || financeYear > today.Year))
@@ -227,6 +261,45 @@ public class StatisticsController : Controller
         return View(model);
     }
 
+    [HttpGet("InvoiceDetails/{id:int}")]
+    public async Task<IActionResult> InvoiceDetails(int id)
+    {
+        if (User.IsInRole("CRM"))
+            return Forbid();
+
+        var order = await _context.Orders.AsNoTracking()
+            .Where(item => item.MaHD == id
+                && (item.TrangThai == OrderStatuses.Completed
+                    || item.TrangThai == OrderStatuses.LegacyCompleted
+                    || item.TrangThai == OrderStatuses.Cancelled))
+            .Select(item => new OrderDetailViewModel
+            {
+                MaHD = item.MaHD,
+                NgayTao = item.NgayTao,
+                TrangThai = item.TrangThai,
+                HoTenNguoiNhan = item.HoTenNguoiNhan,
+                TongTien = item.TongTien,
+                Details = item.OrderDetails.Select(detail => new OrderDetailLineViewModel
+                {
+                    TenSP = detail.Product != null ? detail.Product.TenSP : "Sản phẩm",
+                    KichCo = detail.Variant != null ? detail.Variant.KichCo : "—",
+                    SoLuong = detail.SoLuong,
+                    GiaBan = detail.GiaBan,
+                    ThanhTien = detail.ThanhTien,
+                    Toppings = detail.Toppings
+                        .Select(topping => new OrderToppingLineViewModel
+                        {
+                            TenSP = topping.ToppingProduct != null ? topping.ToppingProduct.TenSP : "Topping",
+                            GiaBan = topping.GiaBan
+                        })
+                        .ToList()
+                }).ToList()
+            })
+            .SingleOrDefaultAsync();
+
+        return order == null ? NotFound() : PartialView("_InvoiceDetails", order);
+    }
+
     [HttpGet("ExportExcel")]
     public async Task<IActionResult> ExportExcel(
         string? tab = null,
@@ -239,12 +312,18 @@ public class StatisticsController : Controller
         DateTime? invoiceToDate = null,
         string invoiceSortOrder = "desc",
         string productMetric = "revenue",
-        string? productCategory = null)
+        string? productCategory = null,
+        string financeSection = "periods",
+        string? periodType = null,
+        int? month = null,
+        int? quarter = null,
+        string? invoiceStatus = null,
+        string? invoiceSortBy = null)
     {
         tab ??= User.IsInRole("CRM") ? "customers" : "finance";
         if (User.IsInRole("CRM") && string.Equals(tab, "finance", StringComparison.OrdinalIgnoreCase))
             return Forbid();
-        var model = await GetExportModelAsync(tab, period, fromDate, toDate, year, financePeriod, invoiceFromDate, invoiceToDate, invoiceSortOrder, productMetric, productCategory);
+        var model = await GetExportModelAsync(tab, period, fromDate, toDate, year, financePeriod, invoiceFromDate, invoiceToDate, invoiceSortOrder, productMetric, productCategory, financeSection, periodType, month, quarter, invoiceStatus, invoiceSortBy);
         if (model == null)
             return BadRequest("Bộ lọc báo cáo không hợp lệ.");
 
@@ -266,12 +345,18 @@ public class StatisticsController : Controller
         DateTime? invoiceToDate = null,
         string invoiceSortOrder = "desc",
         string productMetric = "revenue",
-        string? productCategory = null)
+        string? productCategory = null,
+        string financeSection = "periods",
+        string? periodType = null,
+        int? month = null,
+        int? quarter = null,
+        string? invoiceStatus = null,
+        string? invoiceSortBy = null)
     {
         tab ??= User.IsInRole("CRM") ? "customers" : "finance";
         if (User.IsInRole("CRM") && string.Equals(tab, "finance", StringComparison.OrdinalIgnoreCase))
             return Forbid();
-        var model = await GetExportModelAsync(tab, period, fromDate, toDate, year, financePeriod, invoiceFromDate, invoiceToDate, invoiceSortOrder, productMetric, productCategory);
+        var model = await GetExportModelAsync(tab, period, fromDate, toDate, year, financePeriod, invoiceFromDate, invoiceToDate, invoiceSortOrder, productMetric, productCategory, financeSection, periodType, month, quarter, invoiceStatus, invoiceSortBy);
         if (model == null)
             return BadRequest("Bộ lọc báo cáo không hợp lệ.");
 
@@ -293,12 +378,18 @@ public class StatisticsController : Controller
         DateTime? invoiceToDate = null,
         string invoiceSortOrder = "desc",
         string productMetric = "revenue",
-        string? productCategory = null)
+        string? productCategory = null,
+        string financeSection = "periods",
+        string? periodType = null,
+        int? month = null,
+        int? quarter = null,
+        string? invoiceStatus = null,
+        string? invoiceSortBy = null)
     {
         tab ??= User.IsInRole("CRM") ? "customers" : "finance";
         if (User.IsInRole("CRM") && string.Equals(tab, "finance", StringComparison.OrdinalIgnoreCase))
             return Forbid();
-        var model = await GetExportModelAsync(tab, period, fromDate, toDate, year, financePeriod, invoiceFromDate, invoiceToDate, invoiceSortOrder, productMetric, productCategory);
+        var model = await GetExportModelAsync(tab, period, fromDate, toDate, year, financePeriod, invoiceFromDate, invoiceToDate, invoiceSortOrder, productMetric, productCategory, financeSection, periodType, month, quarter, invoiceStatus, invoiceSortBy);
         if (model == null)
             return BadRequest("Bộ lọc báo cáo không hợp lệ.");
 
@@ -316,9 +407,15 @@ public class StatisticsController : Controller
         DateTime? invoiceToDate = null,
         string invoiceSortOrder = "desc",
         string productMetric = "revenue",
-        string? productCategory = null)
+        string? productCategory = null,
+        string financeSection = "periods",
+        string? periodType = null,
+        int? month = null,
+        int? quarter = null,
+        string? invoiceStatus = null,
+        string? invoiceSortBy = null)
     {
-        var result = await Index(tab, period, fromDate, toDate, year, financePeriod, invoiceFromDate, invoiceToDate, invoiceSortOrder, productMetric, productCategory);
+        var result = await Index(tab, period, fromDate, toDate, year, financePeriod, invoiceFromDate, invoiceToDate, invoiceSortOrder, productMetric, productCategory, financeSection, periodType, month, quarter, invoiceStatus, invoiceSortBy);
         if (result is ViewResult view
             && view.Model is CrmStatisticsViewModel model
             && model.RangeIsValid)
@@ -385,21 +482,99 @@ public class StatisticsController : Controller
         model.HasPreviousPurchaseData = model.PreviousPurchases > 0m;
         model.HasPreviousPeriodData = model.HasPreviousRevenueData || model.HasPreviousPurchaseData;
 
-        // Thống kê hóa đơn từ ngày A đến B (kèm sort theo ngày)
-        var invStart = model.InvoiceFromDate.Date;
-        var invEndExclusive = model.InvoiceToDate.Date.AddDays(1);
+        var useInvoiceFilters = model.FinanceSection == "invoices";
+        var invStart = useInvoiceFilters
+            ? model.InvoicePeriodType switch
+            {
+                "month" => new DateTime(year, model.InvoiceMonth, 1),
+                "quarter" => new DateTime(year, ((model.InvoiceQuarter - 1) * 3) + 1, 1),
+                "year" => yearStart,
+                _ => model.FromDate.Date
+            }
+            : isCustomRange ? model.FromDate.Date : yearStart;
+        var invEndExclusive = useInvoiceFilters
+            ? model.InvoicePeriodType switch
+            {
+                "month" => invStart.AddMonths(1),
+                "quarter" => invStart.AddMonths(3),
+                "year" => yearEnd,
+                _ => model.ToDate.Date.AddDays(1)
+            }
+            : isCustomRange ? model.ToDate.Date.AddDays(1) : yearEnd;
+        model.InvoiceFromDate = invStart;
+        model.InvoiceToDate = invEndExclusive.AddDays(-1);
         var rangeOrdersQuery = _context.Orders.AsNoTracking()
-            .Where(order =>
-                completedStatuses.Contains(order.TrangThai)
-                && order.NgayTao >= invStart
-                && order.NgayTao < invEndExclusive);
+            .Where(order => order.NgayTao >= invStart && order.NgayTao < invEndExclusive);
+        if (useInvoiceFilters)
+        {
+            rangeOrdersQuery = rangeOrdersQuery.Where(order =>
+                order.TrangThai == OrderStatuses.Completed
+                || order.TrangThai == OrderStatuses.LegacyCompleted
+                || order.TrangThai == OrderStatuses.Cancelled);
+            rangeOrdersQuery = model.InvoiceStatus switch
+            {
+                "completed" => rangeOrdersQuery.Where(order =>
+                    order.TrangThai == OrderStatuses.Completed || order.TrangThai == OrderStatuses.LegacyCompleted),
+                "cancelled" => rangeOrdersQuery.Where(order => order.TrangThai == OrderStatuses.Cancelled),
+                _ => rangeOrdersQuery
+            };
+        }
+        else
+        {
+            rangeOrdersQuery = rangeOrdersQuery.Where(order => completedStatuses.Contains(order.TrangThai));
+        }
 
         model.RangeInvoiceCount = await rangeOrdersQuery.CountAsync();
         model.RangeTotalRevenue = await rangeOrdersQuery.SumAsync(order => (decimal?)order.TongTien) ?? 0m;
 
-        var sortedRangeOrders = model.InvoiceSortOrder == "asc"
-            ? rangeOrdersQuery.OrderBy(order => order.NgayTao)
-            : rangeOrdersQuery.OrderByDescending(order => order.NgayTao);
+        var statusTotals = await _context.Orders.AsNoTracking()
+            .Where(order => order.NgayTao >= invStart && order.NgayTao < invEndExclusive
+                && (order.TrangThai == OrderStatuses.Completed
+                    || order.TrangThai == OrderStatuses.LegacyCompleted
+                    || order.TrangThai == OrderStatuses.Cancelled))
+            .GroupBy(order => order.TrangThai == OrderStatuses.Cancelled ? "cancelled" : "completed")
+            .Select(group => new
+            {
+                Key = group.Key,
+                InvoiceCount = group.Count(),
+                Revenue = group.Sum(order => order.TongTien)
+            })
+            .ToListAsync();
+        var totalStatusValue = statusTotals.Sum(item => item.Revenue);
+        model.InvoiceStatusBreakdown = new[]
+        {
+            new { Key = "completed", Label = "Hoàn thành" },
+            new { Key = "cancelled", Label = "Đã hủy" }
+        }
+        .Select(status =>
+        {
+            var totals = statusTotals.FirstOrDefault(item => item.Key == status.Key);
+            return new InvoiceStatusSummaryViewModel
+            {
+                Key = status.Key,
+                Label = status.Label,
+                InvoiceCount = totals?.InvoiceCount ?? 0,
+                Revenue = totals?.Revenue ?? 0m,
+                PercentageOfValue = totalStatusValue <= 0m || totals == null
+                    ? 0m
+                    : Math.Round(totals.Revenue * 100m / totalStatusValue, 1)
+            };
+        })
+        .ToList();
+
+        var sortedRangeOrders = useInvoiceFilters
+            ? model.InvoiceSortBy switch
+            {
+                "date-asc" => rangeOrdersQuery.OrderBy(order => order.NgayTao).ThenBy(order => order.MaHD),
+                "month-asc" => rangeOrdersQuery.OrderBy(order => order.NgayTao.Month).ThenByDescending(order => order.NgayTao),
+                "quarter-asc" => rangeOrdersQuery.OrderBy(order => ((order.NgayTao.Month - 1) / 3) + 1).ThenByDescending(order => order.NgayTao),
+                "total-asc" => rangeOrdersQuery.OrderBy(order => order.TongTien).ThenByDescending(order => order.NgayTao),
+                "total-desc" => rangeOrdersQuery.OrderByDescending(order => order.TongTien).ThenByDescending(order => order.NgayTao),
+                _ => rangeOrdersQuery.OrderByDescending(order => order.NgayTao).ThenByDescending(order => order.MaHD)
+            }
+            : model.InvoiceSortOrder == "asc"
+                ? rangeOrdersQuery.OrderBy(order => order.NgayTao)
+                : rangeOrdersQuery.OrderByDescending(order => order.NgayTao);
 
         model.InvoicesInRange = await sortedRangeOrders
             .Select(order => new InvoiceStatisticsItemViewModel
@@ -407,6 +582,7 @@ public class StatisticsController : Controller
                 MaHD = order.MaHD,
                 HoTenNguoiNhan = order.HoTenNguoiNhan,
                 SdtNguoiNhan = order.SdtNguoiNhan,
+                StaffName = order.StaffMember == null ? "—" : order.StaffMember.HoVaDem + " " + order.StaffMember.Ten,
                 NgayTao = order.NgayTao,
                 TongTien = order.TongTien,
                 TrangThai = order.TrangThai,
@@ -414,18 +590,104 @@ public class StatisticsController : Controller
             })
             .ToListAsync();
 
-        var dailyRevenue = await rangeOrdersQuery
-            .GroupBy(order => order.NgayTao.Date)
-            .Select(group => new { Date = group.Key, Revenue = group.Sum(order => order.TongTien) })
-            .ToListAsync();
-        model.InvoiceDailyRevenue = dailyRevenue
-            .OrderBy(item => item.Date)
-            .Select(item => new FinanceDailyRevenueViewModel
-            {
-                Date = item.Date,
-                Revenue = item.Revenue
-            })
-            .ToList();
+        if (model.InvoicePeriodType == "month")
+        {
+            var weeklyTotals = await rangeOrdersQuery
+                .GroupBy(order => order.NgayTao.Day <= 7 ? 1
+                    : order.NgayTao.Day <= 14 ? 2
+                    : order.NgayTao.Day <= 21 ? 3 : 4)
+                .Select(group => new
+                {
+                    Period = group.Key,
+                    InvoiceCount = group.Count(),
+                    Revenue = group.Sum(order => order.TongTien)
+                })
+                .ToListAsync();
+            model.InvoicePeriodBuckets = Enumerable.Range(1, 4)
+                .Select(week =>
+                {
+                    var totals = weeklyTotals.FirstOrDefault(item => item.Period == week);
+                    return new InvoicePeriodBucketViewModel
+                    {
+                        Label = $"Tuần {week}",
+                        InvoiceCount = totals?.InvoiceCount ?? 0,
+                        Revenue = totals?.Revenue ?? 0m
+                    };
+                })
+                .ToList();
+        }
+        else if (model.InvoicePeriodType == "quarter")
+        {
+            var monthlyTotals = await rangeOrdersQuery
+                .GroupBy(order => order.NgayTao.Month)
+                .Select(group => new
+                {
+                    Period = group.Key,
+                    InvoiceCount = group.Count(),
+                    Revenue = group.Sum(order => order.TongTien)
+                })
+                .ToListAsync();
+            var firstMonth = ((model.InvoiceQuarter - 1) * 3) + 1;
+            model.InvoicePeriodBuckets = Enumerable.Range(firstMonth, 3)
+                .Select(month =>
+                {
+                    var totals = monthlyTotals.FirstOrDefault(item => item.Period == month);
+                    return new InvoicePeriodBucketViewModel
+                    {
+                        Label = $"Tháng {month}",
+                        InvoiceCount = totals?.InvoiceCount ?? 0,
+                        Revenue = totals?.Revenue ?? 0m
+                    };
+                })
+                .ToList();
+        }
+        else if (model.InvoicePeriodType == "year")
+        {
+            var monthlyTotals = await rangeOrdersQuery
+                .GroupBy(order => order.NgayTao.Month)
+                .Select(group => new
+                {
+                    Period = group.Key,
+                    InvoiceCount = group.Count(),
+                    Revenue = group.Sum(order => order.TongTien)
+                })
+                .ToListAsync();
+            model.InvoicePeriodBuckets = Enumerable.Range(1, 12)
+                .Select(month =>
+                {
+                    var totals = monthlyTotals.FirstOrDefault(item => item.Period == month);
+                    return new InvoicePeriodBucketViewModel
+                    {
+                        Label = $"T{month}",
+                        InvoiceCount = totals?.InvoiceCount ?? 0,
+                        Revenue = totals?.Revenue ?? 0m
+                    };
+                })
+                .ToList();
+        }
+        else
+        {
+            var monthlyTotals = await rangeOrdersQuery
+                .GroupBy(order => new { order.NgayTao.Year, order.NgayTao.Month })
+                .Select(group => new
+                {
+                    group.Key.Year,
+                    group.Key.Month,
+                    InvoiceCount = group.Count(),
+                    Revenue = group.Sum(order => order.TongTien)
+                })
+                .OrderBy(item => item.Year)
+                .ThenBy(item => item.Month)
+                .ToListAsync();
+            model.InvoicePeriodBuckets = monthlyTotals
+                .Select(item => new InvoicePeriodBucketViewModel
+                {
+                    Label = $"{item.Month:00}/{item.Year}",
+                    InvoiceCount = item.InvoiceCount,
+                    Revenue = item.Revenue
+                })
+                .ToList();
+        }
 
         var purchasesForPeriods = _context.Purchases.AsNoTracking()
             .Where(purchase => purchase.TrangThai == "Đã duyệt"
@@ -633,6 +895,31 @@ public class StatisticsController : Controller
                 : model.FinancePeriod == "year"
                     ? Enumerable.Range(Math.Max(2000, year - 2), year - Math.Max(2000, year - 2) + 1).ToArray()
                     : Enumerable.Range(1, 4).ToArray();
+        model.ProductPeriodRankings = productPeriods
+            .Select(period => new ProductPeriodRankingViewModel
+            {
+                Period = period,
+                Label = isCustomRange
+                    ? "Khoảng ngày"
+                    : model.FinancePeriod == "month"
+                        ? $"Tháng {period}"
+                        : model.FinancePeriod == "year"
+                            ? period.ToString()
+                            : $"Quý {period}",
+                Products = productSales
+                    .Where(item => item.Period == period && item.Quantity > 0)
+                    .OrderByDescending(item => item.Quantity)
+                    .ThenBy(item => item.Name)
+                    .Take(5)
+                    .Select(item => new ProductPeriodRankItemViewModel
+                    {
+                        Name = item.Name,
+                        Quantity = item.Quantity,
+                        Revenue = item.Revenue
+                    })
+                    .ToList()
+            })
+            .ToList();
         model.StatisticsRows = topProducts
             .SelectMany(product => productPeriods
                 .Select(period => new StatisticsTripleViewModel

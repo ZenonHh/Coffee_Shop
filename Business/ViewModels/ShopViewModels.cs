@@ -113,6 +113,25 @@ namespace CoffeeShop.Business.ViewModels
         public string? HinhAnh { get; set; }
         public string TenLoaiSP { get; set; } = string.Empty;
         public int SoLuongTon { get; set; }
+        public bool CoKhuyenMai { get; set; }
+        public int? LoaiGiamGia { get; set; }
+        public decimal? GiaTriGiam { get; set; }
+
+        public decimal GetGiaSauGiam(decimal giaBan)
+        {
+            if (!CoKhuyenMai || !GiaTriGiam.HasValue)
+            {
+                return giaBan;
+            }
+
+            return LoaiGiamGia switch
+            {
+                1 => Math.Max(0m, Math.Round(giaBan * (100m - GiaTriGiam.Value) / 100m, 0)),
+                2 => Math.Max(0m, giaBan - GiaTriGiam.Value),
+                3 => Math.Max(0m, Math.Min(giaBan, GiaTriGiam.Value)),
+                _ => giaBan
+            };
+        }
     }
 
     public class ProductVariantOptionViewModel

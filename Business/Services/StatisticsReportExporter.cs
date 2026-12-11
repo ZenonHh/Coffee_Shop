@@ -410,26 +410,26 @@ public static class StatisticsReportExporter
 
         if (model.InvoicesInRange.Count > 0)
         {
-            var invoiceHeaders = new[] { "Mã HĐ", "Khách hàng / Người nhận", "SĐT", "Ngày tạo", "PTTT", "Trạng thái", "Tổng tiền" };
+            var invoiceHeaders = new[] { "Mã HĐ", "Ngày lập", "Tháng / Quý", "Khách hàng", "Nhân viên", "Tổng tiền", "Trạng thái" };
             var invoiceRows = model.InvoicesInRange.Select(inv => new object?[]
             {
                 inv.MaHD,
-                inv.HoTenNguoiNhan,
-                inv.SdtNguoiNhan,
                 inv.NgayTao.ToString("dd/MM/yyyy HH:mm"),
-                inv.PhuongThucThanhToan,
-                inv.TrangThai,
-                inv.TongTien
+                $"T{inv.NgayTao.Month} / Q{((inv.NgayTao.Month - 1) / 3) + 1}",
+                inv.HoTenNguoiNhan,
+                inv.StaffName,
+                inv.TongTien,
+                inv.TrangThai
             }).ToList();
             invoiceRows.Add(new object?[]
             {
                 "TỔNG CỘNG",
                 $"{model.RangeInvoiceCount} hóa đơn",
-                "",
                 $"{model.InvoiceFromDate:dd/MM/yyyy} – {model.InvoiceToDate:dd/MM/yyyy}",
                 "",
                 "",
-                model.RangeTotalRevenue
+                model.RangeTotalRevenue,
+                ""
             });
             tables.Add(new("Chi tiết hóa đơn", invoiceHeaders, invoiceRows));
         }
@@ -488,8 +488,27 @@ public static class StatisticsReportExporter
             }).ToList())
     ];
 
-    private static string GetFilterDescription(CrmStatisticsViewModel model) =>
-        model.Tab == "finance"
+    private static string GetFilterDescription(CrmStatisticsViewModel model)
+    {
+        if (model.Tab == "finance" && model.FinanceSection == "invoices")
+        {
+            var period = model.InvoicePeriodType switch
+            {
+                "month" => $"tháng {model.InvoiceMonth} năm {model.FinanceYear}",
+                "quarter" => $"quý {model.InvoiceQuarter} năm {model.FinanceYear}",
+                "year" => $"năm {model.FinanceYear}",
+                _ => $"từ {model.InvoiceFromDate:dd/MM/yyyy} đến {model.InvoiceToDate:dd/MM/yyyy}"
+            };
+            var status = model.InvoiceStatus switch
+            {
+                "completed" => "Hoàn thành",
+                "cancelled" => "Đã hủy",
+                _ => "Hoàn thành & Đã hủy"
+            };
+            return $"Hóa đơn {period}; trạng thái: {status}";
+        }
+
+        return model.Tab == "finance"
             ? model.Period == "custom"
                 ? $"Báo cáo doanh thu từ {model.FromDate:dd/MM/yyyy} đến {model.ToDate:dd/MM/yyyy}"
                 : $"Báo cáo doanh thu năm {model.FinanceYear}, xem theo {model.FinancePeriod switch
@@ -499,9 +518,11 @@ public static class StatisticsReportExporter
                     _ => "quý"
                 }}"
             : $"Báo cáo {model.FromDate:dd/MM/yyyy} - {model.ToDate:dd/MM/yyyy}";
+    }
 
     private static string GetReportTitle(CrmStatisticsViewModel model) => model.Tab switch
     {
+        "finance" when model.FinanceSection == "invoices" => "Báo cáo thống kê hóa đơn",
         "finance" => "Báo cáo doanh thu",
         "satisfaction" => "Báo cáo mức độ hài lòng",
         "surveys" => "Báo cáo khảo sát",

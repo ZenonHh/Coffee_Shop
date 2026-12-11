@@ -3333,6 +3333,352 @@ body {
   }
 }
 
+.statistics-workspace #finance-periods .dashboard-product-report-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.statistics-active-period-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #7a6f66;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.statistics-active-period-toggle input {
+  accent-color: #5b3e29;
+}
+
+.statistics-finance-table-wrap {
+  max-height: 430px;
+  overflow: auto;
+  border: 1px solid #ebe4dc;
+  border-radius: 12px;
+}
+
+.statistics-workspace .statistics-finance-table {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  table-layout: fixed;
+}
+
+.statistics-finance-table th,
+.statistics-finance-table td {
+  padding: 11px 9px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.statistics-finance-table th:first-child {
+  width: 27%;
+}
+
+.statistics-finance-table tfoot th,
+.statistics-finance-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  border-top: 1px solid #e6dcd1;
+  background: #f3ede6;
+  color: #2c1810;
+  font-weight: 700;
+}
+
+.statistics-workspace #finance-periods .dashboard-product-summary {
+  margin-top: 14px;
+}
+
+.statistics-workspace #finance-periods .dashboard-product-summary-item strong {
+  color: #5b3e29;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.statistics-invoice-analysis-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+  padding: 18px;
+}
+
+.statistics-invoice-list-card,
+.statistics-invoice-chart-card,
+.statistics-invoice-analysis-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #ebe4dc;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.statistics-invoice-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.statistics-invoice-card-heading h3,
+.statistics-invoice-chart-heading h3 {
+  margin: 0;
+  color: #2c1810;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.statistics-invoice-card-heading > span:not(.statistics-collected-share) {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #f3ede6;
+  color: #5b3e29;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.statistics-invoice-list-table {
+  min-width: 570px;
+}
+
+.statistics-invoice-list-table th,
+.statistics-invoice-list-table td {
+  padding: 10px 9px;
+  vertical-align: middle;
+}
+
+.statistics-invoice-list-table tbody tr.statistics-invoice-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.statistics-invoice-list-table tbody tr.statistics-invoice-row:hover,
+.statistics-invoice-list-table tbody tr.statistics-invoice-row:focus-visible {
+  outline: none;
+  background: #faf6f1;
+}
+
+.statistics-invoice-list-table tbody tr.statistics-invoice-row.is-selected {
+  background: #f6efe8;
+  box-shadow: inset 3px 0 0 #5b3e29;
+}
+
+.statistics-invoice-customer,
+.statistics-invoice-staff {
+  display: block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statistics-invoice-customer {
+  color: #2c1810;
+  font-size: 12px;
+}
+
+.statistics-invoice-staff {
+  margin-top: 3px;
+  color: #7a6f66;
+  font-size: 10px;
+}
+
+.statistics-invoice-list-table tfoot th {
+  background: #f3ede6;
+  color: #2c1810;
+}
+
+.statistics-invoice-status-track {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  margin: 16px 0;
+  border-radius: 20px;
+  background: #f3ede6;
+}
+
+.statistics-invoice-status-track span {
+  min-width: 0;
+  transition: width 0.25s ease;
+}
+
+.statistics-invoice-status-track .status-completed,
+.statistics-status-dot.status-completed {
+  background: #10B981;
+}
+
+.statistics-invoice-status-track .status-cancelled,
+.statistics-status-dot.status-cancelled {
+  background: #EF4444;
+}
+
+.statistics-collected-share {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #e6f4ea;
+  color: #1e7e34;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.statistics-invoice-status-list {
+  display: grid;
+  gap: 10px;
+}
+
+.statistics-invoice-status-item {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid #ebe4dc;
+  border-radius: 10px;
+  background: #faf7f3;
+}
+
+.statistics-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.statistics-invoice-status-item strong,
+.statistics-invoice-status-item small {
+  display: block;
+}
+
+.statistics-invoice-status-item strong {
+  color: #2c1810;
+  font-size: 12px;
+}
+
+.statistics-invoice-status-item small {
+  margin-top: 2px;
+  color: #7a6f66;
+  font-size: 10px;
+}
+
+.statistics-invoice-status-item b {
+  color: #5b3e29;
+  font-size: 12px;
+  text-align: right;
+}
+
+.statistics-invoice-chart-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 24px 0 4px;
+}
+
+.statistics-invoice-chart-heading small {
+  color: #7a6f66;
+  font-size: 10px;
+  text-align: right;
+}
+
+.statistics-invoice-column-chart {
+  position: relative;
+  height: 260px;
+  min-height: 240px;
+  padding: 10px 2px 24px;
+}
+
+.statistics-invoice-chart-note {
+  margin: 0;
+  padding-top: 6px;
+  color: #7a6f66;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.statistics-invoice-quick-view {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #ebe4dc;
+  border-radius: 12px;
+  background: #faf7f3;
+}
+
+.statistics-invoice-quick-view-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.statistics-invoice-quick-view-header h4 {
+  margin: 0;
+  color: #2c1810;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.statistics-invoice-quick-view-header p {
+  margin: 4px 0 0;
+  color: #7a6f66;
+  font-size: 11px;
+}
+
+.statistics-invoice-detail-table {
+  min-width: 440px;
+}
+
+.statistics-invoice-detail-size,
+.statistics-invoice-detail-topping {
+  display: block;
+  margin-top: 3px;
+  color: #7a6f66;
+  font-size: 10px;
+}
+
+.statistics-invoice-detail-loading,
+.statistics-invoice-detail-message {
+  padding: 12px;
+  color: #7a6f66;
+  font-size: 12px;
+}
+
+.statistics-invoice-report [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 1023.98px) {
+  .statistics-workspace #finance-periods .dashboard-product-report-grid,
+  .statistics-invoice-analysis-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .statistics-invoice-analysis-grid {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .statistics-invoice-list-card,
+  .statistics-invoice-chart-card,
+  .statistics-invoice-analysis-card {
+    padding: 12px;
+  }
+
+  .statistics-invoice-card-heading {
+    align-items: flex-start;
+  }
+}
+
 /* Shared table layout utilities */
 .table-card-header {
   display: flex !important;
@@ -4032,7 +4378,9 @@ body {
   .sidebar-backdrop,
   .topbar,
   .statistics-filter,
+  .statistics-toolbar,
   .statistics-tabs,
+  .statistics-report-tabs,
   .statistics-export-actions {
     display: none !important;
   }
@@ -5259,5 +5607,822 @@ body {
 
   .dashboard-product-sales-chart {
     height: 300px;
+  }
+}
+
+body.statistics-admin-page {
+  background: #f8f5f0;
+}
+
+.statistics-page-heading {
+  margin-bottom: 20px;
+}
+
+.statistics-page-heading .eyebrow {
+  margin-bottom: 7px;
+  color: #7a6f66;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.statistics-page-heading h1,
+.statistics-workspace-heading h2 {
+  color: #2c1810;
+}
+
+.statistics-page-heading .page-subtitle,
+.statistics-workspace-heading p {
+  color: #7a6f66;
+}
+
+.statistics-export-actions .button {
+  border-color: #e0d7cd;
+  border-radius: 10px;
+}
+
+.statistics-report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.statistics-report-tabs .button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-color: #e5ddd3;
+  border-radius: 12px;
+  color: #2c1810;
+  font-size: 13px;
+}
+
+.statistics-report-tabs .button-primary {
+  border-color: #5b3e29;
+  background: #5b3e29;
+  color: #fff;
+  box-shadow: 0 3px 9px rgba(44, 24, 16, 0.12);
+}
+
+.statistics-report-tabs .button-primary:hover {
+  background: #472f1e;
+}
+
+.statistics-workspace {
+  padding: 24px;
+  border: 1px solid #ebe4dc;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(44, 24, 16, 0.04);
+}
+
+.statistics-workspace-heading {
+  align-items: center;
+  margin: 0 0 18px;
+  padding: 0;
+}
+
+.page-content .statistics-workspace-heading h2 {
+  margin: 0;
+  color: #2c1810;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.statistics-workspace-heading p {
+  margin-top: 5px;
+  font-size: 13px;
+}
+
+.statistics-period-badge {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 1px solid #ebe4dc;
+  border-radius: 20px;
+  background: #faf7f3;
+  color: #6d5949;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.statistics-toolbar {
+  margin-bottom: 20px;
+  padding: 14px;
+  border-color: #ebe4dc;
+  border-radius: 12px;
+  background: #faf7f3;
+}
+
+.statistics-toolbar-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(380px, 0.85fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.statistics-finance-tabs {
+  justify-content: flex-start;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f3ede6;
+}
+
+.statistics-finance-tabs .purchase-filter-mode {
+  padding: 8px 11px;
+  color: #5b4636;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.statistics-finance-tabs .purchase-filter-mode.active {
+  background: #5b3e29;
+  color: #fff;
+}
+
+.statistics-period-toolbar {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.45fr) minmax(240px, 1fr);
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+  margin-right: 0;
+  margin-left: 0;
+}
+
+.statistics-period-toolbar .form-group {
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  flex: initial;
+}
+
+.statistics-period-toolbar .finance-year-field {
+  flex: initial;
+}
+
+.statistics-period-toolbar .finance-period-field {
+  flex: initial;
+}
+
+.statistics-period-toolbar label,
+.statistics-date-toolbar label {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  color: #7a6f66;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.statistics-period-toolbar .form-control,
+.statistics-date-toolbar .form-control {
+  min-width: 0;
+  min-height: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid #ded5cb;
+  border-radius: 8px;
+  background: #fff;
+  color: #2c1810;
+  font-size: 12px;
+}
+
+.statistics-period-toolbar .finance-period-field > label {
+  margin-bottom: 4px;
+}
+
+.statistics-period-switch {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  background: #f3ede6;
+}
+
+.statistics-period-switch button {
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  color: #5b4636;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.statistics-period-switch button.active {
+  background: #5b3e29;
+  color: #fff;
+}
+
+.statistics-period-toolbar .finance-custom-field {
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+.statistics-period-toolbar .statistics-date-display {
+  min-width: 0;
+}
+
+.statistics-date-toolbar {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(150px, 0.8fr) minmax(150px, 0.8fr) auto;
+  align-items: end;
+  gap: 10px;
+  margin: 0;
+}
+
+.statistics-date-toolbar .form-group {
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  flex: initial;
+}
+
+.statistics-date-toolbar .button {
+  min-height: 36px;
+  border-radius: 8px;
+  background: #5b3e29;
+}
+
+.statistics-filter-summary {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top-color: #ebe4dc;
+}
+
+.statistics-filter-summary p {
+  color: #7a6f66;
+  font-size: 12px;
+}
+
+.statistics-filter-summary p strong {
+  color: #2c1810;
+}
+
+.statistics-range-error {
+  padding: 13px 15px;
+  border: 1px solid #ead4d0;
+  border-radius: 10px;
+  background: #fff6f4;
+  color: #a13e32;
+}
+
+.statistics-summary-cards {
+  margin-right: -8px;
+  margin-left: -8px;
+}
+
+.statistics-summary-cards > [class*="col-"] {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+
+.statistics-summary-cards .stat-card {
+  min-height: 120px;
+  padding: 16px 18px;
+  border: 1px solid #ebe4dc;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(44, 24, 16, 0.04);
+}
+
+.statistics-summary-cards .stat-top {
+  color: #7a6f66;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.statistics-summary-cards .stat-value {
+  margin-top: 9px;
+  color: #2c1810;
+  font: 700 25px/1.2 "Manrope", sans-serif;
+}
+
+.statistics-summary-cards .stat-foot {
+  margin-top: 6px;
+  color: #7a6f66;
+  font-size: 12px;
+}
+
+.statistics-summary-cards .stat-foot.text-success {
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: #e6f4ea;
+  color: #1e7e34 !important;
+}
+
+.statistics-summary-cards .text-success {
+  color: #1e7e34 !important;
+}
+
+.statistics-panel,
+.statistics-product-panel,
+.statistics-workspace > .panel {
+  border-color: #ebe4dc;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(44, 24, 16, 0.04);
+}
+
+.statistics-product-panel .panel-heading h2,
+.statistics-panel h2 {
+  color: #2c1810;
+}
+
+.statistics-product-panel .panel-heading p {
+  color: #7a6f66;
+}
+
+.statistics-workspace .dashboard-product-report-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+}
+
+.statistics-workspace .dashboard-product-report-grid > div {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #ebe4dc;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.statistics-workspace .dashboard-product-report-grid > div > h6,
+.statistics-workspace .dashboard-product-report-grid > div > .d-flex h6 {
+  color: #2c1810 !important;
+}
+
+.statistics-analysis-eyebrow {
+  margin-bottom: 4px;
+  color: #7a6f66;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.statistics-analysis-caption {
+  color: #7a6f66;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.statistics-workspace .dashboard-product-report-table-wrap {
+  border: 1px solid #ebe4dc;
+  border-radius: 10px;
+}
+
+.statistics-workspace .dashboard-product-report-table thead th,
+.statistics-workspace .data-table thead th,
+.statistics-workspace .table thead th {
+  background: #f3ede6;
+  color: #7a6f66;
+}
+
+.statistics-workspace .dashboard-product-report-table tbody tr:hover,
+.statistics-workspace .data-table tbody tr:hover {
+  background: #faf6f1;
+}
+
+.statistics-workspace .dashboard-product-report-table tbody tr:last-child {
+  border-top: 2px solid #e6dcd1;
+}
+
+.statistics-workspace #finance-staff .dashboard-product-report-table tbody tr:last-child {
+  background: #f6efe8;
+  box-shadow: inset 3px 0 0 #5b3e29;
+}
+
+.statistics-workspace .statistics-unassigned-note {
+  border-top-color: #ebe4dc;
+  background: #faf7f3;
+  color: #7a6f66;
+}
+
+.statistics-workspace .dashboard-product-summary-item,
+.statistics-workspace .dashboard-product-summary-item.is-revenue {
+  border: 1px solid #e6dcd1;
+  background: #f5efe8;
+}
+
+.statistics-workspace .dashboard-product-summary-item.is-revenue {
+  background: #faf6f1;
+}
+
+.statistics-workspace .dashboard-product-summary-item span {
+  color: #7a6f66;
+}
+
+.statistics-workspace .dashboard-product-summary-item strong,
+.statistics-workspace .dashboard-product-summary-item.is-revenue strong {
+  color: #5b3e29;
+}
+
+.statistics-workspace .dashboard-product-sales-chart {
+  min-height: 300px;
+  height: 320px;
+  padding: 12px 8px 22px;
+}
+
+.statistics-workspace .statistics-finance-chart {
+  min-height: 300px;
+  padding-bottom: 22px;
+}
+
+.statistics-workspace .statistics-bar-row strong {
+  color: #2c1810;
+}
+
+.statistics-workspace .statistics-track {
+  background: #f3ede6;
+}
+
+.statistics-workspace .statistics-track > span {
+  background: #5b3e29;
+}
+
+.statistics-workspace .statistics-product-row {
+  border-bottom-color: #ebe4dc;
+}
+
+.statistics-workspace .stat-card {
+  border: 1px solid #ebe4dc;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(44, 24, 16, 0.04);
+}
+
+.statistics-workspace .table-scroll {
+  border-color: #ebe4dc;
+  border-radius: 12px;
+}
+
+@media (max-width: 1320px) {
+  .statistics-toolbar-main {
+    grid-template-columns: 1fr;
+  }
+
+  .statistics-period-toolbar {
+    grid-template-columns: minmax(130px, 0.4fr) minmax(250px, 1fr);
+  }
+}
+
+@media (max-width: 1100px) {
+  .statistics-workspace .dashboard-product-report-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .statistics-period-toolbar,
+  .statistics-date-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .statistics-workspace {
+    padding: 14px;
+  }
+
+  .statistics-workspace-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .statistics-report-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .statistics-report-tabs .button {
+    justify-content: center;
+    padding: 0 8px;
+    text-align: center;
+  }
+
+  .statistics-toolbar-main,
+  .statistics-period-toolbar,
+  .statistics-date-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .statistics-finance-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .statistics-finance-tabs .purchase-filter-mode {
+    text-align: center;
+  }
+
+  .statistics-filter-summary {
+    align-items: flex-start;
+  }
+
+  .statistics-workspace .dashboard-product-report-grid > div {
+    padding: 12px;
+  }
+}
+
+.statistics-workspace .dashboard-product-report-table .dashboard-rank.product-rank-1 {
+  background: rgba(59, 130, 246, 0.15);
+  color: #3B82F6;
+}
+
+.statistics-workspace .dashboard-product-report-table .dashboard-rank.product-rank-2 {
+  background: rgba(249, 115, 22, 0.15);
+  color: #F97316;
+}
+
+.statistics-workspace .dashboard-product-report-table .dashboard-rank.product-rank-3 {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10B981;
+}
+
+.statistics-workspace .dashboard-product-report-table .dashboard-rank.product-rank-4 {
+  background: rgba(245, 158, 11, 0.15);
+  color: #F59E0B;
+}
+
+.statistics-workspace .dashboard-product-report-table .dashboard-rank.product-rank-5 {
+  background: rgba(168, 85, 247, 0.15);
+  color: #A855F7;
+}
+
+.statistics-product-period-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.statistics-workspace .dashboard-product-sales-chart {
+  height: 320px;
+  min-height: 280px;
+  padding: 12px 8px 26px;
+}
+
+.statistics-product-period-legend {
+  display: grid;
+  grid-template-columns: repeat(var(--statistics-period-count), minmax(0, 1fr));
+  gap: 10px;
+  padding: 4px 8px 0 48px;
+}
+
+.statistics-product-period-column {
+  min-width: 0;
+}
+
+.statistics-product-period-column h6 {
+  margin: 0 0 9px;
+  color: #2c1810;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.statistics-product-period-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-bottom: 7px;
+  color: #5d5148;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.statistics-product-rank-swatch {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  margin-top: 2px;
+  border-radius: 3px;
+}
+
+.statistics-product-rank-swatch.rank-1 { background: #3B82F6; }
+.statistics-product-rank-swatch.rank-2 { background: #F97316; }
+.statistics-product-rank-swatch.rank-3 { background: #10B981; }
+.statistics-product-rank-swatch.rank-4 { background: #F59E0B; }
+.statistics-product-rank-swatch.rank-5 { background: #A855F7; }
+
+.statistics-product-period-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.statistics-product-period-empty {
+  color: #a39a91;
+  font-size: 11px;
+  font-style: italic;
+}
+
+.statistics-product-rank-note {
+  margin: 8px 0 0;
+  color: #7a6f66;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.statistics-invoice-filter-panel {
+  padding: 16px 18px;
+  border-bottom: 1px solid #ebe4dc;
+  background: #faf7f3;
+}
+
+.statistics-invoice-filter-panel .form-group {
+  margin-bottom: 0;
+}
+
+.statistics-invoice-filter-panel label {
+  display: block;
+  margin-bottom: 6px;
+  color: #7a6f66;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.statistics-invoice-result-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid #ebe4dc;
+  color: #7a6f66;
+  font-size: 13px;
+}
+
+.statistics-invoice-result-summary strong {
+  color: #2c1810;
+}
+
+.statistics-invoice-report .statistics-invoice-summary {
+  padding: 14px 12px;
+}
+
+.statistics-invoice-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #f3ede6;
+  color: #5b3e29;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.statistics-invoice-status.is-completed {
+  background: #D1FAE5;
+  color: #047857;
+}
+
+.statistics-invoice-status.is-cancelled {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+#finance-invoices .data-table {
+  min-width: 850px;
+}
+
+#finance-invoices .data-table th:last-child,
+#finance-invoices .data-table td:last-child {
+  text-align: left;
+}
+
+#finance-invoices .data-table tfoot td:nth-last-child(2) {
+  text-align: right;
+}
+
+#finance-invoices .invoice-daily-chart {
+  min-height: 280px;
+  height: 300px;
+  margin: 18px 22px 24px;
+  padding-bottom: 24px;
+}
+
+@media (max-width: 767.98px) {
+  .statistics-product-period-legend {
+    gap: 8px;
+    padding-left: 42px;
+  }
+
+  .statistics-invoice-result-summary {
+    align-items: flex-start;
+    flex-direction: column;
+    margin: 0 12px;
+  }
+
+  .statistics-invoice-filter-panel {
+    padding: 12px;
+  }
+
+  #finance-invoices .invoice-daily-chart {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+}
+
+#finance-invoices .statistics-invoice-list-table {
+  min-width: 570px;
+}
+
+#finance-invoices .statistics-invoice-list-table th:last-child,
+#finance-invoices .statistics-invoice-list-table td:last-child {
+  text-align: left;
+}
+
+#finance-invoices .statistics-invoice-list-table tbody tr.is-selected,
+#finance-invoices .statistics-invoice-list-table tbody tr.is-selected:hover {
+  background: #f6efe8;
+  box-shadow: inset 3px 0 0 #5b3e29;
+}
+
+#finance-invoices .statistics-invoice-detail-table {
+  min-width: 440px;
+}
+
+#finance-periods .statistics-finance-table th,
+#finance-periods .statistics-finance-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#finance-periods .statistics-finance-table tfoot th,
+#finance-periods .statistics-finance-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  border-top: 1px solid #e6dcd1;
+  background: #f3ede6;
+  color: #2c1810;
+  font-weight: 700;
+}
+
+#finance-periods .statistics-finance-table tbody tr[hidden],
+#finance-periods .statistics-finance-table tfoot[hidden] {
+  display: none !important;
+}
+
+.statistics-workspace #finance-periods .dashboard-product-sales-chart {
+  height: 390px;
+  min-height: 360px;
+  padding: 14px 8px 34px;
+}
+
+.statistics-invoice-summary {
+  margin: 0 18px 8px;
+}
+
+.statistics-invoice-result-summary {
+  margin-bottom: 12px;
+}
+
+.statistics-invoice-filter-panel {
+  margin: 0 18px 12px;
+  border: 1px solid #ebe4dc;
+  border-radius: 12px;
+}
+
+.statistics-invoice-list-card {
+  margin: 0 18px 18px;
+}
+
+.statistics-invoice-chart-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #ebe4dc;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.statistics-invoice-chart-card .statistics-invoice-card-heading {
+  margin-bottom: 4px;
+}
+
+.statistics-invoice-chart-card .statistics-invoice-card-heading small {
+  color: #7a6f66;
+  font-size: 10px;
+  text-align: right;
+}
+
+.statistics-invoice-chart-card .statistics-invoice-column-chart {
+  height: 300px;
+  min-height: 280px;
+}
+
+@media (max-width: 767.98px) {
+  .statistics-invoice-summary,
+  .statistics-invoice-filter-panel,
+  .statistics-invoice-list-card {
+    margin-right: 12px;
+    margin-left: 12px;
   }
 }
