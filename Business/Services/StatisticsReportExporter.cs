@@ -323,10 +323,11 @@ public static class StatisticsReportExporter
                 ? $"{model.FromDate:yyyyMMdd}-{model.ToDate:yyyyMMdd}"
                 : $"{model.FinanceYear}-{model.FinancePeriod}"
             : $"{model.FromDate:yyyyMMdd}-{model.ToDate:yyyyMMdd}";
-        return $"thong-ke-{model.Tab}-{period}.{extension}";
+        var section = model.Tab == "finance" ? $"-{model.FinanceSection}" : string.Empty;
+        return $"thong-ke-{model.Tab}{section}-{period}.{extension}";
     }
 
-    private static List<ReportTable> CreateTables(CrmStatisticsViewModel model) => model.Tab switch
+    public static List<ReportTable> CreateTables(CrmStatisticsViewModel model) => model.Tab switch
     {
         "finance" => CreateFinanceTables(model),
         "satisfaction" => CreateSatisfactionTables(model),
@@ -358,17 +359,20 @@ public static class StatisticsReportExporter
         };
         var staffHeaders = new[] { "Nhân viên" }
             .Concat(model.StaffReportYears.Select(year => year == 0 ? "Khoảng ngày" : year.ToString()))
-            .Append("Tổng")
+            .Append("Số đơn")
+            .Append("Tổng doanh thu")
             .ToArray();
         var assignedStaff = model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").ToList();
         var staffRows = assignedStaff.Select(staff =>
             new object?[] { staff.Name }
                 .Concat(model.StaffReportYears.Select(year => (object?)staff.RevenueByYear.GetValueOrDefault(year)))
+            .Append(staff.TotalOrders)
                 .Append(staff.Total)
                 .ToArray()).ToList();
         staffRows.Add(new object?[] { "Tổng nhân viên" }
             .Concat(model.StaffReportYears.Select(year =>
                 (object?)assignedStaff.Sum(staff => staff.RevenueByYear.GetValueOrDefault(year))))
+            .Append(assignedStaff.Sum(staff => staff.TotalOrders))
             .Append(assignedStaff.Sum(staff => staff.Total))
             .ToArray());
         var unassignedStaff = model.StaffRevenue.FirstOrDefault(staff => staff.Name == "Chưa gán");
@@ -376,6 +380,7 @@ public static class StatisticsReportExporter
         {
             staffRows.Add(new object?[] { "Chưa gán nhân viên" }
                 .Concat(model.StaffReportYears.Select(year => (object?)unassignedStaff.RevenueByYear.GetValueOrDefault(year)))
+                .Append(unassignedStaff.TotalOrders)
                 .Append(unassignedStaff.Total)
                 .ToArray());
         }
@@ -408,33 +413,45 @@ public static class StatisticsReportExporter
             new("Doanh thu sản phẩm", productHeaders, productRows, model.ProductValueMode != "quantity")
         };
 
-        if (model.InvoicesInRange.Count > 0)
+        var invoiceHeaders = new[] { "Mã HĐ", "Ngày lập", "Tháng / Quý", "Khách hàng", "Nhân viên", "Tổng tiền", "Trạng thái" };
+        var invoiceRows = model.InvoicesInRange.Select(inv => new object?[]
         {
-            var invoiceHeaders = new[] { "Mã HĐ", "Ngày lập", "Tháng / Quý", "Khách hàng", "Nhân viên", "Tổng tiền", "Trạng thái" };
-            var invoiceRows = model.InvoicesInRange.Select(inv => new object?[]
-            {
-                inv.MaHD,
-                inv.NgayTao.ToString("dd/MM/yyyy HH:mm"),
-                $"T{inv.NgayTao.Month} / Q{((inv.NgayTao.Month - 1) / 3) + 1}",
-                inv.HoTenNguoiNhan,
-                inv.StaffName,
-                inv.TongTien,
-                inv.TrangThai
-            }).ToList();
-            invoiceRows.Add(new object?[]
-            {
-                "TỔNG CỘNG",
-                $"{model.RangeInvoiceCount} hóa đơn",
-                $"{model.InvoiceFromDate:dd/MM/yyyy} – {model.InvoiceToDate:dd/MM/yyyy}",
-                "",
-                "",
-                model.RangeTotalRevenue,
-                ""
-            });
-            tables.Add(new("Chi tiết hóa đơn", invoiceHeaders, invoiceRows));
-        }
+            inv.MaHD,
+            inv.NgayTao.ToString("dd/MM/yyyy HH:mm"),
+            $"T{inv.NgayTao.Month} / Q{((inv.NgayTao.Month - 1) / 3) + 1}",
+            inv.HoTenNguoiNhan,
+            inv.StaffName,
+            inv.TongTien,
+            inv.TrangThai
+        }).ToList();
+        if (invoiceRows.Count == 0)
+            invoiceRows.Add(new object?[] { "Không có hóa đơn phù hợp", "", "", "", "", 0m, "" });
+        invoiceRows.Add(new object?[]
+        {
+            "TỔNG CỘNG",
+            $"{model.RangeInvoiceCount} hóa đơn",
+            $"{model.InvoiceFromDate:dd/MM/yyyy} – {model.InvoiceToDate:dd/MM/yyyy}",
+            "",
+            "",
+            model.RangeTotalRevenue,
+            ""
+        });
+        tables.Add(new("Chi tiết hóa đơn", invoiceHeaders, invoiceRows));
 
-        return tables;
+        var sectionTables = new Dictionary<string, ReportTable>(StringComparer.Ordinal)
+        {
+            ["profit"] = tables[0],
+            ["staff"] = tables[1],
+            ["product"] = tables[2],
+            ["invoice"] = tables[3]
+        };
+        IEnumerable<string> requestedSections = model.SelectedReportSections.Count == 0
+            ? new[] { "profit", "product", "staff", "invoice" }
+            : model.SelectedReportSections;
+        return requestedSections
+            .Where(sectionTables.ContainsKey)
+            .Select(section => sectionTables[section])
+            .ToList();
     }
 
     private static List<ReportTable> CreateCustomerTables(CrmStatisticsViewModel model) =>
@@ -490,40 +507,40 @@ public static class StatisticsReportExporter
 
     private static string GetFilterDescription(CrmStatisticsViewModel model)
     {
-        if (model.Tab == "finance" && model.FinanceSection == "invoices")
+        if (model.Tab == "finance" && model.Period == "custom")
+            return $"Báo cáo doanh thu từ {model.FromDate:dd/MM/yyyy} đến {model.ToDate:dd/MM/yyyy}";
+
+        if (model.Tab == "finance")
         {
-            var period = model.InvoicePeriodType switch
+            var period = model.FinancePeriod switch
             {
                 "month" => $"tháng {model.InvoiceMonth} năm {model.FinanceYear}",
-                "quarter" => $"quý {model.InvoiceQuarter} năm {model.FinanceYear}",
+                "quarter" => model.InvoiceQuarter == 0
+                    ? $"tất cả các quý năm {model.FinanceYear}"
+                    : $"quý {model.InvoiceQuarter} năm {model.FinanceYear}",
                 "year" => $"năm {model.FinanceYear}",
-                _ => $"từ {model.InvoiceFromDate:dd/MM/yyyy} đến {model.InvoiceToDate:dd/MM/yyyy}"
+                _ => $"từ {model.FromDate:dd/MM/yyyy} đến {model.ToDate:dd/MM/yyyy}"
             };
-            var status = model.InvoiceStatus switch
-            {
-                "completed" => "Hoàn thành",
-                "cancelled" => "Đã hủy",
-                _ => "Hoàn thành & Đã hủy"
-            };
-            return $"Hóa đơn {period}; trạng thái: {status}";
+            return model.FinanceSection == "invoices"
+                ? $"Hóa đơn {period}; trạng thái: {model.InvoiceStatus switch
+                {
+                    "completed" => "Hoàn thành",
+                    "cancelled" => "Đã hủy",
+                    _ => "Hoàn thành & Đã hủy"
+                }}"
+                : $"Báo cáo doanh thu {period}";
         }
 
-        return model.Tab == "finance"
-            ? model.Period == "custom"
-                ? $"Báo cáo doanh thu từ {model.FromDate:dd/MM/yyyy} đến {model.ToDate:dd/MM/yyyy}"
-                : $"Báo cáo doanh thu năm {model.FinanceYear}, xem theo {model.FinancePeriod switch
-                {
-                    "month" => "tháng",
-                    "year" => "năm",
-                    _ => "quý"
-                }}"
-            : $"Báo cáo {model.FromDate:dd/MM/yyyy} - {model.ToDate:dd/MM/yyyy}";
+        return $"Báo cáo {model.FromDate:dd/MM/yyyy} - {model.ToDate:dd/MM/yyyy}";
     }
 
     private static string GetReportTitle(CrmStatisticsViewModel model) => model.Tab switch
     {
-        "finance" when model.FinanceSection == "invoices" => "Báo cáo thống kê hóa đơn",
-        "finance" => "Báo cáo doanh thu",
+        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "staff" => "Báo cáo doanh thu theo nhân viên",
+        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "product" => "Báo cáo doanh thu theo sản phẩm",
+        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "invoice" => "Báo cáo thống kê hóa đơn",
+        "finance" when model.SelectedReportSections.Count == 1 => "Báo cáo thu – chi – lợi nhuận",
+        "finance" => "Báo cáo doanh thu tổng hợp",
         "satisfaction" => "Báo cáo mức độ hài lòng",
         "surveys" => "Báo cáo khảo sát",
         _ => "Báo cáo khách hàng"
@@ -537,7 +554,7 @@ public static class StatisticsReportExporter
         _ => Convert.ToString(value, System.Globalization.CultureInfo.CurrentCulture) ?? string.Empty
     };
 
-    private sealed record ReportTable(string Name, IReadOnlyList<string> Headers, IReadOnlyList<object?[]> Rows, bool IsCurrencyValues = true)
+    public sealed record ReportTable(string Name, IReadOnlyList<string> Headers, IReadOnlyList<object?[]> Rows, bool IsCurrencyValues = true)
     {
         public string Title => Name.Replace('-', ' ');
     }

@@ -63,6 +63,7 @@ public sealed class CrmStatisticsViewModel
     public int InvoiceQuarter { get; set; }
     public string InvoiceSortBy { get; set; } = "date-desc";
     public string InvoiceStatus { get; set; } = "all";
+    public List<string> SelectedReportSections { get; set; } = new();
     public decimal RangeTotalRevenue { get; set; }
     public int RangeInvoiceCount { get; set; }
     public List<InvoiceStatisticsItemViewModel> InvoicesInRange { get; set; } = new();
@@ -108,7 +109,9 @@ public sealed class StaffRevenueViewModel
 {
     public string Name { get; set; } = string.Empty;
     public Dictionary<int, decimal> RevenueByYear { get; set; } = new();
+    public Dictionary<int, int> OrderCountByYear { get; set; } = new();
     public decimal Total => RevenueByYear.Values.Sum();
+    public int TotalOrders => OrderCountByYear.Values.Sum();
 }
 
 public sealed class ProductQuarterRevenueViewModel

@@ -1,0 +1,78 @@
+@model CoffeeShop.Business.ViewModels.CrmStatisticsViewModel
+@using CoffeeShop.Business.Services
+@{
+    Layout = null;
+    ViewData["Title"] = "In báo cáo thống kê";
+    var tables = StatisticsReportExporter.CreateTables(Model);
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"]</title>
+    <style>
+        :root { color-scheme: light; font-family: Arial, sans-serif; color: #28251f; }
+        body { max-width: 1180px; margin: 32px auto; padding: 0 24px; }
+        h1 { margin: 0 0 8px; color: #5b3e29; font-size: 24px; }
+        p { margin: 6px 0; color: #665c53; }
+        table { width: 100%; margin-top: 24px; border-collapse: collapse; }
+        th, td { padding: 9px 10px; border: 1px solid #d8cfc5; text-align: left; }
+        thead th { background: #f5efe8; color: #5b3e29; }
+        tbody tr:nth-child(even) { background: #faf8f5; }
+        .print-actions { margin-top: 24px; }
+        .print-actions button { padding: 10px 16px; border: 0; border-radius: 8px; background: #5b3e29; color: #fff; cursor: pointer; }
+        @@media print {
+            body { max-width: none; margin: 0; padding: 0; }
+            .print-actions { display: none; }
+            thead { display: table-header-group; }
+            tr { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>@(Model.FinanceSection switch
+        {
+            "staff" => "Báo cáo doanh thu theo nhân viên",
+            "products" => "Báo cáo doanh thu theo sản phẩm",
+            "invoices" => "Báo cáo hóa đơn",
+            _ => "Báo cáo thu – chi – lợi nhuận"
+        })</h1>
+        <p>Kỳ dữ liệu: @Model.FromDate.ToString("dd/MM/yyyy") – @Model.ToDate.ToString("dd/MM/yyyy")</p>
+        <p>Người lập: @(User.Identity?.Name ?? "Quản trị viên") · In lúc @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+    </header>
+    @foreach (var table in tables)
+    {
+        <table>
+            <thead>
+                <tr>
+                    @foreach (var header in table.Headers)
+                    {
+                        <th>@header</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in table.Rows)
+                {
+                    <tr>
+                        @foreach (var value in row)
+                        {
+                            <td>@(value is decimal amount ? amount.ToString("N0") + " đ" : value)</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    <div class="print-actions">
+        <button type="button" onclick="window.print()">In báo cáo</button>
+    </div>
+    <script>
+        window.addEventListener('load', function () {
+            window.setTimeout(function () { window.print(); }, 150);
+        });
+    </script>
+</body>
+</html>
