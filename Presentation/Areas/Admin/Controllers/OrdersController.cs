@@ -152,6 +152,8 @@ namespace CoffeeShop.Areas.Admin.Controllers
                             .OrderByDescending(history => history.ThoiGian)
                             .Select(history => (DateTime?)history.ThoiGian)
                             .FirstOrDefault(),
+                        TamTinh = order.TamTinh,
+                        TienGiamGia = order.TienGiamGia,
                         TongTien = order.TongTien,
                         PhuongThucThanhToan = order.PhuongThucThanhToan,
                         TrangThai = order.TrangThai,

@@ -27,6 +27,8 @@ namespace CoffeeShop.Business.ViewModels
         public string? GhiChu { get; set; }
         public DateTime NgayTao { get; set; }
         public DateTime? StatusEnteredAt { get; set; }
+        public int TamTinh { get; set; }
+        public decimal TienGiamGia { get; set; }
         public decimal TongTien { get; set; }
         public string PhuongThucThanhToan { get; set; } = string.Empty;
         public string TrangThai { get; set; } = string.Empty;
