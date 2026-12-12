@@ -1,3 +1,83 @@
+window.initPurchaseCreateForm = function (form) {
+    if (!form || form.dataset.purchaseCreateInitialized === 'true') return;
+    form.dataset.purchaseCreateInitialized = 'true';
+
+    var lines = form.querySelector('#purchaseLines');
+    var template = form.querySelector('#purchaseLineTemplate');
+    var fileInput = form.querySelector('#purchaseExcelFile');
+    var importButton = form.querySelector('#importPurchaseExcel');
+    var importStatus = form.querySelector('#purchaseExcelStatus');
+    var addButton = form.querySelector('#addPurchaseLine');
+    var nextIndex = lines.querySelectorAll('.purchase-line').length;
+
+    function appendPurchaseLine(line) {
+        lines.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__index__/g, nextIndex++));
+        var addedLine = lines.lastElementChild;
+        if (!line) return;
+        addedLine.querySelector('select[name$=".MaSP"]').value = String(line.maSP);
+        addedLine.querySelector('input[name$=".SoLuong"]').value = String(line.soLuong);
+        addedLine.querySelector('input[name$=".DonGia"]').value = String(line.donGia);
+    }
+
+    function reindexPurchaseLines() {
+        lines.querySelectorAll('.purchase-line').forEach(function (line, index) {
+            line.querySelectorAll('[name]').forEach(function (input) {
+                input.name = input.name.replace(/Details\[\d+\]/, 'Details[' + index + ']');
+            });
+        });
+        nextIndex = lines.querySelectorAll('.purchase-line').length;
+    }
+
+    addButton.addEventListener('click', function () {
+        appendPurchaseLine();
+    });
+    lines.addEventListener('click', function (event) {
+        var removeButton = event.target.closest('.remove-purchase-line');
+        if (!removeButton) return;
+        removeButton.closest('.purchase-line').remove();
+        reindexPurchaseLines();
+    });
+
+    importButton.addEventListener('click', function () {
+        fileInput.click();
+    });
+    fileInput.addEventListener('change', async function () {
+        var file = fileInput.files[0];
+        if (!file) return;
+        var token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+        var data = new FormData();
+        data.append('file', file);
+        data.append('__RequestVerificationToken', token);
+        importButton.disabled = true;
+        importStatus.className = 'small mb-0 text-muted';
+        importStatus.textContent = 'Đang đọc tệp Excel...';
+        try {
+            var response = await fetch(form.dataset.importUrl, {
+                method: 'POST',
+                body: data
+            });
+            var result = await response.json();
+            if (!response.ok) {
+                var details = Array.isArray(result.errors) ? ' ' + result.errors.join(' ') : '';
+                throw new Error((result.message || 'Không thể nhập dữ liệu từ Excel.') + details);
+            }
+            lines.innerHTML = '';
+            nextIndex = 0;
+            result.lines.forEach(function (line) {
+                appendPurchaseLine(line);
+            });
+            importStatus.className = 'small mb-0 text-success';
+            importStatus.textContent = 'Đã điền ' + result.lines.length + ' dòng sản phẩm từ tệp Excel. Hãy kiểm tra lại trước khi lưu phiếu.';
+        } catch (error) {
+            importStatus.className = 'small mb-0 text-danger';
+            importStatus.textContent = error.message || 'Không thể đọc tệp Excel.';
+        } finally {
+            importButton.disabled = false;
+            fileInput.value = '';
+        }
+    });
+};
+
 (function () {
     'use strict';
 

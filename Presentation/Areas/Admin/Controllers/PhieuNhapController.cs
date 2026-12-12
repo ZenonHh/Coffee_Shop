@@ -34,6 +34,8 @@ public class PhieuNhapController : Controller
     public async Task<IActionResult> Create()
     {
         await PopulateCreateListsAsync();
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            return PartialView("_PurchaseCreateModal", new PurchaseCreateViewModel());
         return View(new PurchaseCreateViewModel());
     }
 

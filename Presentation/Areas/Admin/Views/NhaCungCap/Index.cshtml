@@ -104,12 +104,6 @@
                             </td>
                             <td>
                                 <div class="table-actions">
-                                    @if (supplier.TrangThai == true)
-                                    {
-                                        <a asp-controller="PhieuNhap" asp-action="Create" class="button button-small button-primary" title="Tạo phiếu nhập từ NCC này">
-                                            + Nhập hàng
-                                        </a>
-                                    }
                                     <form asp-action="ToggleStatus" method="post" class="d-inline">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@supplier.MaNCC" />
@@ -181,9 +175,10 @@ else
                 <h2>Lịch sử &amp; Phiếu nhập kho</h2>
                 <p>Theo dõi các lần nhập kho, mặt hàng và trạng thái duyệt.</p>
             </div>
-            <a asp-controller="PhieuNhap" asp-action="Create" class="button button-primary">
+            <button type="button" class="button button-primary" id="openPurchaseCreateModal"
+                    data-url="@Url.Action("Create", "PhieuNhap", new { area = "Admin" })">
                 + Lập phiếu nhập mới
-            </a>
+            </button>
         </div>
 
         <form asp-action="Index" method="get" class="purchase-filter-panel" id="purchaseFilterForm">
@@ -305,4 +300,41 @@ else
             </aside>
         </div>
     </section>
+}
+<div id="purchaseCreateModalContainer"></div>
+
+@section Scripts {
+<script>
+    (function () {
+        var button = document.getElementById('openPurchaseCreateModal');
+        var container = document.getElementById('purchaseCreateModalContainer');
+        if (!button || !container) return;
+
+        button.addEventListener('click', async function () {
+            button.disabled = true;
+            var originalText = button.textContent;
+            button.textContent = 'Đang tải...';
+            try {
+                var response = await fetch(button.dataset.url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!response.ok) throw new Error('Không thể tải form tạo phiếu nhập.');
+                container.innerHTML = await response.text();
+                var modal = container.querySelector('#purchaseCreateModal');
+                var form = container.querySelector('[data-purchase-create-form]');
+                if (!modal || !form) throw new Error('Form tạo phiếu nhập không hợp lệ.');
+                window.initPurchaseCreateForm(form);
+                $(modal).modal('show');
+                $(modal).on('hidden.bs.modal', function () {
+                    container.innerHTML = '';
+                });
+            } catch (error) {
+                window.alert(error.message || 'Không thể mở form tạo phiếu nhập.');
+            } finally {
+                button.disabled = false;
+                button.textContent = originalText;
+            }
+        });
+    })();
+</script>
 }

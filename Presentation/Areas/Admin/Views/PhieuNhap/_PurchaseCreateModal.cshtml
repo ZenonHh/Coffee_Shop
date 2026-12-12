@@ -1,0 +1,17 @@
+@model CoffeeShop.Business.ViewModels.PurchaseCreateViewModel
+@{
+    ViewData["InModal"] = true;
+}
+<div class="modal fade" id="purchaseCreateModal" tabindex="-1" role="dialog" aria-labelledby="purchaseCreateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="purchaseCreateModalLabel">Tạo phiếu nhập kho</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="modal-body">
+                <partial name="_PurchaseCreateForm" model="Model" />
+            </div>
+        </div>
+    </div>
+</div>
