@@ -789,9 +789,6 @@
     }
 
     .statistics-toolbar[hidden],
-    .statistics-dashboard-sections[hidden] {
-        display: none !important;
-    }
 </style>
 
 @if (Model.Tab == "finance")
@@ -816,7 +813,7 @@
 
 <div class="stat-redesign-wrap">
     <!-- BEGIN: MonthlyRevenueExpenseSection -->
-    <section class="stat-redesign-panel" data-purpose="monthly-revenue-expense-panel">
+    <section id="sec-profit" class="stat-redesign-panel statistics-section-card" data-section="profit" data-report-pane="profit" data-purpose="monthly-revenue-expense-panel" aria-labelledby="monthly-panel-title">
         <!-- Section Header & Filters -->
         <div class="stat-redesign-header">
             <div class="stat-redesign-title-group">
@@ -929,7 +926,7 @@
     <!-- END: MonthlyRevenueExpenseSection -->
 
     <!-- BEGIN: QuarterlyProductSection -->
-    <section class="stat-redesign-panel" data-purpose="quarterly-product-breakdown-panel">
+    <section id="sec-product" class="stat-redesign-panel statistics-section-card" data-section="product" data-report-pane="product" data-purpose="quarterly-product-breakdown-panel" aria-labelledby="quarterly-title">
         <!-- Section Header & Filters -->
         <div class="stat-redesign-header">
             <div class="stat-redesign-title-group">
@@ -1175,10 +1172,10 @@
             <a id="statisticsFilterReset" asp-action="Index" asp-route-tab="finance" asp-route-financeSection="@Model.FinanceSection" asp-route-year="@currentYear" asp-route-period="quarter" asp-route-financePeriod="quarter" asp-route-periodType="quarter" asp-route-quarter="0" class="button button-small button-outline">Đặt lại</a>
         </div>
         <nav class="statistics-anchor-jump no-print" aria-label="Đi nhanh tới phần báo cáo">
-            <a class="statistics-anchor-link active" href="#sec-profit" data-statistics-anchor="profit">01. Thu – chi – lợi nhuận</a>
-            <a class="statistics-anchor-link" href="#sec-product" data-statistics-anchor="product">02. Theo sản phẩm</a>
-            <a class="statistics-anchor-link" href="#sec-staff" data-statistics-anchor="staff">03. Theo nhân viên</a>
-            <a class="statistics-anchor-link" href="#sec-invoice" data-statistics-anchor="invoice">04. Hóa đơn A → B</a>
+            <a class="statistics-anchor-link active" href="#sec-profit" data-statistics-anchor="profit">01. Thống kê thu chi tổng tiền hóa đơn theo tháng</a>
+            <a class="statistics-anchor-link" href="#sec-product" data-statistics-anchor="product">02. Tổng tiền hóa đơn theo sản phẩm và quý</a>
+            <a class="statistics-anchor-link" href="#sec-staff" data-statistics-anchor="staff">03. Thống kê theo nhân viên</a>
+            <a class="statistics-anchor-link" href="#sec-invoice" data-statistics-anchor="invoice">04. Thống kê theo hóa đơn</a>
         </nav>
     }
     else
@@ -1225,364 +1222,217 @@ else
 {
 @if (Model.Tab == "finance")
 {
-<div class="statistics-dashboard-sections" hidden aria-hidden="true">
-    <section id="sec-profit" class="statistics-section-card" data-report-pane="profit" aria-labelledby="statisticsProfitHeading">
-    <header class="statistics-section-header">
-        <div class="statistics-section-heading">
-            <span class="statistics-section-number">PHẦN 1 / 4</span>
-            <div><h2 id="statisticsProfitHeading">Thu – chi – lợi nhuận</h2><p>Tổng hợp doanh thu hóa đơn hoàn thành, chi phí nhập hàng và lợi nhuận ròng.</p></div>
+<div class="statistics-dashboard-sections">
+    <section id="sec-staff" class="stat-redesign-panel statistics-section-card" data-section="staff" data-report-pane="staff" aria-labelledby="statisticsStaffHeading">
+    <header class="stat-redesign-header">
+        <div class="stat-redesign-title-group">
+            <div class="stat-redesign-icon-box"><i class="fas fa-user-tie" aria-hidden="true"></i></div>
+            <div><p class="stat-redesign-eyebrow">HIỆU SUẤT NHÂN VIÊN</p><h2 class="stat-redesign-title" id="statisticsStaffHeading">Thống kê theo nhân viên</h2></div>
         </div>
-        <span class="statistics-section-period"><i class="fas fa-calendar-alt" aria-hidden="true"></i> @invoicePeriodSummary</span>
+        <div class="stat-redesign-filters statistics-live-filter" id="staffStatisticsFilters" data-period="@Model.InvoicePeriodType">
+            <div class="stat-redesign-filter-field">
+                <label for="staffStatisticsPeriod">Kỳ thống kê</label>
+                <select class="stat-redesign-select" id="staffStatisticsPeriod">
+                    <option value="month" selected="@(Model.InvoicePeriodType == "month")">Theo tháng</option>
+                    <option value="quarter" selected="@(Model.InvoicePeriodType == "quarter")">Theo quý</option>
+                    <option value="year" selected="@(Model.InvoicePeriodType == "year")">Theo năm</option>
+                    <option value="custom" selected="@(Model.InvoicePeriodType == "custom")">Tùy chọn</option>
+                </select>
+            </div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="month" hidden="@(Model.InvoicePeriodType != "month")">
+                <label for="staffStatisticsMonth">Tháng</label>
+                <select class="stat-redesign-select" id="staffStatisticsMonth">
+                    @for (var selectedMonth = 1; selectedMonth <= 12; selectedMonth++)
+                    {
+                        <option value="@selectedMonth" selected="@(Model.InvoiceMonth == selectedMonth)">Tháng @selectedMonth</option>
+                    }
+                </select>
+            </div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="quarter" hidden="@(Model.InvoicePeriodType != "quarter")">
+                <label for="staffStatisticsQuarter">Quý</label>
+                <select class="stat-redesign-select" id="staffStatisticsQuarter">
+                    <option value="0" selected="@(Model.InvoiceQuarter == 0)">Tất cả các quý</option>
+                    @for (var selectedQuarter = 1; selectedQuarter <= 4; selectedQuarter++)
+                    {
+                        <option value="@selectedQuarter" selected="@(Model.InvoiceQuarter == selectedQuarter)">Quý @selectedQuarter</option>
+                    }
+                </select>
+            </div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="year" hidden="@(Model.InvoicePeriodType == "custom")">
+                <label for="staffStatisticsYear">Năm</label>
+                <select class="stat-redesign-select" id="staffStatisticsYear">
+                    @foreach (var reportYear in Model.AvailableFinanceYears)
+                    {
+                        <option value="@reportYear" selected="@(Model.FinanceYear == reportYear)">@reportYear</option>
+                    }
+                </select>
+            </div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="custom" hidden="@(Model.InvoicePeriodType != "custom")">
+                <label for="staffStatisticsFromDate">Từ ngày</label>
+                <input class="stat-redesign-select statistics-live-date" id="staffStatisticsFromDate" type="date" value="@fromDate" />
+            </div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="custom" hidden="@(Model.InvoicePeriodType != "custom")">
+                <label for="staffStatisticsToDate">Đến ngày</label>
+                <input class="stat-redesign-select statistics-live-date" id="staffStatisticsToDate" type="date" value="@toDate" />
+            </div>
+            <button type="button" class="button button-primary statistics-live-apply" id="staffStatisticsApply" hidden="@(Model.InvoicePeriodType != "custom")">Lọc</button>
+            <span class="stat-redesign-unit statistics-live-period-label" id="staffStatisticsPeriodLabel"><i class="fas fa-calendar-alt" aria-hidden="true"></i> <span>@invoicePeriodSummary</span></span>
+        </div>
     </header>
-    @if (Model.Tab == "finance")
-    {
-    <div class="row mb-3 statistics-summary-cards">
-        <div class="col-md-4 mb-3">
-            <section class="stat-card h-100">
-                <div class="stat-top">TỔNG DOANH THU</div>
-                <div class="stat-value">@displayNumber(Model.TotalCompletedRevenue, true)</div>
-                @if (Model.HasPreviousRevenueData)
-                {
-                    var revenueChange = Model.TotalCompletedRevenue - Model.PreviousRevenue;
-                    <div class="stat-foot @(revenueChange < 0 ? "text-danger" : "text-success")">@Model.CompletedInvoiceCount đơn Hoàn thành · @(revenueChange >= 0 ? "+" : "")@displayNumber(revenueChange, true) so với kỳ trước</div>
-                }
-                else
-                {
-                    <div class="stat-foot">Chưa có kỳ trước để so sánh · @Model.CompletedInvoiceCount đơn Hoàn thành</div>
-                }
-            </section>
-        </div>
-        <div class="col-md-4 mb-3">
-            <section class="stat-card h-100">
-                <div class="stat-top">CHI PHÍ PHIẾU NHẬP ĐÃ DUYỆT</div>
-                <div class="stat-value">@displayNumber(Model.TotalApprovedPurchases, true)</div>
-                @if (Model.HasPreviousPurchaseData)
-                {
-                    var purchaseChange = Model.TotalApprovedPurchases - Model.PreviousPurchases;
-                    <div class="stat-foot text-muted">Phiếu nhập đã duyệt · @(purchaseChange >= 0 ? "+" : "")@displayNumber(purchaseChange, true) so với kỳ trước</div>
-                }
-                else
-                {
-                    <div class="stat-foot">Chưa có kỳ trước để so sánh</div>
-                }
-            </section>
-        </div>
-        <div class="col-md-4 mb-3">
-            <section class="stat-card h-100">
-                <div class="stat-top">LỢI NHUẬN (THU − CHI)</div>
-                <div class="stat-value @(Model.RevenueMinusPurchases < 0 ? "text-danger" : "text-success")">@displayNumber(Model.RevenueMinusPurchases, true)</div>
-                @if (Model.HasPreviousPeriodData)
-                {
-                    var profitChange = Model.RevenueMinusPurchases - Model.PreviousDifference;
-                    <div class="stat-foot @(profitChange < 0 ? "text-danger" : "text-success")">@(profitChange >= 0 ? "+" : "")@displayNumber(profitChange, true) so với kỳ trước</div>
-                }
-                else
-                {
-                    <div class="stat-foot">Chưa có kỳ trước để so sánh</div>
-                }
-            </section>
-        </div>
-    </div>
+    @{
+    var assignedStaffRevenue = Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").Sum(staff => staff.Total);
     }
-    @if (Model.Tab == "finance")
-    {
-    var totalPeriodRevenue = Model.FinancialPeriods.Sum(item => item.Revenue);
-    var totalPeriodPurchases = Model.FinancialPeriods.Sum(item => item.Purchases);
-    var activeFinancialPeriodCount = Model.FinancialPeriods.Count(item => item.Revenue != 0 || item.Purchases != 0);
-    <section id="finance-periods" class="panel table-panel mb-4 statistics-product-panel" data-statistics-section="profit">
-        <div class="panel-heading table-heading">
-            <div>
-                <h2><i class="fas fa-chart-line mr-2"></i>Doanh thu, chi phí và chênh lệch theo @financePeriodLabel</h2>
-                <p>Chỉ tính hóa đơn hoàn thành và phiếu nhập đã duyệt.@(Model.FinancePeriod == "year" ? " Bảng năm so sánh ba năm tính đến năm đã chọn." : "")</p>
-            </div>
-        </div>
-        <div class="dashboard-product-report-grid mt-4">
-            <div>
-                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
-                    <h6 class="mb-0 font-weight-bold text-dark">Bảng tổng hợp theo @financePeriodLabel</h6>
-                    <label class="statistics-active-period-toggle">
-                        <input type="checkbox" id="onlyActiveFinancePeriods" checked />
-                        <span>Chỉ hiện kỳ có phát sinh</span>
-                    </label>
-                </div>
-                <div class="statistics-finance-table-wrap">
-                    <table class="table table-hover dashboard-product-report-table statistics-finance-table">
-                        <thead>
-                            <tr>
-                                <th>Kỳ (@(Model.FinancePeriod == "month" ? "tháng" : Model.FinancePeriod == "year" ? "năm" : "quý"))</th>
-                                <th class="text-right">Doanh thu</th>
-                                <th class="text-right">Chi phí nhập</th>
-                                <th class="text-right">Lợi nhuận</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var financialPeriod in Model.FinancialPeriods)
-                            {
-                                var hasActivity = financialPeriod.Revenue != 0 || financialPeriod.Purchases != 0;
-                                <tr data-has-activity="@hasActivity.ToString().ToLowerInvariant()" hidden="@(!hasActivity)">
-                                    <th>@financialPeriod.Label</th>
-                                    <td class="text-right statistics-number @(financialPeriod.Revenue == 0 ? "is-zero" : "")">@displayNumber(financialPeriod.Revenue, true)</td>
-                                    <td class="text-right statistics-number @(financialPeriod.Purchases == 0 ? "is-zero" : "")">@displayNumber(financialPeriod.Purchases, true)</td>
-                                    <td class="text-right statistics-number @(financialPeriod.Difference == 0 ? "is-zero" : "")">@displayNumber(financialPeriod.Difference, true)</td>
-                                </tr>
-                            }
-                        </tbody>
-                        <tfoot id="financePeriodTotals" hidden="@(activeFinancialPeriodCount <= 1)">
-                            <tr>
-                                <th>Tổng cộng</th>
-                                <td class="text-right">@displayNumber(totalPeriodRevenue, true)</td>
-                                <td class="text-right">@displayNumber(totalPeriodPurchases, true)</td>
-                                <td class="text-right">@displayNumber(totalPeriodRevenue - totalPeriodPurchases, true)</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </div>
-            <div>
-                <div class="statistics-analysis-eyebrow">SO SÁNH &amp; BIỂU ĐỒ TRỰC QUAN</div>
-                <h6 class="font-weight-bold mb-0">Biểu đồ thu – chi – lợi nhuận</h6>
-                <div class="statistics-analysis-caption">Đơn Hoàn thành &amp; phiếu nhập đã duyệt</div>
-                <div class="dashboard-product-sales-chart">
-                    <canvas id="financePeriodsChart" aria-label="Biểu đồ thu chi lợi nhuận"></canvas>
-                </div>
-                <div class="text-center small text-muted mt-2">Thu – chi – lợi nhuận · @(Model.Period == "custom" ? $"{Model.FromDate:dd/MM/yyyy} – {Model.ToDate:dd/MM/yyyy}" : $"năm {Model.FinanceYear}")</div>
-            </div>
-        </div>
-        <p class="muted-cell mt-3 mb-0">Doanh thu là đơn Hoàn thành; chi phí là phiếu nhập đã duyệt; bỏ đơn hủy. Lợi nhuận = thu − chi nhập hàng, chưa trừ chi phí vận hành.</p>
-    </section>
-    }
-
-    </section>
-    <section id="sec-staff" class="statistics-section-card" data-report-pane="staff" aria-labelledby="statisticsStaffHeading">
-    <header class="statistics-section-header">
-        <div class="statistics-section-heading">
-            <span class="statistics-section-number">PHẦN 3 / 4</span>
-            <div><h2 id="statisticsStaffHeading">Thống kê theo nhân viên</h2><p>Doanh thu, số đơn và hiệu suất theo từng nhân viên trong kỳ.</p></div>
-        </div>
-        <span class="statistics-section-period"><i class="fas fa-calendar-alt" aria-hidden="true"></i> @invoicePeriodSummary</span>
-    </header>
-    @if (Model.Tab == "finance")
-    {
-    var assignedStaffList = Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").ToList();
-    var assignedStaffTotal = assignedStaffList.Sum(staff => staff.Total);
-    <section id="finance-staff" class="panel table-panel mb-4 statistics-product-panel" data-statistics-section="staff">
+    <section id="finance-staff" class="panel table-panel mb-4 statistics-product-panel statistics-live-content" data-statistics-section="staff">
         @{
-            var assignedStaffRevenue = Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").Sum(staff => staff.Total);
+            var assignedStaffOrderCount = Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").Sum(staff => staff.TotalOrders);
         }
         <div class="row mb-3 statistics-summary-cards">
-            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">DOANH THU ĐÃ GÁN NHÂN VIÊN</div><div class="stat-value">@displayNumber(assignedStaffRevenue, true)</div><div class="stat-foot">Đơn hoàn thành · @Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").Sum(staff => staff.TotalOrders) đơn</div></section></div>
-            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">NHÂN VIÊN DOANH THU CAO NHẤT</div><div class="stat-value statistics-stat-name">@Model.TopStaffName</div><div class="stat-foot">@displayNumber(Model.TopStaffRevenue, true)</div></section></div>
-            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">CHƯA GÁN NHÂN VIÊN</div><div class="stat-value">@displayNumber(Model.UnassignedStaffRevenue, true)</div><div class="stat-foot">@Model.UnassignedStaffRevenuePercentage.ToString("N1")% doanh thu nhân viên</div></section></div>
+            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">DOANH THU ĐÃ GÁN NHÂN VIÊN</div><div class="stat-value" id="staffAssignedRevenue">@displayNumber(assignedStaffRevenue, true)</div><div class="stat-foot">Đơn hoàn thành · <span id="staffAssignedOrders">@assignedStaffOrderCount</span> đơn</div></section></div>
+            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">NHÂN VIÊN DOANH THU CAO NHẤT</div><div class="stat-value statistics-stat-name" id="staffTopName">@Model.TopStaffName</div><div class="stat-foot" id="staffTopRevenue">@displayNumber(Model.TopStaffRevenue, true)</div></section></div>
+            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">CHƯA GÁN NHÂN VIÊN</div><div class="stat-value" id="staffUnassignedRevenue">@displayNumber(Model.UnassignedStaffRevenue, true)</div><div class="stat-foot"><span id="staffUnassignedPercentage">@Model.UnassignedStaffRevenuePercentage.ToString("N1")</span>% doanh thu nhân viên</div></section></div>
         </div>
         <div class="panel-heading table-heading">
             <div>
                 <h2><i class="fas fa-user-tie mr-2"></i>Doanh thu theo nhân viên</h2>
-                <p>Đơn Hoàn thành trong @((Model.Period == "custom") ? "khoảng ngày đã chọn" : $"năm {Model.FinanceYear}"); doanh thu chưa gán được tách riêng bên dưới.</p>
+                <p id="staffRangeCaption">Đơn Hoàn thành trong @invoicePeriodSummary; doanh thu chưa gán được tách riêng bên dưới.</p>
             </div>
         </div>
-        <div class="dashboard-product-report-grid mt-4">
-            <div>
+        <p class="statistics-live-error" id="staffStatisticsError" role="alert" hidden></p>
+        <div class="dashboard-product-report-grid stat-redesign-grid mt-4">
+            <div class="stat-redesign-col-left">
                 <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
-                    <h6 class="mb-0 font-weight-bold text-dark">Bảng doanh thu nhân viên</h6>
-                    <span class="small text-muted">@assignedStaffList.Count nhân viên</span>
+                    <h6 class="stat-redesign-table-head mb-0 font-weight-bold text-dark">Thống kê theo nhân viên</h6>
+                    <span class="small text-muted" id="staffStatisticsCount">@Model.StaffStatistics.Count nhân viên</span>
                 </div>
-                <div class="dashboard-product-report-table-wrap">
-                    <table class="table table-hover dashboard-product-report-table statistics-finance-table">
+                <div class="dashboard-product-report-table-wrap stat-redesign-table-frame">
+                    <table class="table table-hover dashboard-product-report-table statistics-finance-table stat-redesign-table">
                         <thead>
-                            <tr><th>Nhân viên</th>@foreach (var reportYear in Model.StaffReportYears) { <th class="text-right">@(reportYear == 0 ? "Khoảng ngày" : reportYear.ToString())</th> }<th class="text-right">Số đơn</th><th class="text-right">Tổng</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var staff in assignedStaffList)
-                            {
-                                <tr>
-                                    <th>@staff.Name</th>
-                                    @foreach (var reportYear in Model.StaffReportYears)
-                                    {
-                                        <td class="text-right statistics-number @(staff.RevenueByYear.GetValueOrDefault(reportYear) == 0 ? "is-zero" : "")">@displayNumber(staff.RevenueByYear.GetValueOrDefault(reportYear), true)</td>
-                                    }
-                                    <td class="text-right">@staff.TotalOrders.ToString("N0")</td>
-                                    <td class="text-right"><strong>@displayNumber(staff.Total, true)</strong></td>
-                                </tr>
-                            }
                             <tr>
-                                <th>Tổng nhân viên</th>
-                                @foreach (var reportYear in Model.StaffReportYears)
-                                {
-                                    <td class="text-right"><strong>@displayNumber(assignedStaffList.Sum(staff => staff.RevenueByYear.GetValueOrDefault(reportYear)), true)</strong></td>
-                                }
-                                <td class="text-right"><strong>@assignedStaffList.Sum(staff => staff.TotalOrders).ToString("N0")</strong></td>
-                                <td class="text-right"><strong>@displayNumber(assignedStaffTotal, true)</strong></td>
+                                <th>STT</th>
+                                <th>Mã NV</th>
+                                <th>Tên nhân viên</th>
+                                <th class="text-right">Số hóa đơn</th>
+                                <th class="text-right">Tổng số món</th>
+                                <th class="text-right">Tổng tiền (VNĐ)</th>
                             </tr>
+                        </thead>
+                        <tbody id="staffStatisticsBody">
+                            @if (Model.StaffStatistics.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center py-4 muted-cell">Không có dữ liệu trong kỳ đã chọn</td></tr>
+                            }
+                            else
+                            {
+                                @for (var index = 0; index < Model.StaffStatistics.Count; index++)
+                                {
+                                    var staff = Model.StaffStatistics[index];
+                                    <tr>
+                                        <td>@(index + 1)</td>
+                                        <td>@staff.StaffId</td>
+                                        <td>@staff.Name</td>
+                                        <td class="text-right">@staff.InvoiceCount.ToString("N0")</td>
+                                        <td class="text-right">@staff.TotalQuantity.ToString("N0")</td>
+                                        <td class="text-right">@displayNumber(staff.TotalRevenue, true)</td>
+                                    </tr>
+                                }
+                            }
                         </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="3">Tổng cộng</th>
+                                <th class="text-right" id="staffTotalOrders">@Model.StaffStatistics.Sum(staff => staff.InvoiceCount).ToString("N0")</th>
+                                <th class="text-right" id="staffTotalItems">@Model.StaffStatistics.Sum(staff => staff.TotalQuantity).ToString("N0")</th>
+                                <th class="text-right" id="staffTotalRevenue">@displayNumber(Model.StaffStatistics.Sum(staff => staff.TotalRevenue), true)</th>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
                 <div class="statistics-unassigned-note">
-                    <strong>Chưa gán nhân viên:</strong> @displayNumber(Model.UnassignedStaffRevenue, true)
-                    (@Model.UnassignedStaffRevenuePercentage.ToString("N1")% doanh thu nhân viên trong kỳ).
+                    <strong>Chưa gán nhân viên:</strong> <span id="staffUnassignedNoteRevenue">@displayNumber(Model.UnassignedStaffRevenue, true)</span>
+                    (<span id="staffUnassignedNotePercentage">@Model.UnassignedStaffRevenuePercentage.ToString("N1")</span>% doanh thu nhân viên trong kỳ).
                 </div>
             </div>
-            <div>
-                <div class="statistics-analysis-eyebrow">SO SÁNH &amp; BIỂU ĐỒ TRỰC QUAN</div>
+            <div class="stat-redesign-col-right">
+                <div class="statistics-analysis-eyebrow stat-redesign-eyebrow">SO SÁNH &amp; BIỂU ĐỒ TRỰC QUAN</div>
                 <h6 class="font-weight-bold mb-0">So sánh doanh thu nhân viên</h6>
                 <div class="statistics-analysis-caption">Đơn Hoàn thành đã gán nhân viên</div>
-                <div class="dashboard-product-sales-chart">
+                <div class="dashboard-product-sales-chart stat-redesign-chart-card">
                     <canvas id="staffStatisticsChart" aria-label="Biểu đồ doanh thu theo nhân viên"></canvas>
                     <p id="staffChartEmpty" class="muted-cell text-center mt-4" style="display:none;">Chưa có doanh thu nhân viên trong kỳ đã chọn.</p>
                 </div>
-                <div class="text-center small text-muted mt-2">Doanh thu nhân viên · @(Model.Period == "custom" ? $"{Model.FromDate:dd/MM/yyyy} – {Model.ToDate:dd/MM/yyyy}" : $"năm {Model.FinanceYear}")</div>
+                <div class="text-center small text-muted mt-2" id="staffChartPeriodCaption">Doanh thu nhân viên · @invoicePeriodSummary</div>
             </div>
         </div>
     </section>
-    }
 
     </section>
-    <section id="sec-product" class="statistics-section-card" data-report-pane="product" aria-labelledby="statisticsProductHeading">
-    <header class="statistics-section-header">
-        <div class="statistics-section-heading">
-            <span class="statistics-section-number">PHẦN 2 / 4</span>
-            <div><h2 id="statisticsProductHeading">Thống kê theo sản phẩm</h2><p>Top sản phẩm theo số lượng bán và doanh thu trong kỳ.</p></div>
+
+    <section id="sec-invoice" class="stat-redesign-panel statistics-section-card" data-section="invoice" data-report-pane="invoice" aria-labelledby="statisticsInvoiceHeading">
+    <header class="stat-redesign-header">
+        <div class="stat-redesign-title-group">
+            <div class="stat-redesign-icon-box"><i class="fas fa-file-invoice" aria-hidden="true"></i></div>
+            <div><p class="stat-redesign-eyebrow">PHÂN TÍCH HÓA ĐƠN</p><h2 class="stat-redesign-title" id="statisticsInvoiceHeading">Thống kê theo hóa đơn</h2></div>
         </div>
-        <div class="statistics-section-header-actions">
-            <span class="statistics-section-period"><i class="fas fa-calendar-alt" aria-hidden="true"></i> @invoicePeriodSummary</span>
-            <div class="statistics-product-filter-field">
-                <label for="productCategory">Loại sản phẩm</label>
-                <select id="productCategory" name="productCategory" form="statisticsFinanceFilterForm" class="form-control">
-                    <option value="">Tất cả loại</option>
-                    @foreach (var category in Model.ProductCategories)
+        <div class="stat-redesign-filters statistics-live-filter" id="invoiceStatisticsFilters" data-period="@Model.InvoicePeriodType">
+            <div class="stat-redesign-filter-field">
+                <label for="invoiceStatisticsPeriod">Kỳ thống kê</label>
+                <select class="stat-redesign-select" id="invoiceStatisticsPeriod">
+                    <option value="month" selected="@(Model.InvoicePeriodType == "month")">Theo tháng</option>
+                    <option value="quarter" selected="@(Model.InvoicePeriodType == "quarter")">Theo quý</option>
+                    <option value="year" selected="@(Model.InvoicePeriodType == "year")">Theo năm</option>
+                    <option value="custom" selected="@(Model.InvoicePeriodType == "custom")">Tùy chọn</option>
+                </select>
+            </div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="month" hidden="@(Model.InvoicePeriodType != "month")">
+                <label for="invoiceStatisticsMonth">Tháng</label>
+                <select class="stat-redesign-select" id="invoiceStatisticsMonth">
+                    @for (var selectedMonth = 1; selectedMonth <= 12; selectedMonth++)
                     {
-                        <option value="@category" selected="@(Model.ProductCategory == category)">@category</option>
+                        <option value="@selectedMonth" selected="@(Model.InvoiceMonth == selectedMonth)">Tháng @selectedMonth</option>
                     }
                 </select>
             </div>
-        </div>
-    </header>
-    @if (Model.Tab == "finance")
-    {
-    <div class="row mb-3 statistics-summary-cards">
-        <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">SẢN PHẨM TRONG BẢNG XẾP HẠNG</div><div class="stat-value">@Model.ProductQuarterRevenue.Count</div><div class="stat-foot">Tối đa 5 sản phẩm trong kỳ</div></section></div>
-        <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">TỔNG SỐ LƯỢNG BÁN</div><div class="stat-value">@productTopFiveQuantity.ToString("N0")</div><div class="stat-foot">Trong Top 5 sản phẩm</div></section></div>
-        <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">DOANH THU TOP 5</div><div class="stat-value">@displayNumber(productTopFiveRevenue, true)</div><div class="stat-foot">Đơn hàng hoàn thành</div></section></div>
-    </div>
-    <section id="finance-products" class="panel table-panel mb-4 statistics-product-panel" data-statistics-section="product">
-        <div class="panel-heading table-heading">
-            <div>
-                <h2><i class="fas fa-chart-bar mr-2"></i>Thống kê sản phẩm theo @productPeriodLabel</h2>
-                <p>Top 5 theo số lượng bán · @(Model.Period == "custom" ? $"{Model.FromDate:dd/MM/yyyy} – {Model.ToDate:dd/MM/yyyy}" : $"năm {Model.FinanceYear}") · chỉ tính đơn Hoàn thành.</p>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="quarter" hidden="@(Model.InvoicePeriodType != "quarter")">
+                <label for="invoiceStatisticsQuarter">Quý</label>
+                <select class="stat-redesign-select" id="invoiceStatisticsQuarter">
+                    <option value="0" selected="@(Model.InvoiceQuarter == 0)">Tất cả các quý</option>
+                    @for (var selectedQuarter = 1; selectedQuarter <= 4; selectedQuarter++)
+                    {
+                        <option value="@selectedQuarter" selected="@(Model.InvoiceQuarter == selectedQuarter)">Quý @selectedQuarter</option>
+                    }
+                </select>
             </div>
-        </div>
-        <div class="dashboard-product-report-grid mt-4">
-            <div>
-                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
-                    <h6 class="mb-0 font-weight-bold text-dark">Top 5 sản phẩm</h6>
-                    <span class="small text-muted">@Model.ProductQuarterRevenue.Count sản phẩm</span>
-                </div>
-                <div class="dashboard-product-report-table-wrap">
-                    <table class="table table-hover dashboard-product-report-table">
-                        <thead>
-                            <tr>
-                                <th>Sản phẩm</th>
-                                @foreach (var periodColumn in productPeriodColumns)
-                                {
-                                    <th class="text-right">@periodColumn</th>
-                                }
-                                <th class="text-right">Tổng</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @for (var index = 0; index < Model.ProductQuarterRevenue.Count; index++)
-                            {
-                                var product = Model.ProductQuarterRevenue[index];
-                                var productQuantity = product.QuantityByQuarter.Values.Sum();
-                                var productRankClass = $"dashboard-rank product-rank-{index + 1}";
-                                <tr>
-                                    <td>
-                                        <div class="dashboard-product-title-row">
-                                            <span class="@productRankClass">@(index + 1)</span>
-                                            <span class="dashboard-product-name" title="@product.Name">@product.Name</span>
-                                        </div>
-                                        <small class="dashboard-product-rank-meta">Đã bán: @productQuantity.ToString("N0")</small>
-                                    </td>
-                                    @for (var periodIndex = 0; periodIndex < productPeriodColumns.Count; periodIndex++)
-                                    {
-                                        var value = product.RevenueByQuarter.GetValueOrDefault(productPeriodKeys[periodIndex]);
-                                        <td class="text-right statistics-number @(value == 0 ? "is-zero" : "")">@displayNumber(value, true)</td>
-                                    }
-                                    <td class="text-right"><strong>@displayNumber(product.Total, true)</strong></td>
-                                </tr>
-                            }
-                            @if (Model.ProductQuarterRevenue.Count == 0)
-                            {
-                                <tr><td colspan="@(productPeriodColumns.Count + 2)" class="text-center py-4 muted-cell">Chưa có dữ liệu sản phẩm.</td></tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="year" hidden="@(Model.InvoicePeriodType == "custom")">
+                <label for="invoiceStatisticsYear">Năm</label>
+                <select class="stat-redesign-select" id="invoiceStatisticsYear">
+                    @foreach (var reportYear in Model.AvailableFinanceYears)
+                    {
+                        <option value="@reportYear" selected="@(Model.FinanceYear == reportYear)">@reportYear</option>
+                    }
+                </select>
             </div>
-            <div>
-                <div class="statistics-analysis-eyebrow">SO SÁNH &amp; BIỂU ĐỒ TRỰC QUAN</div>
-                <h6 class="font-weight-bold mb-0">Số lượng bán theo @productPeriodLabel</h6>
-                <div class="statistics-analysis-caption">Top 5 sản phẩm riêng trong mỗi kỳ</div>
-                @if (Model.ProductPeriodRankings.Count > 0)
-                {
-                    <div class="statistics-product-period-scroll">
-                        @if (Model.ProductPeriodRankings.Any(period => period.Products.Count > 0))
-                        {
-                            <div class="dashboard-product-sales-chart" style="min-width: @(Model.ProductPeriodRankings.Count * 132)px">
-                                <canvas id="productStatisticsChart" aria-label="Biểu đồ số lượng bán theo thứ hạng Top 5 từng kỳ"></canvas>
-                            </div>
-                        }
-                        else
-                        {
-                            <p class="muted-cell text-center py-4 mb-0">Chưa có dữ liệu bán sản phẩm trong kỳ này.</p>
-                        }
-                        <div class="statistics-product-period-legend" style="--statistics-period-count: @Model.ProductPeriodRankings.Count; min-width: @(Model.ProductPeriodRankings.Count * 132)px">
-                            @foreach (var rankedPeriod in Model.ProductPeriodRankings)
-                            {
-                                <section class="statistics-product-period-column">
-                                    <h6>@rankedPeriod.Label</h6>
-                                    @if (rankedPeriod.Products.Count == 0)
-                                    {
-                                        <div class="statistics-product-period-empty">Không có dữ liệu</div>
-                                    }
-                                    else
-                                    {
-                                        @for (var rankIndex = 0; rankIndex < rankedPeriod.Products.Count; rankIndex++)
-                                        {
-                                            var rankedProduct = rankedPeriod.Products[rankIndex];
-                                            <div class="statistics-product-period-item">
-                                                <span class="statistics-product-rank-swatch rank-@(rankIndex + 1)" aria-hidden="true"></span>
-                                                <span class="statistics-product-period-name" title="@rankedProduct.Name">@rankedProduct.Name</span>
-                                            </div>
-                                        }
-                                    }
-                                </section>
-                            }
-                        </div>
-                    </div>
-                    <p class="statistics-product-rank-note">Ghi chú: 5 màu cố định đại diện cho vị trí xếp hạng từ Top 1 đến Top 5 sản phẩm bán chạy trong từng kỳ.</p>
-                }
-                else
-                {
-                    <p class="muted-cell text-center py-4">Chưa có dữ liệu bán sản phẩm trong kỳ này.</p>
-                }
-                <div class="text-center small text-muted mt-2">Số lượng sản phẩm · @(Model.Period == "custom" ? $"{Model.FromDate:dd/MM/yyyy} – {Model.ToDate:dd/MM/yyyy}" : $"năm {Model.FinanceYear}")</div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="custom" hidden="@(Model.InvoicePeriodType != "custom")">
+                <label for="invoiceStatisticsFromDate">Từ ngày</label>
+                <input class="stat-redesign-select statistics-live-date" id="invoiceStatisticsFromDate" type="date" value="@fromDate" />
             </div>
+            <div class="stat-redesign-filter-field statistics-live-filter-field" data-period-field="custom" hidden="@(Model.InvoicePeriodType != "custom")">
+                <label for="invoiceStatisticsToDate">Đến ngày</label>
+                <input class="stat-redesign-select statistics-live-date" id="invoiceStatisticsToDate" type="date" value="@toDate" />
+            </div>
+            <div class="stat-redesign-filter-field">
+                <label for="invoiceStatisticsStatus">Trạng thái</label>
+                <select class="stat-redesign-select" id="invoiceStatisticsStatus">
+                    <option value="all" selected="@(Model.InvoiceStatus == "all")">Tất cả</option>
+                    <option value="completed" selected="@(Model.InvoiceStatus == "completed")">Hoàn thành</option>
+                    <option value="cancelled" selected="@(Model.InvoiceStatus == "cancelled")">Đã hủy</option>
+                </select>
+            </div>
+            <button type="button" class="button button-primary statistics-live-apply" id="invoiceStatisticsApply" hidden="@(Model.InvoicePeriodType != "custom")">Lọc</button>
+            <span class="stat-redesign-unit statistics-live-period-label" id="invoiceStatisticsPeriodLabel"><i class="fas fa-calendar-alt" aria-hidden="true"></i> <span>@invoicePeriodSummary</span></span>
         </div>
-    </section>
-    }
-
-    </section>
-    <section id="sec-invoice" class="statistics-section-card" data-report-pane="invoice" aria-labelledby="statisticsInvoiceHeading">
-    <header class="statistics-section-header">
-        <div class="statistics-section-heading">
-            <span class="statistics-section-number">PHẦN 4 / 4</span>
-            <div><h2 id="statisticsInvoiceHeading">Thống kê hóa đơn (A → B)</h2><p>Phân tích hóa đơn Hoàn thành và Đã hủy theo kỳ thời gian.</p></div>
-        </div>
-        <span class="statistics-section-period"><i class="fas fa-calendar-alt" aria-hidden="true"></i> @invoicePeriodSummary</span>
     </header>
     <!-- Báo cáo hóa đơn theo kỳ -->
-    @if (Model.Tab == "finance")
-    {
+    @{
     var invoiceBucketHeading = Model.InvoicePeriodType switch
     {
         "month" => "Số hóa đơn theo tuần",
@@ -1590,7 +1440,8 @@ else
         "year" => "Số hóa đơn theo tháng",
         _ => "Số hóa đơn theo tháng"
     };
-    <section id="finance-invoices" class="panel table-panel mb-4 statistics-invoice-report" data-statistics-section="invoice">
+    }
+    <section id="finance-invoices" class="panel table-panel mb-4 statistics-invoice-report statistics-live-content" data-statistics-section="invoice">
         <div class="statistics-invoice-analysis-grid">
             <section class="statistics-invoice-chart-card" aria-labelledby="invoiceChartHeading">
                 <header class="statistics-invoice-card-heading">
@@ -1598,18 +1449,12 @@ else
                         <div class="statistics-analysis-eyebrow">BIẾN ĐỘNG THEO KỲ</div>
                         <h3 id="invoiceChartHeading">@invoiceBucketHeading</h3>
                     </div>
-                    <small>@invoiceStatusLabel</small>
+                    <small id="invoiceChartStatusLabel">@invoiceStatusLabel</small>
                 </header>
-                @if (Model.InvoicePeriodBuckets.Count > 0)
-                {
-                    <div class="statistics-invoice-column-chart">
-                        <canvas id="invoicePeriodChart" aria-label="@invoiceBucketHeading"></canvas>
-                    </div>
-                }
-                else
-                {
-                    <p class="muted-cell text-center py-4 mb-0">Chưa có dữ liệu để phân nhóm theo kỳ.</p>
-                }
+                <div class="statistics-invoice-column-chart">
+                    <canvas id="invoicePeriodChart" aria-label="@invoiceBucketHeading"></canvas>
+                </div>
+                <p id="invoiceChartEmpty" class="muted-cell text-center py-4 mb-0" hidden="@(Model.InvoicePeriodBuckets.Count > 0)">Chưa có dữ liệu để phân nhóm theo kỳ.</p>
                 <p class="statistics-invoice-chart-note">Biểu đồ thể hiện số lượng hóa đơn và tổng giá trị trong từng nhóm thời gian.</p>
             </section>
 
@@ -1626,19 +1471,19 @@ else
                 <div class="statistics-invoice-status-track" role="img" aria-label="Tỷ lệ tổng giá trị hóa đơn theo trạng thái">
                     @foreach (var status in Model.InvoiceStatusBreakdown)
                     {
-                        <span class="status-@status.Key" style="width:@((int)Math.Round(status.PercentageOfValue))%"></span>
+                        <span class="status-@status.Key" data-status-track="@status.Key" style="width:@((int)Math.Round(status.PercentageOfValue))%"></span>
                     }
                 </div>
                 <div class="statistics-invoice-status-list">
                     @foreach (var status in Model.InvoiceStatusBreakdown)
                     {
-                        <div class="statistics-invoice-status-item">
+                        <div class="statistics-invoice-status-item" data-status-summary="@status.Key">
                             <span class="statistics-status-dot status-@status.Key" aria-hidden="true"></span>
                             <div>
                                 <strong>@status.Label</strong>
-                                <small>@status.InvoiceCount hóa đơn · @status.PercentageOfValue.ToString("N1")% giá trị</small>
+                                <small><span data-status-count>@status.InvoiceCount</span> hóa đơn · <span data-status-percentage>@status.PercentageOfValue.ToString("N1")</span>% giá trị</small>
                             </div>
-                            <b>@displayNumber(status.Revenue, true)</b>
+                            <b data-status-revenue>@displayNumber(status.Revenue, true)</b>
                         </div>
                     }
                 </div>
@@ -1646,17 +1491,7 @@ else
         </div>
 
         <div class="statistics-invoice-filter-panel">
-            <form asp-action="Index" method="get" class="form-row align-items-end statistics-invoice-sort-form">
-                <input type="hidden" name="tab" value="finance" />
-                <input type="hidden" name="year" value="@Model.FinanceYear" />
-                <input type="hidden" name="financePeriod" value="@Model.FinancePeriod" />
-                <input type="hidden" name="period" value="@Model.Period" />
-                <input type="hidden" name="periodType" value="@Model.InvoicePeriodType" />
-                <input type="hidden" name="month" value="@Model.InvoiceMonth" />
-                <input type="hidden" name="quarter" value="@Model.InvoiceQuarter" />
-                <input type="hidden" name="financeSection" value="invoices" />
-                <input type="hidden" name="fromDate" value="@fromDate" />
-                <input type="hidden" name="toDate" value="@toDate" />
+            <div class="form-row align-items-end statistics-invoice-sort-form">
                 <div class="form-group col-xl-3 col-md-6 mb-2">
                     <label for="invSort" class="font-weight-bold small">Sắp xếp</label>
                     <select id="invSort" name="invoiceSortBy" class="form-control">
@@ -1668,43 +1503,39 @@ else
                         <option value="total-asc" selected="@(Model.InvoiceSortBy == "total-asc")">Tổng tiền tăng dần</option>
                     </select>
                 </div>
-                <div class="form-group col-xl-3 col-md-6 mb-2">
-                    <label for="invStatus" class="font-weight-bold small">Trạng thái hóa đơn</label>
-                    <select id="invStatus" name="invoiceStatus" class="form-control">
-                        <option value="all" selected="@(Model.InvoiceStatus == "all")">Tất cả (Hoàn thành &amp; Đã hủy)</option>
-                        <option value="completed" selected="@(Model.InvoiceStatus == "completed")">Hoàn thành</option>
-                        <option value="cancelled" selected="@(Model.InvoiceStatus == "cancelled")">Đã hủy</option>
-                    </select>
-                </div>
                 <div class="form-group col-xl-2 col-md-6 mb-2">
-                    <button type="submit" class="button button-primary w-100"><i class="fas fa-filter mr-1"></i> Áp dụng</button>
+                    <button type="button" class="button button-outline w-100" id="invoiceStatisticsReset">Đặt lại</button>
                 </div>
-                <div class="form-group col-xl-2 col-md-6 mb-2">
-                    <a asp-action="Index" asp-route-tab="finance" asp-route-financeSection="invoices" asp-route-year="@currentYear" asp-route-period="quarter" asp-route-periodType="quarter" asp-route-financePeriod="quarter" asp-route-quarter="@(((DateTime.Today.Month - 1) / 3) + 1)" asp-route-invoiceStatus="all" asp-route-invoiceSortBy="date-desc" class="button button-outline w-100">Đặt lại</a>
-                </div>
-            </form>
+            </div>
         </div>
         <section class="statistics-invoice-list-card" aria-labelledby="invoiceListHeading">
             <header class="statistics-invoice-card-heading">
                 <h3 id="invoiceListHeading">Danh sách hóa đơn</h3>
-                <span>@Model.RangeInvoiceCount hóa đơn</span>
+                <span id="invoiceStatisticsCount">@Model.RangeInvoiceCount hóa đơn</span>
             </header>
-            <div class="table-scroll">
-                <table class="data-table admin-data-table statistics-invoice-list-table">
+            <div class="table-scroll stat-redesign-table-frame">
+                <table class="data-table admin-data-table statistics-invoice-list-table stat-redesign-table">
                     <thead>
                         <tr>
-                            <th>Mã HĐ</th>
+                            <th>STT</th>
+                            <th>Mã hóa đơn</th>
                             <th>Ngày lập</th>
-                            <th>Khách hàng / NV</th>
-                            <th class="text-right">Tổng tiền</th>
+                            <th>Khách hàng</th>
+                            <th>Nhân viên</th>
+                            <th class="text-right">Tổng tiền (VNĐ)</th>
                             <th>Trạng thái</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        @if (Model.InvoicesInRange.Any())
+                    <tbody id="invoiceStatisticsBody">
+                        @if (Model.InvoiceStatistics.Count == 0)
                         {
-                            foreach (var inv in Model.InvoicesInRange)
+                            <tr><td colspan="7" class="text-center py-4 muted-cell">Không có dữ liệu trong kỳ đã chọn</td></tr>
+                        }
+                        else
+                        {
+                            @for (var index = 0; index < Model.InvoiceStatistics.Count; index++)
                             {
+                                var inv = Model.InvoiceStatistics[index];
                                 var statusClass = inv.TrangThai == OrderStatuses.Cancelled ? "is-cancelled" : "is-completed";
                                 var statusLabel = inv.TrangThai == OrderStatuses.LegacyCompleted ? OrderStatuses.Completed : inv.TrangThai;
                                 <tr class="statistics-invoice-row"
@@ -1713,41 +1544,31 @@ else
                                     tabindex="0"
                                     aria-label="Xem chi tiết hóa đơn #@inv.MaHD"
                                     aria-expanded="false">
+                                    <td>@(index + 1)</td>
                                     <td><strong>#@inv.MaHD</strong></td>
-                                    <td>@inv.NgayTao.ToString("dd/MM/yy HH:mm")</td>
-                                    <td>
-                                        <strong class="statistics-invoice-customer" title="@inv.HoTenNguoiNhan">@inv.HoTenNguoiNhan</strong>
-                                        <span class="statistics-invoice-staff" title="@inv.StaffName">@inv.StaffName</span>
-                                    </td>
+                                    <td>@inv.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td><strong class="statistics-invoice-customer" title="@inv.CustomerName">@inv.CustomerName</strong></td>
+                                    <td><span class="statistics-invoice-staff" title="@inv.StaffName">@inv.StaffName</span></td>
                                     <td class="text-right font-weight-bold statistics-money">@displayNumber(inv.TongTien, true)</td>
                                     <td><span class="statistics-invoice-status @statusClass">@statusLabel</span></td>
                                 </tr>
                             }
                         }
-                        else
-                        {
-                            <tr>
-                                <td colspan="5" class="text-center py-4 muted-cell">Không có hóa đơn phù hợp trong @invoicePeriodSummary.</td>
-                            </tr>
-                        }
                     </tbody>
-                    @if (Model.InvoicesInRange.Any())
-                    {
-                        <tfoot>
-                            <tr>
-                                <th colspan="3">Tổng cộng</th>
-                                <th class="text-right">@displayNumber(Model.RangeTotalRevenue, true)</th>
-                                <th></th>
-                            </tr>
-                        </tfoot>
-                    }
+                    <tfoot>
+                        <tr>
+                            <th colspan="5">Tổng cộng</th>
+                            <th class="text-right" id="invoiceStatisticsTotalRevenue">@displayNumber(Model.InvoiceStatistics.Sum(invoice => invoice.TongTien), true)</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
             <div id="invoiceQuickViewMessage" class="statistics-invoice-detail-message" role="alert" hidden></div>
             <div id="invoiceQuickView" aria-live="polite" hidden></div>
+            <p class="statistics-live-error" id="invoiceStatisticsError" role="alert" hidden></p>
         </section>
     </section>
-    }
     </section>
     </div>
 }
@@ -2027,6 +1848,20 @@ else
                 <input type="hidden" name="invoiceSortOrder" value="@Model.InvoiceSortOrder" />
                 <input type="hidden" name="productMetric" value="@Model.ProductValueMode" />
                 <input type="hidden" name="productCategory" value="@Model.ProductCategory" />
+                <input type="hidden" id="exportStaffPeriod" name="staffPeriod" value="@Model.InvoicePeriodType" />
+                <input type="hidden" id="exportStaffMonth" name="staffMonth" value="@Model.InvoiceMonth" />
+                <input type="hidden" id="exportStaffQuarter" name="staffQuarter" value="@Model.InvoiceQuarter" />
+                <input type="hidden" id="exportStaffYear" name="staffYear" value="@Model.FinanceYear" />
+                <input type="hidden" id="exportStaffFromDate" name="staffFromDate" value="@fromDate" />
+                <input type="hidden" id="exportStaffToDate" name="staffToDate" value="@toDate" />
+                <input type="hidden" id="exportInvoicePeriod" name="invoiceLivePeriod" value="@Model.InvoicePeriodType" />
+                <input type="hidden" id="exportInvoiceMonth" name="invoiceLiveMonth" value="@Model.InvoiceMonth" />
+                <input type="hidden" id="exportInvoiceQuarter" name="invoiceLiveQuarter" value="@Model.InvoiceQuarter" />
+                <input type="hidden" id="exportInvoiceYear" name="invoiceLiveYear" value="@Model.FinanceYear" />
+                <input type="hidden" id="exportInvoiceFromDate" name="invoiceLiveFromDate" value="@fromDate" />
+                <input type="hidden" id="exportInvoiceToDate" name="invoiceLiveToDate" value="@toDate" />
+                <input type="hidden" id="exportInvoiceStatus" name="invoiceLiveStatus" value="@Model.InvoiceStatus" />
+                <input type="hidden" id="exportInvoiceSortBy" name="invoiceLiveSortBy" value="@Model.InvoiceSortBy" />
                 <div class="modal-body">
                     <div class="statistics-export-period">
                         <i class="fas fa-calendar-alt" aria-hidden="true"></i>
@@ -2043,12 +1878,12 @@ else
                         <label class="statistics-report-card">
                             <input type="checkbox" class="statistics-export-section" name="sections" value="profit" checked />
                             <span class="statistics-report-card-icon"><i class="fas fa-chart-line" aria-hidden="true"></i></span>
-                            <span class="statistics-report-card-copy"><strong>Thu – chi – lợi nhuận</strong><small>Tổng hợp doanh thu, chi phí nhập kho và lợi nhuận ròng theo kỳ.</small></span>
+                            <span class="statistics-report-card-copy"><strong>Thống kê thu chi tổng tiền hóa đơn theo tháng</strong><small>Tổng hợp doanh thu, chi phí nhập kho và lợi nhuận ròng theo kỳ.</small></span>
                         </label>
                         <label class="statistics-report-card">
                             <input type="checkbox" class="statistics-export-section" name="sections" value="product" checked />
                             <span class="statistics-report-card-icon"><i class="fas fa-mug-hot" aria-hidden="true"></i></span>
-                            <span class="statistics-report-card-copy"><strong>Thống kê theo sản phẩm</strong><small>Top sản phẩm bán chạy, số lượng bán và doanh thu theo kỳ.</small></span>
+                            <span class="statistics-report-card-copy"><strong>Tổng tiền hóa đơn theo sản phẩm và quý</strong><small>Top sản phẩm bán chạy, số lượng bán và doanh thu theo kỳ.</small></span>
                         </label>
                         <label class="statistics-report-card">
                             <input type="checkbox" class="statistics-export-section" name="sections" value="staff" checked />
@@ -2058,7 +1893,7 @@ else
                         <label class="statistics-report-card">
                             <input type="checkbox" class="statistics-export-section" name="sections" value="invoice" checked />
                             <span class="statistics-report-card-icon"><i class="fas fa-file-invoice" aria-hidden="true"></i></span>
-                            <span class="statistics-report-card-copy"><strong>Thống kê hóa đơn (A → B)</strong><small>Danh sách chi tiết các hóa đơn hoàn thành / đã hủy trong khoảng lọc.</small></span>
+                            <span class="statistics-report-card-copy"><strong>Thống kê theo hóa đơn</strong><small>Danh sách chi tiết các hóa đơn hoàn thành / đã hủy trong khoảng lọc.</small></span>
                         </label>
                     </div>
                     <p class="statistics-export-warning" id="statisticsExportWarning" hidden>Vui lòng chọn ít nhất 1 mục</p>
@@ -2415,11 +2250,8 @@ else
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <script>
         var statisticsDashboard = document.querySelector('.statistics-dashboard-sections');
-        var productReportSection = document.getElementById('sec-product');
-        var staffReportSection = document.getElementById('sec-staff');
-        if (statisticsDashboard && productReportSection && staffReportSection) {
-            statisticsDashboard.insertBefore(productReportSection, staffReportSection);
-        }
+        var liveStatisticsCharts = { staff: null, invoice: null };
+        var liveInvoiceChartRevenueValues = [];
 
         (function () {
             if (typeof Chart === 'undefined') return;
@@ -2486,8 +2318,8 @@ else
                 var chartStaff = staffData.filter(function (item) {
                     return item.Name !== 'Chưa gán' && (item.RevenueByYear[selectedStaffYear] || 0) > 0;
                 });
-                if (staffCanvas && chartStaff.length && staffYears.length) {
-                    new Chart(staffCanvas, {
+                if (staffCanvas) {
+                    liveStatisticsCharts.staff = new Chart(staffCanvas, {
                         type: 'bar',
                         data: {
                             labels: chartStaff.map(function (item) { return item.Name; }),
@@ -2518,9 +2350,7 @@ else
                         }
                     });
                 }
-                else if (staffChartEmpty) {
-                    staffChartEmpty.style.display = '';
-                }
+                if (staffChartEmpty) staffChartEmpty.style.display = chartStaff.length ? 'none' : '';
 
                 var productRankingsEl = document.getElementById('stat-product-rankings');
                 var productRankings = productRankingsEl ? JSON.parse(productRankingsEl.textContent || '[]') : [];
@@ -2578,20 +2408,32 @@ else
                 var invoiceBucketsEl = document.getElementById('stat-invoice-buckets');
                 var invoiceBuckets = invoiceBucketsEl ? JSON.parse(invoiceBucketsEl.textContent || '[]') : [];
                 var invoiceCanvas = document.getElementById('invoicePeriodChart');
-                if (invoiceCanvas && invoiceBuckets.length) {
-                    new Chart(invoiceCanvas, {
+                if (invoiceCanvas) {
+                    liveInvoiceChartRevenueValues = invoiceBuckets.map(function (item) { return Number(item.Revenue || 0); });
+                    liveStatisticsCharts.invoice = new Chart(invoiceCanvas, {
                         type: 'bar',
                         data: {
                             labels: invoiceBuckets.map(function (item) { return item.Label; }),
-                            datasets: [{
-                                    label: 'Số hóa đơn',
-                                    data: invoiceBuckets.map(function (item) { return item.InvoiceCount; }),
-                                backgroundColor: '#5b3e29',
-                                borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
-                                maxBarThickness: 42,
-                                categoryPercentage: 0.72,
-                                barPercentage: 0.76
-                            }]
+                            datasets: [
+                                {
+                                    label: 'Hoàn thành',
+                                    data: invoiceBuckets.map(function () { return 0; }),
+                                    backgroundColor: '#5b3e29',
+                                    borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
+                                    maxBarThickness: 42,
+                                    categoryPercentage: 0.72,
+                                    barPercentage: 0.76
+                                },
+                                {
+                                    label: 'Đã hủy',
+                                    data: invoiceBuckets.map(function () { return 0; }),
+                                    backgroundColor: '#c49b63',
+                                    borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
+                                    maxBarThickness: 42,
+                                    categoryPercentage: 0.72,
+                                    barPercentage: 0.76
+                                }
+                            ]
                         },
                         options: {
                             responsive: true, maintainAspectRatio: false,
@@ -2608,11 +2450,10 @@ else
                                             return items.length ? items[0].label : '';
                                         },
                                         label: function (context) {
-                                            var bucket = invoiceBuckets[context.dataIndex];
-                                            return bucket.InvoiceCount.toLocaleString('vi-VN') + ' hóa đơn';
+                                            return Number(context.parsed.y || 0).toLocaleString('vi-VN') + ' hóa đơn';
                                         },
                                         afterLabel: function (context) {
-                                            return 'Tổng giá trị: ' + Number(invoiceBuckets[context.dataIndex].Revenue).toLocaleString('vi-VN') + ' đ';
+                                            return 'Tổng giá trị: ' + Number(liveInvoiceChartRevenueValues[context.dataIndex] || 0).toLocaleString('vi-VN') + ' đ';
                                         }
                                     }
                                 }
@@ -2883,23 +2724,6 @@ else
                 });
             });
             updateFinanceTimeFields(financeModeInput.value === 'custom' ? 'custom' : financePeriodInput.value);
-            var invoiceSortSelect = document.getElementById('invSort');
-            if (invoiceSortSelect) invoiceSortSelect.addEventListener('change', function () {
-                submitFilterForm(invoiceSortSelect.form);
-            });
-            var invoiceStatusSelect = document.getElementById('invStatus');
-            if (invoiceStatusSelect) invoiceStatusSelect.addEventListener('change', function () {
-                submitFilterForm(invoiceStatusSelect.form);
-            });
-            var invoiceFilterForm = document.querySelector('.statistics-invoice-sort-form');
-            if (invoiceFilterForm) {
-                invoiceFilterForm.addEventListener('submit', function () {
-                    if (financeModeInput.value === 'custom') {
-                        invoiceFilterForm.querySelector('[name="fromDate"]').value = document.getElementById('finFromDate').value;
-                        invoiceFilterForm.querySelector('[name="toDate"]').value = document.getElementById('finToDate').value;
-                    }
-                });
-            }
         }
 
         var activePeriodToggle = document.getElementById('onlyActiveFinancePeriods');
@@ -2982,6 +2806,420 @@ else
             });
         }
 
+        var statisticsLiveState = { staff: null, invoice: null };
+        var statisticsLiveRequests = { staff: 0, invoice: 0 };
+        var statisticsLiveControllers = { staff: null, invoice: null };
+        var staffStatisticsFilter = document.getElementById('staffStatisticsFilters');
+        var invoiceStatisticsFilter = document.getElementById('invoiceStatisticsFilters');
+        var staffStatisticsEndpoint = '@Url.Action("GetStaffStatisticsJson", "Statistics", new { area = "Admin" })';
+        var invoiceStatisticsEndpoint = '@Url.Action("GetInvoiceStatisticsJson", "Statistics", new { area = "Admin" })';
+
+        function formatStatisticsNumber(value) {
+            return Number(value || 0).toLocaleString('vi-VN');
+        }
+
+        function formatStatisticsMoney(value) {
+            return formatStatisticsNumber(value) + ' đ';
+        }
+
+        function readStatisticsFilter(prefix) {
+            var period = document.getElementById(prefix + 'StatisticsPeriod');
+            return {
+                period: period ? period.value : 'quarter',
+                month: document.getElementById(prefix + 'StatisticsMonth').value,
+                quarter: document.getElementById(prefix + 'StatisticsQuarter').value,
+                year: document.getElementById(prefix + 'StatisticsYear').value,
+                fromDate: document.getElementById(prefix + 'StatisticsFromDate').value,
+                toDate: document.getElementById(prefix + 'StatisticsToDate').value,
+                status: prefix === 'invoice' ? document.getElementById('invoiceStatisticsStatus').value : 'all',
+                invoiceSortBy: prefix === 'invoice' ? document.getElementById('invSort').value : 'date-desc'
+            };
+        }
+
+        function updateStatisticsFilterFields(filter, period) {
+            filter.dataset.period = period;
+            filter.querySelectorAll('[data-period-field]').forEach(function (field) {
+                var fieldPeriod = field.dataset.periodField;
+                field.hidden = fieldPeriod === 'year'
+                    ? period === 'custom'
+                    : fieldPeriod !== period;
+            });
+            var applyButton = filter.querySelector('.statistics-live-apply');
+            if (applyButton) applyButton.hidden = period !== 'custom';
+        }
+
+        function saveStatisticsFilter(kind, state) {
+            var filter = kind === 'staff' ? staffStatisticsFilter : invoiceStatisticsFilter;
+            var section = document.getElementById('sec-' + kind);
+            statisticsLiveState[kind] = state;
+            if (filter) filter.dataset.filterState = JSON.stringify(state);
+            if (section) section.dataset.filterState = JSON.stringify(state);
+
+            var prefix = kind === 'staff' ? 'exportStaff' : 'exportInvoice';
+            var values = {
+                Period: state.period,
+                Month: state.month,
+                Quarter: state.quarter,
+                Year: state.year,
+                FromDate: state.fromDate,
+                ToDate: state.toDate
+            };
+            Object.keys(values).forEach(function (suffix) {
+                var input = document.getElementById(prefix + suffix);
+                if (input) input.value = values[suffix];
+            });
+            if (kind === 'invoice') {
+                var statusInput = document.getElementById('exportInvoiceStatus');
+                var sortInput = document.getElementById('exportInvoiceSortBy');
+                if (statusInput) statusInput.value = state.status;
+                if (sortInput) sortInput.value = state.invoiceSortBy;
+                var legacyStatusInput = document.querySelector('#statisticsExportForm [name="invoiceStatus"]');
+                var legacySortInput = document.querySelector('#statisticsExportForm [name="invoiceSortBy"]');
+                if (legacyStatusInput) legacyStatusInput.value = state.status;
+                if (legacySortInput) legacySortInput.value = state.invoiceSortBy;
+            }
+        }
+
+        function setStatisticsLoading(kind, isLoading) {
+            var content = document.getElementById(kind === 'staff' ? 'finance-staff' : 'finance-invoices');
+            if (content) content.classList.toggle('is-loading', isLoading);
+        }
+
+        function showStatisticsError(kind, message) {
+            var error = document.getElementById(kind === 'staff' ? 'staffStatisticsError' : 'invoiceStatisticsError');
+            if (!error) return;
+            error.textContent = message;
+            error.hidden = false;
+        }
+
+        function clearStatisticsError(kind) {
+            var error = document.getElementById(kind === 'staff' ? 'staffStatisticsError' : 'invoiceStatisticsError');
+            if (error) {
+                error.textContent = '';
+                error.hidden = true;
+            }
+        }
+
+        function validateStatisticsFilter(state) {
+            if (state.period !== 'custom') return '';
+            if (!state.fromDate || !state.toDate) return 'Vui lòng chọn cả ngày bắt đầu và ngày kết thúc.';
+            if (state.fromDate > state.toDate) return 'Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.';
+            return '';
+        }
+
+        function buildStatisticsQuery(state, kind) {
+            var query = new URLSearchParams();
+            query.set('period', state.period);
+            query.set('month', state.month);
+            query.set('quarter', state.quarter);
+            query.set('year', state.year);
+            query.set('fromDate', state.fromDate);
+            query.set('toDate', state.toDate);
+            if (kind === 'invoice') {
+                query.set('status', state.status);
+                query.set('invoiceSortBy', state.invoiceSortBy);
+            }
+            return query.toString();
+        }
+
+        function setPeriodLabel(id, label) {
+            var element = document.getElementById(id);
+            var text = element ? element.querySelector('span') : null;
+            if (text) text.textContent = label;
+        }
+
+        function renderStaffStatistics(data) {
+            var items = Array.isArray(data.items) ? data.items : [];
+            var tbody = document.getElementById('staffStatisticsBody');
+            var assignedItems = items.filter(function (item) { return item.maNV != null; });
+            var totalRevenue = Number(data.totalRevenue || 0);
+            var unassignedRevenue = Number(data.unassignedRevenue || 0);
+            var topStaff = assignedItems[0];
+
+            tbody.replaceChildren();
+            if (items.length === 0) {
+                var emptyRow = document.createElement('tr');
+                var emptyCell = document.createElement('td');
+                emptyCell.colSpan = 6;
+                emptyCell.className = 'text-center py-4 muted-cell';
+                emptyCell.textContent = 'Không có dữ liệu trong kỳ đã chọn';
+                emptyRow.appendChild(emptyCell);
+                tbody.appendChild(emptyRow);
+            } else {
+                items.forEach(function (item, index) {
+                    var row = document.createElement('tr');
+                    [
+                        String(index + 1),
+                        item.maNV == null ? '—' : String(item.maNV),
+                        item.tenNV || 'Chưa gán',
+                        formatStatisticsNumber(item.soHoaDon),
+                        formatStatisticsNumber(item.tongSoMon),
+                        formatStatisticsMoney(item.tongTien)
+                    ].forEach(function (value, cellIndex) {
+                        var cell = document.createElement('td');
+                        cell.textContent = value;
+                        if (cellIndex >= 3) cell.className = 'text-right';
+                        row.appendChild(cell);
+                    });
+                    tbody.appendChild(row);
+                });
+            }
+
+            document.getElementById('staffStatisticsCount').textContent = assignedItems.length + ' nhân viên';
+            document.getElementById('staffTotalOrders').textContent = formatStatisticsNumber(data.totalOrders);
+            document.getElementById('staffTotalItems').textContent = formatStatisticsNumber(data.totalItems);
+            document.getElementById('staffTotalRevenue').textContent = formatStatisticsMoney(totalRevenue);
+            document.getElementById('staffAssignedRevenue').textContent = formatStatisticsMoney(totalRevenue);
+            document.getElementById('staffAssignedOrders').textContent = formatStatisticsNumber(data.totalOrders);
+            document.getElementById('staffTopName').textContent = topStaff ? topStaff.tenNV : '—';
+            document.getElementById('staffTopRevenue').textContent = formatStatisticsMoney(topStaff ? topStaff.tongTien : 0);
+            var totalStaffRevenue = totalRevenue + unassignedRevenue;
+            var unassignedPercentage = totalStaffRevenue === 0 ? 0 : (unassignedRevenue / totalStaffRevenue) * 100;
+            document.getElementById('staffUnassignedRevenue').textContent = formatStatisticsMoney(unassignedRevenue);
+            document.getElementById('staffUnassignedPercentage').textContent = unassignedPercentage.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+            document.getElementById('staffUnassignedNoteRevenue').textContent = formatStatisticsMoney(unassignedRevenue);
+            document.getElementById('staffUnassignedNotePercentage').textContent = unassignedPercentage.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+            document.getElementById('staffRangeCaption').textContent = 'Đơn Hoàn thành trong ' + data.periodLabel + '; doanh thu chưa gán được tách riêng bên dưới.';
+            document.getElementById('staffChartPeriodCaption').textContent = 'Doanh thu nhân viên · ' + data.periodLabel;
+            setPeriodLabel('staffStatisticsPeriodLabel', data.periodLabel);
+
+            var chartItems = assignedItems;
+            var staffChartEmpty = document.getElementById('staffChartEmpty');
+            if (staffChartEmpty) staffChartEmpty.style.display = chartItems.length ? 'none' : '';
+            if (liveStatisticsCharts.staff) {
+                liveStatisticsCharts.staff.data.labels = chartItems.map(function (item) { return item.tenNV; });
+                liveStatisticsCharts.staff.data.datasets[0].data = chartItems.map(function (item) { return Number(item.tongTien || 0); });
+                liveStatisticsCharts.staff.data.datasets[0].backgroundColor = chartItems.map(function (_, index) {
+                    return ['#1aa5d2', '#ff9700', '#12b887', '#8756e8', '#f04462'][index % 5];
+                });
+                liveStatisticsCharts.staff.data.datasets[0].label = data.periodLabel;
+                liveStatisticsCharts.staff.update();
+            }
+        }
+
+        function renderInvoiceStatusSummary(items) {
+            var summary = {
+                completed: { count: 0, revenue: 0 },
+                cancelled: { count: 0, revenue: 0 }
+            };
+            items.forEach(function (item) {
+                var key = item.trangThai === 'Đã hủy' ? 'cancelled' : 'completed';
+                summary[key].count++;
+                summary[key].revenue += Number(item.tongTien || 0);
+            });
+            var totalRevenue = summary.completed.revenue + summary.cancelled.revenue;
+            ['completed', 'cancelled'].forEach(function (key) {
+                var status = summary[key];
+                var percentage = totalRevenue === 0 ? 0 : status.revenue * 100 / totalRevenue;
+                var track = document.querySelector('[data-status-track="' + key + '"]');
+                var row = document.querySelector('[data-status-summary="' + key + '"]');
+                if (track) track.style.width = percentage + '%';
+                if (row) {
+                    row.querySelector('[data-status-count]').textContent = formatStatisticsNumber(status.count);
+                    row.querySelector('[data-status-percentage]').textContent = percentage.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+                    row.querySelector('[data-status-revenue]').textContent = formatStatisticsMoney(status.revenue);
+                }
+            });
+            var collectedShare = document.querySelector('.statistics-collected-share');
+            if (collectedShare) {
+                var completedShare = totalRevenue === 0 ? 0 : summary.completed.revenue * 100 / totalRevenue;
+                collectedShare.textContent = Math.round(completedShare).toLocaleString('vi-VN') + '% đã thu';
+            }
+        }
+
+        function renderInvoiceStatistics(data) {
+            var items = Array.isArray(data.items) ? data.items : [];
+            var tbody = document.getElementById('invoiceStatisticsBody');
+            if (selectedInvoiceRow) {
+                selectedInvoiceRow.classList.remove('is-selected');
+                selectedInvoiceRow.setAttribute('aria-expanded', 'false');
+                selectedInvoiceRow = null;
+            }
+            if (invoiceQuickView) invoiceQuickView.hidden = true;
+            if (invoiceQuickViewMessage) invoiceQuickViewMessage.hidden = true;
+            tbody.replaceChildren();
+            if (items.length === 0) {
+                var emptyRow = document.createElement('tr');
+                var emptyCell = document.createElement('td');
+                emptyCell.colSpan = 7;
+                emptyCell.className = 'text-center py-4 muted-cell';
+                emptyCell.textContent = 'Không có dữ liệu trong kỳ đã chọn';
+                emptyRow.appendChild(emptyCell);
+                tbody.appendChild(emptyRow);
+            } else {
+                items.forEach(function (item, index) {
+                    var row = document.createElement('tr');
+                    row.className = 'statistics-invoice-row';
+                    row.dataset.invoiceId = item.maHD;
+                    row.dataset.detailUrl = item.detailUrl || '';
+                    row.tabIndex = 0;
+                    row.setAttribute('aria-label', 'Xem chi tiết hóa đơn #' + item.maHD);
+                    row.setAttribute('aria-expanded', 'false');
+                    var date = item.ngayTao ? new Date(item.ngayTao) : null;
+                    var dateLabel = date && !Number.isNaN(date.getTime())
+                        ? date.toLocaleDateString('vi-VN') + ' ' + date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })
+                        : '';
+                    var values = [
+                        String(index + 1),
+                        '#' + item.maHD,
+                        dateLabel,
+                        item.customerName || '—',
+                        item.staffName || '—'
+                    ];
+                    values.forEach(function (value, cellIndex) {
+                        var cell = document.createElement('td');
+                        cell.textContent = value;
+                        if (cellIndex === 1) {
+                            var strong = document.createElement('strong');
+                            strong.textContent = value;
+                            cell.replaceChildren(strong);
+                        } else if (cellIndex === 3) {
+                            var customer = document.createElement('strong');
+                            customer.className = 'statistics-invoice-customer';
+                            customer.textContent = value;
+                            cell.replaceChildren(customer);
+                        } else if (cellIndex === 4) {
+                            var staff = document.createElement('span');
+                            staff.className = 'statistics-invoice-staff';
+                            staff.textContent = value;
+                            cell.replaceChildren(staff);
+                        }
+                        row.appendChild(cell);
+                    });
+                    var amount = document.createElement('td');
+                    amount.className = 'text-right font-weight-bold statistics-money';
+                    amount.textContent = formatStatisticsMoney(item.tongTien);
+                    row.appendChild(amount);
+                    var statusCell = document.createElement('td');
+                    var statusBadge = document.createElement('span');
+                    statusBadge.className = 'statistics-invoice-status ' + (item.trangThai === 'Đã hủy' ? 'is-cancelled' : 'is-completed');
+                    statusBadge.textContent = item.trangThai || '—';
+                    statusCell.appendChild(statusBadge);
+                    row.appendChild(statusCell);
+                    tbody.appendChild(row);
+                });
+            }
+
+            document.getElementById('invoiceStatisticsCount').textContent = formatStatisticsNumber(data.totalCount) + ' hóa đơn';
+            document.getElementById('invoiceStatisticsTotalRevenue').textContent = formatStatisticsMoney(data.totalRevenue);
+            setPeriodLabel('invoiceStatisticsPeriodLabel', data.periodLabel);
+            var invoiceStatus = document.getElementById('invoiceStatisticsStatus');
+            var chartStatusLabel = document.getElementById('invoiceChartStatusLabel');
+            if (chartStatusLabel && invoiceStatus) {
+                chartStatusLabel.textContent = invoiceStatus.options[invoiceStatus.selectedIndex].textContent;
+            }
+            var chartHeading = document.getElementById('invoiceChartHeading');
+            if (chartHeading && statisticsLiveState.invoice) {
+                chartHeading.textContent = statisticsLiveState.invoice.period === 'month'
+                    ? 'Số hóa đơn theo tuần'
+                    : statisticsLiveState.invoice.period === 'custom'
+                        ? 'Số hóa đơn trong khoảng ngày'
+                        : statisticsLiveState.invoice.period === 'quarter'
+                            ? (statisticsLiveState.invoice.quarter === '0' ? 'Số hóa đơn theo tháng trong năm' : 'Số hóa đơn theo tháng trong quý')
+                            : 'Số hóa đơn theo tháng';
+            }
+            renderInvoiceStatusSummary(items);
+
+            var chartEmpty = document.getElementById('invoiceChartEmpty');
+            if (chartEmpty) chartEmpty.hidden = Number(data.totalCount || 0) > 0;
+            if (liveStatisticsCharts.invoice) {
+                liveInvoiceChartRevenueValues = data.chartRevenueValues || [];
+                liveStatisticsCharts.invoice.data.labels = data.chartLabels || [];
+                liveStatisticsCharts.invoice.data.datasets[0].data = data.chartCompletedValues || [];
+                liveStatisticsCharts.invoice.data.datasets[1].data = data.chartCancelledValues || [];
+                liveStatisticsCharts.invoice.update();
+            }
+        }
+
+        function loadStatistics(kind) {
+            var filter = kind === 'staff' ? staffStatisticsFilter : invoiceStatisticsFilter;
+            if (!filter) return;
+            var prefix = kind === 'staff' ? 'staff' : 'invoice';
+            var state = readStatisticsFilter(prefix);
+            var validationMessage = validateStatisticsFilter(state);
+            saveStatisticsFilter(kind, state);
+            clearStatisticsError(kind);
+            if (validationMessage) {
+                showStatisticsError(kind, validationMessage);
+                return;
+            }
+
+            var requestId = ++statisticsLiveRequests[kind];
+            if (statisticsLiveControllers[kind]) statisticsLiveControllers[kind].abort();
+            var abortController = new AbortController();
+            statisticsLiveControllers[kind] = abortController;
+            setStatisticsLoading(kind, true);
+            var endpoint = kind === 'staff' ? staffStatisticsEndpoint : invoiceStatisticsEndpoint;
+            fetch(endpoint + '?' + buildStatisticsQuery(state, kind), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: abortController.signal
+            })
+                .then(function (response) {
+                    return response.json().then(function (data) {
+                        if (!response.ok || !data.success) {
+                            throw new Error(data.message || 'Không thể tải dữ liệu thống kê.');
+                        }
+                        return data;
+                    });
+                })
+                .then(function (data) {
+                    if (requestId !== statisticsLiveRequests[kind]) return;
+                    if (kind === 'staff') renderStaffStatistics(data);
+                    else renderInvoiceStatistics(data);
+                    setPeriodLabel(kind === 'staff' ? 'staffStatisticsPeriodLabel' : 'invoiceStatisticsPeriodLabel', data.periodLabel);
+                })
+                .catch(function (error) {
+                    if (error.name === 'AbortError' || requestId !== statisticsLiveRequests[kind]) return;
+                    console.error(error);
+                    showStatisticsError(kind, error.message || 'Không thể tải dữ liệu thống kê.');
+                })
+                .finally(function () {
+                    if (requestId === statisticsLiveRequests[kind]) setStatisticsLoading(kind, false);
+                });
+        }
+
+        function bindStatisticsFilter(kind, filter) {
+            if (!filter) return;
+            var periodSelect = filter.querySelector('select[id$="StatisticsPeriod"]');
+            updateStatisticsFilterFields(filter, periodSelect.value);
+            periodSelect.addEventListener('change', function () {
+                updateStatisticsFilterFields(filter, periodSelect.value);
+                loadStatistics(kind);
+            });
+            filter.querySelectorAll('select').forEach(function (select) {
+                if (select === periodSelect) return;
+                select.addEventListener('change', function () { loadStatistics(kind); });
+            });
+            var applyButton = filter.querySelector('.statistics-live-apply');
+            if (applyButton) applyButton.addEventListener('click', function () { loadStatistics(kind); });
+        }
+
+        if (staffStatisticsFilter && invoiceStatisticsFilter) {
+            bindStatisticsFilter('staff', staffStatisticsFilter);
+            bindStatisticsFilter('invoice', invoiceStatisticsFilter);
+            loadStatistics('staff');
+            loadStatistics('invoice');
+        }
+
+        var invoiceSortSelect = document.getElementById('invSort');
+        if (invoiceSortSelect) invoiceSortSelect.addEventListener('change', function () { loadStatistics('invoice'); });
+        var invoiceResetButton = document.getElementById('invoiceStatisticsReset');
+        if (invoiceResetButton) {
+            var initialInvoiceFilter = readStatisticsFilter('invoice');
+            invoiceResetButton.addEventListener('click', function () {
+                document.getElementById('invoiceStatisticsPeriod').value = initialInvoiceFilter.period;
+                document.getElementById('invoiceStatisticsMonth').value = initialInvoiceFilter.month;
+                document.getElementById('invoiceStatisticsQuarter').value = initialInvoiceFilter.quarter;
+                document.getElementById('invoiceStatisticsYear').value = initialInvoiceFilter.year;
+                document.getElementById('invoiceStatisticsFromDate').value = initialInvoiceFilter.fromDate;
+                document.getElementById('invoiceStatisticsToDate').value = initialInvoiceFilter.toDate;
+                document.getElementById('invoiceStatisticsStatus').value = initialInvoiceFilter.status;
+                document.getElementById('invSort').value = initialInvoiceFilter.invoiceSortBy;
+                updateStatisticsFilterFields(invoiceStatisticsFilter, initialInvoiceFilter.period);
+                loadStatistics('invoice');
+            });
+        }
+
         var productCategoryFilter = document.getElementById('productCategory');
         if (productCategoryFilter && financeFilterForm) {
             productCategoryFilter.addEventListener('change', function () {
@@ -2997,7 +3235,7 @@ else
         var statisticsExportWarning = document.getElementById('statisticsExportWarning');
         var statisticsExportCount = document.getElementById('statisticsExportCount');
         var statisticsSectionChecks = Array.prototype.slice.call(document.querySelectorAll('.statistics-export-section'));
-        var statisticsSections = Array.prototype.slice.call(document.querySelectorAll('.statistics-section-card[data-report-pane]'));
+        var statisticsSections = Array.prototype.slice.call(document.querySelectorAll('[data-section]'));
         var statisticsAnchorLinks = Array.prototype.slice.call(document.querySelectorAll('[data-statistics-anchor]'));
         var statisticsExportAction = 'excel';
         var statisticsActionLabels = {
@@ -3060,15 +3298,42 @@ else
                     }).map(function (checkbox) {
                         return checkbox.value;
                     });
-                    statisticsSections.forEach(function (section) {
-                        section.classList.toggle('print-excluded', selectedSections.indexOf(section.dataset.reportPane) === -1);
+                    var originalHeadings = statisticsSections.map(function (section) {
+                        var number = section.querySelector('.statistics-section-number');
+                        var heading = section.querySelector('.stat-redesign-title') || section.querySelector('h2');
+                        return {
+                            number: number,
+                            numberText: number ? number.textContent : '',
+                            heading: heading,
+                            headingText: heading ? heading.textContent : ''
+                        };
                     });
-                    document.body.classList.add('printing-active');
+                    var dashboardWasHidden = statisticsDashboard && statisticsDashboard.hidden;
                     var printReport = function () {
+                        if (statisticsDashboard) statisticsDashboard.hidden = false;
+                        var romanNumerals = ['I.', 'II.', 'III.', 'IV.'];
+                        var selectedIndex = 0;
+                        statisticsSections.forEach(function (section) {
+                            var selected = selectedSections.indexOf(section.dataset.section) !== -1;
+                            section.classList.toggle('print-hidden', !selected);
+                            if (selected) section.style.removeProperty('display');
+                            else section.style.setProperty('display', 'none', 'important');
+                            if (!selected) return;
+                            var number = section.querySelector('.statistics-section-number');
+                            var heading = section.querySelector('.stat-redesign-title') || section.querySelector('h2');
+                            if (number) number.textContent = romanNumerals[selectedIndex] || (selectedIndex + 1) + '.';
+                            if (heading) {
+                                heading.textContent = number
+                                    ? heading.textContent.toLocaleUpperCase('vi-VN')
+                                    : (romanNumerals[selectedIndex] || (selectedIndex + 1) + '.') + ' ' + heading.textContent.toLocaleUpperCase('vi-VN');
+                            }
+                            selectedIndex++;
+                        });
+                        document.body.classList.add('printing-active');
                         window.onbeforeprint = function () {
                             if (!window.Chart || typeof window.Chart.getChart !== 'function') return;
                             statisticsSections.forEach(function (section) {
-                                if (section.classList.contains('print-excluded')) return;
+                                if (section.classList.contains('print-hidden')) return;
                                 section.querySelectorAll('canvas').forEach(function (canvas) {
                                     var chart = window.Chart.getChart(canvas);
                                     if (chart) chart.resize();
@@ -3078,8 +3343,14 @@ else
                         window.onafterprint = function () {
                             document.body.classList.remove('printing-active');
                             statisticsSections.forEach(function (section) {
-                                section.classList.remove('print-excluded');
+                                section.classList.remove('print-hidden');
+                                section.style.removeProperty('display');
                             });
+                            originalHeadings.forEach(function (original) {
+                                if (original.number) original.number.textContent = original.numberText;
+                                if (original.heading) original.heading.textContent = original.headingText;
+                            });
+                            if (statisticsDashboard) statisticsDashboard.hidden = dashboardWasHidden;
                             window.onbeforeprint = null;
                             window.onafterprint = null;
                         };
@@ -3128,7 +3399,7 @@ else
                     .sort(function (left, right) {
                         return left.getBoundingClientRect().top - right.getBoundingClientRect().top;
                     })[0];
-                if (currentSection) setActiveStatisticsAnchor(currentSection.dataset.reportPane);
+                if (currentSection) setActiveStatisticsAnchor(currentSection.dataset.section);
             }, { rootMargin: '-20% 0px -65% 0px', threshold: 0 });
             statisticsSections.forEach(function (section) {
                 statisticsScrollObserver.observe(section);
@@ -3297,7 +3568,7 @@ else
                 var chartHeading = document.getElementById('monthly-chart-heading');
                 var isQuarter = period === 'quarter';
 
-                if (titleEl) titleEl.textContent = isQuarter ? 'Thống kê thu chi tổng tiền hóa đơn theo quý' : 'Thống kê thu chi tổng tiền hóa đơn theo tháng';
+                if (titleEl) titleEl.textContent = 'Thống kê thu chi tổng tiền hóa đơn theo tháng';
                 if (tableHeading) tableHeading.textContent = (isQuarter ? 'Thu chi theo 4 quý năm ' : 'Thu chi theo 12 tháng năm ') + year;
                 if (periodCol) periodCol.textContent = isQuarter ? 'Quý' : 'Tháng';
                 if (chartEyebrow) chartEyebrow.textContent = 'XU HƯỚNG NĂM ' + year;

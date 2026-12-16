@@ -1671,6 +1671,7 @@ h1 > span {
     padding-left: 48px;
   }
 }
+
 @media (max-width: 1200px) {
   .sidebar {
     width: 225px;
@@ -7693,17 +7694,6 @@ body:has(.order-management-grid) .order-cancel-button:hover {
     font-size: 10px;
   }
 
-  body.printing-active .statistics-section-card.print-excluded {
-    display: none !important;
-  }
-
-  body.printing-active .statistics-section-card:not(.print-excluded) {
-    display: block !important;
-    width: 100% !important;
-    margin: 0 0 24px !important;
-    overflow: visible !important;
-  }
-
   body.printing-active .statistics-section-card,
   body.printing-active .statistics-section-card * {
     print-color-adjust: exact;
@@ -8180,4 +8170,65 @@ body:has(.statistics-page-heading) .page-content {
   background: rgba(248, 245, 240, 0.92); /* Nền kem mờ đồng bộ #f8f5f0 */
   backdrop-filter: blur(8px);
   border-bottom: 1px solid #ebe4dc;
+}
+
+@media print {
+  .print-hidden,
+  [data-section].print-hidden {
+    display: none !important;
+  }
+}
+
+.statistics-live-filter {
+  max-width: 100%;
+  justify-content: flex-end;
+}
+
+.statistics-live-filter .stat-redesign-select {
+  min-width: 105px;
+}
+
+.statistics-live-filter .statistics-live-date {
+  width: 140px;
+  min-width: 140px;
+}
+
+.statistics-live-filter-field[hidden],
+.statistics-live-apply[hidden] {
+  display: none !important;
+}
+
+.statistics-live-apply {
+  min-height: 38px;
+  align-self: flex-end;
+  white-space: nowrap;
+}
+
+.statistics-live-period-label {
+  white-space: nowrap;
+}
+
+.statistics-live-content {
+  transition: opacity 0.18s ease;
+}
+
+.statistics-live-content.is-loading {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.statistics-live-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #e7c7c3;
+  border-radius: 8px;
+  background: #fff6f5;
+  color: #8d342b;
+  font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+  .statistics-live-filter {
+    justify-content: flex-start;
+  }
 }
