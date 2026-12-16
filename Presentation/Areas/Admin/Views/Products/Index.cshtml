@@ -5,6 +5,7 @@
     var fromDateVal = (string?)ViewBag.FromDate ?? "";
     var toDateVal = (string?)ViewBag.ToDate ?? "";
     var searchVal = (string?)ViewBag.Search ?? "";
+    var availability = (string?)ViewBag.Availability ?? "all";
     var periodLabel = soldPeriod switch {
         "day"     => "hôm nay",
         "week"    => "tuần này",
@@ -252,6 +253,7 @@
                 {
                     <input type="hidden" name="soldPeriod" value="@soldPeriod" />
                 }
+                <input type="hidden" name="availability" value="@availability" />
                 <div class="products-search-input-wrap">
                     <i class="fas fa-search products-search-icon" aria-hidden="true"></i>
                     <input type="search"
@@ -271,6 +273,7 @@
                        asp-route-soldPeriod="@(soldPeriod == "custom" ? null : soldPeriod)"
                        asp-route-fromDate="@(soldPeriod == "custom" ? fromDateVal : null)"
                        asp-route-toDate="@(soldPeriod == "custom" ? toDateVal : null)"
+                       asp-route-availability="@availability"
                        class="btn btn-outline-secondary products-search-clear"
                        title="Xóa tìm kiếm"
                        aria-label="Xóa tìm kiếm">
@@ -286,44 +289,66 @@
 
     @* Bộ lọc kỳ bán: chọn nhanh và lọc theo khoảng ngày A -> B *@
     <div class="card-body py-2 border-bottom bg-light">
-        <form asp-action="Index" method="get" class="form-row align-items-center mb-0">
-            @if (!string.IsNullOrWhiteSpace(searchVal))
-            {
-                <input type="hidden" name="search" value="@searchVal" />
-            }
-            <div class="col-auto mb-1">
-                <span class="font-weight-bold text-muted small"><i class="fas fa-chart-line mr-1"></i>Lọc đã bán:</span>
-            </div>
-            <div class="col-auto mb-1">
-                <div class="btn-group btn-group-sm" role="group">
-                    <a asp-action="Index" asp-route-soldPeriod="day" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
-                       class="btn btn-sm @(soldPeriod == "day" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Hôm nay</a>
-                    <a asp-action="Index" asp-route-soldPeriod="week" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
-                       class="btn btn-sm @(soldPeriod == "week" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Tuần</a>
-                    <a asp-action="Index" asp-route-soldPeriod="month" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
-                       class="btn btn-sm @(soldPeriod == "month" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Tháng</a>
-                    <a asp-action="Index" asp-route-soldPeriod="quarter" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
-                       class="btn btn-sm @(soldPeriod == "quarter" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Quý</a>
-                    <a asp-action="Index" asp-route-soldPeriod="year" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)"
-                       class="btn btn-sm @(soldPeriod == "year" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Năm</a>
-                </div>
-            </div>
-            <div class="col-auto mb-1 d-flex align-items-center flex-wrap">
-                <span class="mx-2 text-muted small">hoặc từ ngày:</span>
-                <input type="date" name="fromDate" class="form-control form-control-sm mr-1" style="width: 130px; height: 30px; font-size: 12px;" value="@fromDateVal" required />
-                <span class="mr-1 text-muted small">đến:</span>
-                <input type="date" name="toDate" class="form-control form-control-sm mr-2" style="width: 130px; height: 30px; font-size: 12px;" value="@toDateVal" required />
-                <button type="submit" class="btn btn-sm btn-primary" style="font-size: 12px; padding: 3px 10px;">
-                    <i class="fas fa-filter mr-1"></i> Lọc
-                </button>
+        <div class="d-flex flex-wrap align-items-center">
+            <form asp-action="Index" method="get" class="form-inline mr-3 mb-2 mb-md-0">
+                <input type="hidden" name="soldPeriod" value="@soldPeriod" />
                 @if (soldPeriod == "custom")
                 {
-                    <a asp-action="Index" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)" class="btn btn-sm btn-outline-secondary ml-1" title="Bỏ lọc khoảng ngày">
-                        <i class="fas fa-times"></i>
-                    </a>
+                    <input type="hidden" name="fromDate" value="@fromDateVal" />
+                    <input type="hidden" name="toDate" value="@toDateVal" />
                 }
-            </div>
-        </form>
+                @if (!string.IsNullOrWhiteSpace(searchVal))
+                {
+                    <input type="hidden" name="search" value="@searchVal" />
+                }
+                <label for="productAvailability" class="font-weight-bold text-muted small mr-2 mb-0">Trạng thái sản phẩm:</label>
+                <select id="productAvailability" name="availability" class="form-control form-control-sm" onchange="this.form.submit()" aria-label="Lọc theo trạng thái sản phẩm">
+                    <option value="all" selected="@(availability == "all")">Tất cả</option>
+                    <option value="serving" selected="@(availability == "serving")">Đang phục vụ</option>
+                    <option value="out-of-stock" selected="@(availability == "out-of-stock")">Hết hàng</option>
+                </select>
+            </form>
+
+            <form asp-action="Index" method="get" class="form-row align-items-center mb-0">
+                @if (!string.IsNullOrWhiteSpace(searchVal))
+                {
+                    <input type="hidden" name="search" value="@searchVal" />
+                }
+                <input type="hidden" name="availability" value="@availability" />
+                <div class="col-auto mb-1">
+                    <span class="font-weight-bold text-muted small"><i class="fas fa-chart-line mr-1"></i>Lọc đã bán:</span>
+                </div>
+                <div class="col-auto mb-1">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a asp-action="Index" asp-route-soldPeriod="day" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)" asp-route-availability="@availability"
+                           class="btn btn-sm @(soldPeriod == "day" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Hôm nay</a>
+                        <a asp-action="Index" asp-route-soldPeriod="week" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)" asp-route-availability="@availability"
+                           class="btn btn-sm @(soldPeriod == "week" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Tuần</a>
+                        <a asp-action="Index" asp-route-soldPeriod="month" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)" asp-route-availability="@availability"
+                           class="btn btn-sm @(soldPeriod == "month" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Tháng</a>
+                        <a asp-action="Index" asp-route-soldPeriod="quarter" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)" asp-route-availability="@availability"
+                           class="btn btn-sm @(soldPeriod == "quarter" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Quý</a>
+                        <a asp-action="Index" asp-route-soldPeriod="year" asp-route-page="@ViewBag.Pagination?.PageNumber" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)" asp-route-availability="@availability"
+                           class="btn btn-sm @(soldPeriod == "year" ? "btn-primary font-weight-bold" : "btn-outline-secondary")" style="font-size: 12px; padding: 3px 10px;">Năm</a>
+                    </div>
+                </div>
+                <div class="col-auto mb-1 d-flex align-items-center flex-wrap">
+                    <span class="mx-2 text-muted small">hoặc từ ngày:</span>
+                    <input type="date" name="fromDate" class="form-control form-control-sm mr-1" style="width: 130px; height: 30px; font-size: 12px;" value="@fromDateVal" required />
+                    <span class="mr-1 text-muted small">đến:</span>
+                    <input type="date" name="toDate" class="form-control form-control-sm mr-2" style="width: 130px; height: 30px; font-size: 12px;" value="@toDateVal" required />
+                    <button type="submit" class="btn btn-sm btn-primary" style="font-size: 12px; padding: 3px 10px;">
+                        <i class="fas fa-filter mr-1"></i> Lọc
+                    </button>
+                    @if (soldPeriod == "custom")
+                    {
+                        <a asp-action="Index" asp-route-search="@(string.IsNullOrWhiteSpace(searchVal) ? null : searchVal)" asp-route-availability="@availability" class="btn btn-sm btn-outline-secondary ml-1" title="Bỏ lọc khoảng ngày">
+                            <i class="fas fa-times"></i>
+                        </a>
+                    }
+                </div>
+            </form>
+        </div>
     </div>
 
     <div class="card-body p-0">
@@ -406,12 +431,16 @@
                     }
                     else
                     {
+                        var emptyMessage = availability switch
+                        {
+                            "serving" => "Không có sản phẩm đang phục vụ phù hợp bộ lọc.",
+                            "out-of-stock" => "Không có sản phẩm hết hàng phù hợp bộ lọc.",
+                            _ => string.IsNullOrWhiteSpace(searchVal)
+                                ? "Chưa có sản phẩm nào."
+                                : $"Không tìm thấy sản phẩm phù hợp với từ khóa \"{searchVal}\"."
+                        };
                         <tr>
-                            <td colspan="9" class="text-center py-4 text-muted">
-                                @(string.IsNullOrWhiteSpace(searchVal)
-                                    ? "Chưa có sản phẩm nào."
-                                    : $"Không tìm thấy sản phẩm phù hợp với từ khóa \"{searchVal}\".")
-                            </td>
+                            <td colspan="9" class="text-center py-4 text-muted">@emptyMessage</td>
                         </tr>
                     }
                 </tbody>

@@ -26,11 +26,15 @@ namespace CoffeeShop.Areas.Admin.Controllers
             string soldPeriod = "month",
             DateTime? fromDate = null,
             DateTime? toDate = null,
-            string? search = null)
+            string? search = null,
+            string? availability = "all")
         {
             const int pageSize = 10;
             var today = DateTime.Today;
             var trimmedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+            var selectedAvailability = (availability ?? "all").Trim().ToLowerInvariant();
+            if (selectedAvailability is not ("all" or "serving" or "out-of-stock"))
+                selectedAvailability = "all";
 
             DateTime filterStart;
             DateTime filterEnd;
@@ -70,6 +74,12 @@ namespace CoffeeShop.Areas.Admin.Controllers
             }
 
             IQueryable<Product> productsQuery = _context.Products.AsNoTracking();
+            productsQuery = selectedAvailability switch
+            {
+                "serving" => productsQuery.Where(product => product.TrangThai),
+                "out-of-stock" => productsQuery.Where(product => product.SoLuongTon <= 0),
+                _ => productsQuery
+            };
             if (trimmedSearch != null)
             {
                 var idSearchText = trimmedSearch.StartsWith('#') ? trimmedSearch[1..].Trim() : trimmedSearch;
@@ -149,6 +159,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
             ViewBag.FromDate = fromDate?.ToString("yyyy-MM-dd");
             ViewBag.ToDate = toDate?.ToString("yyyy-MM-dd");
             ViewBag.Search = trimmedSearch ?? string.Empty;
+            ViewBag.Availability = selectedAvailability;
             ViewBag.FilterStart = filterStart;
             ViewBag.FilterEnd = filterEnd.AddDays(-1);
             ViewBag.Pagination = new PaginationViewModel
