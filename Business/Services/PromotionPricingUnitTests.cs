@@ -13,24 +13,24 @@ namespace CoffeeShop.Business.Services
         {
             return new List<UnitTestCaseResult>
             {
-                Test1_PricingOrder_ProductDiscountThenOrderThresholdThenVoucher(),
+                Test1_OnlyBestDiscountGroupIsApplied(),
+                Test8_BestVoucherReplacesProductAndOrderDiscounts(),
                 Test2_PercentAndFixedMutualExclusion_PicksBetterForCustomer(),
                 Test3_SingleVoucherCannotBeUsedTwice(),
                 Test4_SelectedCustomerVoucherRequiresAssignment(),
                 Test5_CustomerCannotRedeemAssignedVoucherTwice(),
                 Test6_PercentVoucherRequiresPrivateAudience(),
+                Test7_ProductAndOrderDiscountsAreExclusive(),
                 Test4_AtomicUsedCountUpdate_PreventsRaceCondition()
             };
         }
 
-        private static UnitTestCaseResult Test1_PricingOrder_ProductDiscountThenOrderThresholdThenVoucher()
+        private static UnitTestCaseResult Test1_OnlyBestDiscountGroupIsApplied()
         {
             var service = new PromotionPricingService();
             var now = new DateTime(2026, 12, 3, 12, 0, 0);
 
-            // 100.000đ x 2 = 200.000đ; percent 20% => giảm 40.000đ => còn 160.000đ
-            // order_threshold 180.000đ giảm 30.000đ KHÔNG đạt (vì 160k < 180k); ngưỡng 150.000đ giảm 15.000đ ĐẠT
-            // Voucher giảm thêm 10.000đ => Tổng cuối = 160.000 - 15.000 - 10.000 = 135.000đ
+            // The product offer is better than both the invoice offer and the voucher.
             var items = new List<PricingCartLineInput>
             {
                 new() { ProductId = 1, ProductName = "Cà phê sữa", UnitPrice = 100000m, Quantity = 2 }
@@ -54,12 +54,13 @@ namespace CoffeeShop.Business.Services
             var res = service.Calculate(items, promos, promoProducts, voucher, now);
             var ok = res.ProductDiscountAmount == 40000m
                 && res.SubTotalAfterProductDiscount == 160000m
-                && res.OrderThresholdDiscountAmount == 15000m
-                && res.VoucherDiscountAmount == 10000m
-                && res.GrandTotal == 135000m;
+                && res.OrderThresholdDiscountAmount == 0m
+                && res.VoucherDiscountAmount == 0m
+                && res.SelectedDiscountSource == "product"
+                && res.GrandTotal == 160000m;
 
             return new UnitTestCaseResult(
-                nameof(Test1_PricingOrder_ProductDiscountThenOrderThresholdThenVoucher),
+                nameof(Test1_OnlyBestDiscountGroupIsApplied),
                 ok,
                 $"ProductDiscount={res.ProductDiscountAmount}, AfterStep1={res.SubTotalAfterProductDiscount}, OrderThreshold={res.OrderThresholdDiscountAmount}, Voucher={res.VoucherDiscountAmount}, GrandTotal={res.GrandTotal}");
         }
@@ -80,8 +81,8 @@ namespace CoffeeShop.Business.Services
             };
             var promoProducts = new List<PromotionProduct>
             {
-                new() { MaKMSP = 1, MaCTKM = 1, MaSP = 1, TrangThai = true },
-                new() { MaKMSP = 2, MaCTKM = 2, MaSP = 1, TrangThai = true }
+                new() { MaKMSP = 1, MaCTKM = 1, MaSP = 1, LoaiGiamGia = 1, GiaTriGiam = 10m, TrangThai = true },
+                new() { MaKMSP = 2, MaCTKM = 2, MaSP = 1, LoaiGiamGia = 2, GiaTriGiam = 25000m, TrangThai = true }
             };
 
             var res = service.Calculate(items, promos, promoProducts, null, now);
@@ -93,6 +94,93 @@ namespace CoffeeShop.Business.Services
                 nameof(Test2_PercentAndFixedMutualExclusion_PicksBetterForCustomer),
                 ok,
                 $"Mode={res.SelectedProductDiscountMode}, ProductDiscount={res.ProductDiscountAmount}, GrandTotal={res.GrandTotal}");
+        }
+
+        private static UnitTestCaseResult Test8_BestVoucherReplacesProductAndOrderDiscounts()
+        {
+            var service = new PromotionPricingService();
+            var now = new DateTime(2026, 12, 3, 12, 0, 0);
+            var items = new List<PricingCartLineInput>
+            {
+                new() { ProductId = 1, ProductName = "Trà sữa", UnitPrice = 100000m, Quantity = 1 }
+            };
+            var promos = new List<PromotionProgram>
+            {
+                new() { MaCTKM = 1, TenCTKM = "Giảm món 10K", Status = "active", TrangThai = true },
+                new()
+                {
+                    MaCTKM = 2,
+                    TenCTKM = "Giảm đơn 15K",
+                    OrderMinOrderAmount = 100000m,
+                    OrderDiscountValue = 15000m,
+                    Status = "active",
+                    TrangThai = true
+                }
+            };
+            var promoProducts = new List<PromotionProduct>
+            {
+                new() { MaKMSP = 1, MaCTKM = 1, MaSP = 1, LoaiGiamGia = 2, GiaTriGiam = 10000m, TrangThai = true }
+            };
+            var voucher = new Voucher
+            {
+                MaVoucher = 10,
+                MaCode = "BEST20K",
+                LoaiGiamGia = 2,
+                GiaTriGiam = 20000m,
+                TrangThai = true
+            };
+
+            var result = service.Calculate(items, promos, promoProducts, voucher, now);
+            var passed = result.SelectedDiscountSource == "voucher"
+                && result.AppliedVoucherId == voucher.MaVoucher
+                && result.ProductDiscountAmount == 0m
+                && result.OrderThresholdDiscountAmount == 0m
+                && result.VoucherDiscountAmount == 20000m
+                && result.GrandTotal == 80000m;
+
+            return new UnitTestCaseResult(
+                nameof(Test8_BestVoucherReplacesProductAndOrderDiscounts),
+                passed,
+                $"Source={result.SelectedDiscountSource}, Product={result.ProductDiscountAmount}, Order={result.OrderThresholdDiscountAmount}, Voucher={result.VoucherDiscountAmount}, GrandTotal={result.GrandTotal}");
+        }
+
+        private static UnitTestCaseResult Test7_ProductAndOrderDiscountsAreExclusive()
+        {
+            var service = new PromotionPricingService();
+            var now = new DateTime(2026, 12, 3, 12, 0, 0);
+            var items = new List<PricingCartLineInput>
+            {
+                new() { ProductId = 1, ProductName = "Cà phê sữa", UnitPrice = 100000m, Quantity = 2 }
+            };
+            var promos = new List<PromotionProgram>
+            {
+                new()
+                {
+                    MaCTKM = 1,
+                    TenCTKM = "Giảm món và giảm đơn",
+                    DiscountType = "percent",
+                    DiscountValue = 20m,
+                    OrderDiscountValue = 15000m,
+                    OrderMinOrderAmount = 150000m,
+                    Status = "active",
+                    TrangThai = true
+                }
+            };
+            var promoProducts = new List<PromotionProduct>
+            {
+                new() { MaKMSP = 1, MaCTKM = 1, MaSP = 1, LoaiGiamGia = 1, GiaTriGiam = 20m, TrangThai = true }
+            };
+
+            var result = service.Calculate(items, promos, promoProducts, null, now);
+            var passed = result.ProductDiscountAmount == 40000m
+                && result.OrderThresholdDiscountAmount == 0m
+                && result.SelectedDiscountSource == "product"
+                && result.GrandTotal == 160000m;
+
+            return new UnitTestCaseResult(
+                nameof(Test7_ProductAndOrderDiscountsAreExclusive),
+                passed,
+                $"ProductDiscount={result.ProductDiscountAmount}, OrderDiscount={result.OrderThresholdDiscountAmount}, GrandTotal={result.GrandTotal}");
         }
 
         private static UnitTestCaseResult Test3_SingleVoucherCannotBeUsedTwice()

@@ -35,6 +35,9 @@ namespace CoffeeShop.Business.Services
         public int? AppliedVoucherId { get; set; }
         public string? AppliedVoucherCode { get; set; }
         public string? SelectedProductDiscountMode { get; set; } // "percent" | "fixed" | null
+        public string? SelectedDiscountSource { get; set; } // "product" | "order" | "voucher" | null
+        public string? SelectedDiscountLabel { get; set; }
+        public int? SelectedPromotionProgramId { get; set; }
         public decimal TotalDiscountAmount => ProductDiscountAmount + OrderThresholdDiscountAmount + VoucherDiscountAmount;
         public decimal GrandTotal => Math.Max(0m, OriginalSubTotal - TotalDiscountAmount);
         public List<PricingLineSnapshot> Lines { get; set; } = new();
@@ -66,11 +69,8 @@ namespace CoffeeShop.Business.Services
     }
 
     /// <summary>
-    /// Engine tính giá khuyến mãi & kiểm tra voucher theo đúng thứ tự:
-    /// 1) Giảm giá sản phẩm (percent hoặc fixed, KHÔNG đi chung trong 1 hóa đơn -> chọn phương án có lợi nhất)
-    /// 2) Tổng tiền sau bước 1
-    /// 3) Giảm theo ngưỡng hóa đơn (order_threshold) trên tổng sau bước 1
-    /// 4) Áp dụng voucher (nếu có)
+    /// Engine tính giá khuyến mãi & kiểm tra voucher. Trong mỗi đơn chỉ chọn một nhóm
+    /// ưu đãi tốt nhất: giảm sản phẩm, giảm hóa đơn hoặc voucher.
     /// </summary>
     public class PromotionPricingService
     {
@@ -96,92 +96,89 @@ namespace CoffeeShop.Business.Services
                 .Where(p => p.IsCurrentlyActive(now))
                 .ToDictionary(p => p.MaCTKM);
 
-            // Bước 1: Tính thử 2 phương án độc lập (chỉ percent vs chỉ fixed) để đảm bảo ràng buộc
-            // không áp dụng percent và fixed cùng lúc trên cùng 1 hóa đơn.
+            // Giảm phần trăm và giảm tiền trực tiếp là hai phương án thay thế nhau.
             var percentPlan = EvaluateProductPlan(items, validPromos, activePromotionProducts, "percent");
             var fixedPlan = EvaluateProductPlan(items, validPromos, activePromotionProducts, "fixed");
 
             var percentTotal = percentPlan.Sum(x => x.DiscountAmount);
             var fixedTotal = fixedPlan.Sum(x => x.DiscountAmount);
+            var bestProductPlan = percentTotal >= fixedTotal ? percentPlan : fixedPlan;
+            var bestProductDiscount = Math.Max(percentTotal, fixedTotal);
+            var productMode = percentTotal >= fixedTotal ? "percent" : "fixed";
 
-            List<PricingLineSnapshot> chosenLines;
-            if (percentTotal == 0m && fixedTotal == 0m)
-            {
-                chosenLines = items.Select(i => new PricingLineSnapshot
-                {
-                    ProductId = i.ProductId,
-                    ProductName = i.ProductName,
-                    Quantity = i.Quantity,
-                    OriginalPrice = i.UnitPrice * i.Quantity,
-                    DiscountAmount = 0m,
-                    FinalPrice = i.UnitPrice * i.Quantity
-                }).ToList();
-                result.SelectedProductDiscountMode = null;
-            }
-            else if (percentTotal >= fixedTotal)
-            {
-                chosenLines = percentPlan;
-                result.SelectedProductDiscountMode = "percent";
-            }
-            else
-            {
-                chosenLines = fixedPlan;
-                result.SelectedProductDiscountMode = "fixed";
-            }
-
-            result.Lines = chosenLines;
-            result.ProductDiscountAmount = chosenLines.Sum(l => l.DiscountAmount);
-
-            // Bước 2: Tính tổng tiền sau khi đã trừ giảm giá sản phẩm
-            result.SubTotalAfterProductDiscount = Math.Max(0m, result.OriginalSubTotal - result.ProductDiscountAmount);
-
-            // Bước 3: Áp dụng order_threshold trên tổng tiền sau bước 2 (chọn mức có lợi nhất cho khách)
+            // Giảm theo hóa đơn được so sánh độc lập với giảm sản phẩm và voucher.
             var eligibleOrderPromo = validPromos.Values
-                .Where(p => string.Equals(p.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase)
-                    && result.SubTotalAfterProductDiscount >= p.MinOrderAmount)
-                .OrderByDescending(p => p.DiscountValue)
+                .Where(p => GetOrderDiscountValue(p).HasValue
+                    && result.OriginalSubTotal >= GetOrderMinOrderAmount(p))
+                .OrderByDescending(p => Math.Min(GetOrderDiscountValue(p)!.Value, result.OriginalSubTotal))
                 .FirstOrDefault();
+            var orderDiscount = eligibleOrderPromo == null
+                ? 0m
+                : Math.Min(GetOrderDiscountValue(eligibleOrderPromo)!.Value, result.OriginalSubTotal);
+            var voucherDiscount = voucher != null && result.OriginalSubTotal >= voucher.DonToiThieu
+                ? CalculateVoucherDiscount(voucher, result.OriginalSubTotal)
+                : 0m;
 
-            if (eligibleOrderPromo != null && result.SubTotalAfterProductDiscount > 0m)
+            // Tie-break deterministically: product promotion, invoice promotion, then voucher.
+            result.Lines = CreateUndiscountedLines(items);
+            if (bestProductDiscount > 0m && bestProductDiscount >= orderDiscount && bestProductDiscount >= voucherDiscount)
             {
-                result.OrderThresholdDiscountAmount = Math.Min(eligibleOrderPromo.DiscountValue, result.SubTotalAfterProductDiscount);
-                result.OrderThresholdPromotionId = eligibleOrderPromo.MaCTKM;
-                result.OrderThresholdPromotionName = eligibleOrderPromo.TenCTKM;
+                result.Lines = bestProductPlan;
+                result.ProductDiscountAmount = bestProductDiscount;
+                result.SelectedProductDiscountMode = productMode;
+                result.SelectedDiscountSource = "product";
+                result.SelectedDiscountLabel = productMode == "percent" ? "Giảm theo sản phẩm (%)" : "Giảm tiền trực tiếp sản phẩm";
+                result.SelectedPromotionProgramId = result.Lines.FirstOrDefault(line => line.PromotionId.HasValue)?.PromotionId;
             }
-
-            // Bước 4: Áp dụng voucher (nếu có và hợp lệ với tổng sau bước 2)
-            var remainingAfterOrderThreshold = Math.Max(0m, result.SubTotalAfterProductDiscount - result.OrderThresholdDiscountAmount);
-            if (voucher != null && remainingAfterOrderThreshold > 0m && result.SubTotalAfterProductDiscount >= voucher.DonToiThieu)
+            else if (orderDiscount > 0m && orderDiscount >= voucherDiscount)
             {
-                decimal voucherDiscount = 0m;
-                var isPercentVoucher = voucher.EffectiveDiscountType == 1
-                    || string.Equals(voucher.PhanLoaiGiam, "PERCENT", StringComparison.OrdinalIgnoreCase);
-
-                if (isPercentVoucher)
-                {
-                    voucherDiscount = Math.Round(remainingAfterOrderThreshold * voucher.GiaTriGiam / 100m, 0);
-                    if (voucher.GiamToiDa.HasValue && voucher.GiamToiDa.Value > 0)
-                    {
-                        voucherDiscount = Math.Min(voucherDiscount, voucher.GiamToiDa.Value);
-                    }
-                }
-                else
-                {
-                    voucherDiscount = voucher.GiaTriGiam;
-                }
-
-                result.VoucherDiscountAmount = Math.Min(Math.Max(0m, voucherDiscount), remainingAfterOrderThreshold);
+                result.OrderThresholdDiscountAmount = orderDiscount;
+                result.OrderThresholdPromotionId = eligibleOrderPromo!.MaCTKM;
+                result.OrderThresholdPromotionName = eligibleOrderPromo.TenCTKM;
+                result.SelectedDiscountSource = "order";
+                result.SelectedDiscountLabel = $"Giảm hóa đơn · {eligibleOrderPromo.TenCTKM}";
+                result.SelectedPromotionProgramId = eligibleOrderPromo.MaCTKM;
+            }
+            else if (voucherDiscount > 0m && voucher != null)
+            {
+                result.VoucherDiscountAmount = voucherDiscount;
                 result.AppliedVoucherId = voucher.MaVoucher;
                 result.AppliedVoucherCode = voucher.MaCode;
-
-                // Gắn voucher_id vào snapshot các dòng (nếu có dòng nào nhận voucher)
+                result.SelectedDiscountSource = "voucher";
+                result.SelectedDiscountLabel = $"Voucher · {voucher.MaCode}";
                 foreach (var line in result.Lines)
                 {
                     line.VoucherId = voucher.MaVoucher;
                 }
             }
 
+            result.SubTotalAfterProductDiscount = Math.Max(0m, result.OriginalSubTotal - result.ProductDiscountAmount);
+
             return result;
+        }
+
+        private static List<PricingLineSnapshot> CreateUndiscountedLines(IReadOnlyList<PricingCartLineInput> items) =>
+            items.Select(item => new PricingLineSnapshot
+            {
+                ProductId = item.ProductId,
+                ProductName = item.ProductName,
+                Quantity = item.Quantity,
+                OriginalPrice = item.UnitPrice * item.Quantity,
+                DiscountAmount = 0m,
+                FinalPrice = item.UnitPrice * item.Quantity
+            }).ToList();
+
+        public static decimal CalculateVoucherDiscount(Voucher voucher, decimal orderAmount)
+        {
+            var boundedAmount = Math.Max(0m, orderAmount);
+            var discount = voucher.EffectiveDiscountType == 1
+                ? Math.Round(boundedAmount * voucher.GiaTriGiam / 100m, 0)
+                : voucher.GiaTriGiam;
+            if (voucher.EffectiveDiscountType == 1 && voucher.GiamToiDa.HasValue && voucher.GiamToiDa.Value > 0m)
+            {
+                discount = Math.Min(discount, voucher.GiamToiDa.Value);
+            }
+            return Math.Min(Math.Max(0m, discount), boundedAmount);
         }
 
         private static List<PricingLineSnapshot> EvaluateProductPlan(
@@ -201,15 +198,19 @@ namespace CoffeeShop.Business.Services
                 // Tìm tất cả khuyến mãi sản phẩm đang gắn cho món này thuộc targetDiscountType
                 var candidates = activePromotionProducts
                     .Where(pp => pp.TrangThai && pp.MaSP == item.ProductId && pp.MaCTKM.HasValue && validPromos.ContainsKey(pp.MaCTKM.Value))
-                    .Select(pp => validPromos[pp.MaCTKM!.Value])
-                    .Where(promo => string.Equals(promo.DiscountType, targetDiscountType, StringComparison.OrdinalIgnoreCase));
+                    .Select(pp => new { Link = pp, Program = validPromos[pp.MaCTKM!.Value] })
+                    .Where(candidate => candidate.Link.LoaiGiamGia == (targetDiscountType == "percent" ? 1 : 2)
+                        && !string.Equals(candidate.Program.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase));
 
-                foreach (var promo in candidates)
+                foreach (var candidate in candidates)
                 {
+                    var promo = candidate.Program;
+                    var link = candidate.Link;
+                    var discountValue = link.GiaTriGiam > 0m ? link.GiaTriGiam : promo.DiscountValue;
                     decimal perUnitDiscount;
                     if (string.Equals(targetDiscountType, "percent", StringComparison.OrdinalIgnoreCase))
                     {
-                        perUnitDiscount = Math.Round(item.UnitPrice * promo.DiscountValue / 100m, 0);
+                        perUnitDiscount = Math.Round(item.UnitPrice * discountValue / 100m, 0);
                         if (promo.MaxDiscountAmount.HasValue && promo.MaxDiscountAmount.Value > 0)
                         {
                             perUnitDiscount = Math.Min(perUnitDiscount, promo.MaxDiscountAmount.Value);
@@ -217,7 +218,7 @@ namespace CoffeeShop.Business.Services
                     }
                     else
                     {
-                        perUnitDiscount = promo.DiscountValue;
+                        perUnitDiscount = discountValue;
                     }
 
                     var candidateLineDiscount = Math.Min(lineOriginal, Math.Max(0m, perUnitDiscount * item.Quantity));
@@ -243,6 +244,18 @@ namespace CoffeeShop.Business.Services
 
             return snapshots;
         }
+
+        private static decimal? GetOrderDiscountValue(PromotionProgram promotion) =>
+            promotion.OrderDiscountValue
+            ?? (string.Equals(promotion.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase)
+                ? promotion.DiscountValue
+                : null);
+
+        private static decimal GetOrderMinOrderAmount(PromotionProgram promotion) =>
+            promotion.OrderMinOrderAmount
+            ?? (string.Equals(promotion.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase)
+                ? promotion.MinOrderAmount
+                : 0m);
 
         /// <summary>
         /// Kiểm tra voucher theo đúng thứ tự bắt buộc:

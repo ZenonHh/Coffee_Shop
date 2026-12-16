@@ -192,6 +192,7 @@ namespace CoffeeShop.Business.ViewModels
         public decimal VoucherDiscountAmount { get; set; } = 0;
 
         public string? SelectedProductDiscountMode { get; set; }
+        public string? SelectedDiscountLabel { get; set; }
         public string? OrderThresholdPromotionName { get; set; }
 
         public decimal DiscountAmount => ProductDiscountAmount + AutomaticDiscountAmount + VoucherDiscountAmount;
@@ -199,6 +200,17 @@ namespace CoffeeShop.Business.ViewModels
         public decimal GrandTotal => Math.Max(0, SubTotal + ShippingFee - DiscountAmount);
         public decimal? NextAutomaticDiscountThreshold { get; set; }
         public decimal? NextAutomaticDiscountAmount { get; set; }
+        public CartDiscountSuggestionViewModel? BestDiscountSuggestion { get; set; }
+    }
+
+    public class CartDiscountSuggestionViewModel
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Type { get; set; } = string.Empty;
+        public decimal Threshold { get; set; }
+        public decimal AmountToAdd { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public string? VoucherCode { get; set; }
     }
 
     public class CheckoutViewModel

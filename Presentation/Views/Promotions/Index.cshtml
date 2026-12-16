@@ -212,8 +212,76 @@
         <div class="row justify-content-center mb-4">
             <div class="col-md-8 text-center ftco-animate">
                 <span class="d-inline-block text-warning font-weight-bold text-uppercase mb-2" style="letter-spacing: 2.5px; font-size: 13px;">Kho Ưu Đãi</span>
-                <h2 class="mb-3 text-white font-weight-bold" style="letter-spacing: 1px; font-size: 32px;">Mã Khuyến Mãi Đã Có &amp; Sắp Mở</h2>
-                <p class="text-muted small">Sao chép mã voucher và nhập tại bước thanh toán để được giảm giá trực tiếp.</p>
+                <h2 class="mb-3 text-white font-weight-bold" style="letter-spacing: 1px; font-size: 32px;">Chương Trình Ưu Đãi Đang Diễn Ra</h2>
+                <p class="text-muted small">Xem các món đang giảm giá và voucher áp dụng trong từng chương trình.</p>
+            </div>
+        </div>
+
+        @if (Model.ActivePromotionOffers.Any())
+        {
+            <div class="row mb-4">
+                @foreach (var offer in Model.ActivePromotionOffers)
+                {
+                    <div class="col-12 mb-3">
+                        <div class="p-3 p-md-4 rounded" style="background:#171412; border:1px solid rgba(196,155,99,.4);">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start mb-3" style="gap:8px;">
+                                <div>
+                                    <h4 class="text-white font-weight-bold mb-1">@offer.ProgramName</h4>
+                                    <span class="text-muted small">@offer.DateRange</span>
+                                </div>
+                                @if (offer.OrderDiscount.HasValue)
+                                {
+                                    <span class="badge badge-warning p-2">Đơn từ @offer.OrderMinimum.GetValueOrDefault().ToString("N0") đ · giảm @offer.OrderDiscount.Value.ToString("N0") đ</span>
+                                }
+                            </div>
+                            @if (offer.VoucherCodes.Any())
+                            {
+                                <div class="mb-3">
+                                    <span class="text-muted small mr-2">Voucher chương trình:</span>
+                                    @foreach (var code in offer.VoucherCodes)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-warning mr-1 mb-1" onclick="copyVoucherCode('@code', this)">@code <i class="icon-copy ml-1"></i></button>
+                                    }
+                                </div>
+                            }
+                            @if (offer.Products.Any())
+                            {
+                                <div class="row">
+                                    @foreach (var product in offer.Products.Take(4))
+                                    {
+                                        <div class="col-sm-6 col-lg-3 mb-2">
+                                            <div class="d-flex align-items-center h-100 p-2 rounded" style="background:rgba(255,255,255,.04); gap:10px;">
+                                                @if (!string.IsNullOrWhiteSpace(product.Image))
+                                                {
+                                                    <a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.ProductId" aria-label="Xem @product.ProductName">
+                                                        <img src="@Url.Content("~/picture/" + product.Image)" alt="@product.ProductName" style="width:54px;height:54px;object-fit:cover;border-radius:8px;" />
+                                                    </a>
+                                                }
+                                                <div class="min-width-0">
+                                                    <a asp-controller="Shop" asp-action="Detail" asp-route-id="@product.ProductId" class="text-white small font-weight-bold">@product.ProductName</a>
+                                                    <span class="text-warning small">@product.DiscountLabel</span>
+                                                    <div class="small">
+                                                        <del class="text-muted">@product.OriginalPrice.ToString("N0") đ</del>
+                                                        <strong class="text-white ml-1">@product.DiscountedPrice.ToString("N0") đ</strong>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            <a asp-controller="Shop" asp-action="Index" class="btn btn-sm btn-primary mt-2">Xem món áp dụng</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="row justify-content-center mb-4 mt-5">
+            <div class="col-md-8 text-center ftco-animate">
+                <span class="d-inline-block text-warning font-weight-bold text-uppercase mb-2" style="letter-spacing: 2.5px; font-size: 13px;">Voucher</span>
+                <h2 class="mb-3 text-white font-weight-bold" style="letter-spacing: 1px; font-size: 28px;">Mã Khuyến Mãi Đã Có &amp; Sắp Mở</h2>
+                <p class="text-muted small">Voucher giảm giá chỉ áp dụng riêng, không cộng dồn với giảm sản phẩm hoặc giảm theo hóa đơn.</p>
             </div>
         </div>
 

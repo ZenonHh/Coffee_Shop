@@ -43,6 +43,12 @@ namespace CoffeeShop.Data.Entities
         [Column(TypeName = "decimal(12,2)")]
         public decimal MinOrderAmount { get; set; }
 
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal? OrderDiscountValue { get; set; }
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal? OrderMinOrderAmount { get; set; }
+
         public bool TrangThai { get; set; } = true;
 
         public virtual ICollection<Voucher> Vouchers { get; set; } = new List<Voucher>();

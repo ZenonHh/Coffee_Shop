@@ -76,6 +76,95 @@ namespace CoffeeShop.Controllers
                 .Where(v => v.NgayBatDau.HasValue && v.NgayBatDau > now)
                 .ToList();
 
+            var activePrograms = await _context.PromotionPrograms
+                .AsNoTracking()
+                .Include(program => program.PromotionProducts)
+                    .ThenInclude(link => link.Product)
+                        .ThenInclude(product => product!.Variants)
+                .Include(program => program.Vouchers)
+                .Where(program => program.TrangThai
+                    && program.Status == "active"
+                    && (!program.NgayBatDau.HasValue || program.NgayBatDau <= now)
+                    && (!program.NgayKetThuc.HasValue || program.NgayKetThuc >= now))
+                .ToListAsync();
+
+            var activePromotionOffers = activePrograms.Select(program =>
+            {
+                var products = program.PromotionProducts
+                    .Where(link => link.TrangThai && link.ShowOnStorefront
+                        && link.Product != null && link.Product.TrangThai
+                        && link.Product.MaLoaiSP != 9 && link.LoaiGiamGia is 1 or 2)
+                    .Select(link =>
+                    {
+                        var product = link.Product!;
+                        var originalPrice = product.Variants
+                            .Where(variant => variant.TrangThai)
+                            .Select(variant => (decimal?)variant.GiaBan)
+                            .Min();
+                        if (!originalPrice.HasValue) return null;
+
+                        var discountValue = link.GiaTriGiam > 0m ? link.GiaTriGiam : program.DiscountValue;
+                        var discountAmount = link.LoaiGiamGia == 1
+                            ? Math.Round(originalPrice.Value * discountValue / 100m, 0)
+                            : discountValue;
+                        if (link.LoaiGiamGia == 1 && program.MaxDiscountAmount.HasValue && program.MaxDiscountAmount.Value > 0m)
+                            discountAmount = Math.Min(discountAmount, program.MaxDiscountAmount.Value);
+                        discountAmount = Math.Min(originalPrice.Value, Math.Max(0m, discountAmount));
+
+                        return new PromotionOfferProductViewModel
+                        {
+                            ProductId = product.MaSP,
+                            ProductName = product.TenSP,
+                            Image = product.HinhAnh,
+                            OriginalPrice = originalPrice.Value,
+                            DiscountedPrice = Math.Max(0m, originalPrice.Value - discountAmount),
+                            DiscountAmount = discountAmount,
+                            DiscountLabel = link.LoaiGiamGia == 1
+                                ? $"Giảm {discountValue:N0}%" + (program.MaxDiscountAmount.HasValue ? $" · tối đa {program.MaxDiscountAmount.Value:N0} đ" : "")
+                                : $"Giảm {discountValue:N0} đ / món"
+                        };
+                    })
+                    .Where(product => product != null)
+                    .OrderByDescending(product => product!.DiscountAmount)
+                    .ToList();
+                var voucherCodes = program.Vouchers
+                    .Where(voucher => voucher.TrangThai && !voucher.MaKH.HasValue
+                        && voucher.AudienceType == "all"
+                        && (voucher.SoLuongToiDa <= 0 || voucher.SoLuongDaDung < voucher.SoLuongToiDa)
+                        && (!voucher.NgayBatDau.HasValue || voucher.NgayBatDau <= now)
+                        && (!voucher.NgayKetThuc.HasValue || voucher.NgayKetThuc >= now))
+                    .Select(voucher => voucher.MaCode)
+                    .ToList();
+
+                return new PromotionOfferViewModel
+                {
+                    ProgramName = program.TenCTKM,
+                    DateRange = $"{program.NgayBatDau?.ToString("dd/MM/yyyy HH:mm") ?? "Bắt đầu ngay"} – {program.NgayKetThuc?.ToString("dd/MM/yyyy HH:mm") ?? "Không thời hạn"}",
+                    OrderMinimum = program.OrderMinOrderAmount
+                        ?? (program.DiscountType == "order_threshold" ? program.MinOrderAmount : null),
+                    OrderDiscount = program.OrderDiscountValue
+                        ?? (program.DiscountType == "order_threshold" ? program.DiscountValue : null),
+                    VoucherCodes = voucherCodes,
+                    Products = products.Select(product => product!).ToList()
+                };
+            }).Where(offer => offer.Products.Count > 0 || offer.VoucherCodes.Count > 0 || offer.OrderDiscount.HasValue)
+              .ToList();
+
+            var orderDiscountRules = activePrograms
+                .Where(program => program.OrderDiscountValue.HasValue || program.DiscountType == "order_threshold")
+                .Select(program => new OrderDiscountRule
+                {
+                    MinOrderAmount = program.OrderMinOrderAmount
+                        ?? (program.DiscountType == "order_threshold" ? program.MinOrderAmount : 0m),
+                    DirectDiscountAmount = program.OrderDiscountValue
+                        ?? (program.DiscountType == "order_threshold" ? program.DiscountValue : 0m),
+                    Title = program.TenCTKM,
+                    Description = "Áp dụng khi tổng đơn đạt ngưỡng tối thiểu.",
+                    BadgeText = $"Giảm {(program.OrderDiscountValue ?? program.DiscountValue):N0} đ",
+                    Icon = "icon-tag"
+                })
+                .ToList();
+
             var currentTier = customer?.HangTV ?? "Đồng";
             var memberTiers = new List<MemberTierBenefit>
             {
@@ -127,7 +216,8 @@ namespace CoffeeShop.Controllers
                 MyVouchers = myVouchers,
                 ActiveVouchers = activeVouchers,
                 UpcomingVouchers = upcomingVouchers,
-                OrderDiscountRules = OrderDiscountRuleCatalog.All.ToList(),
+                ActivePromotionOffers = activePromotionOffers,
+                OrderDiscountRules = orderDiscountRules,
                 MemberTiers = memberTiers,
                 RedeemRewards = PointRedeemRewardCatalog.All.ToList()
             };

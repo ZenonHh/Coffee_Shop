@@ -56,9 +56,6 @@ namespace CoffeeShop.Controllers
                 Quantity = i.Quantity
             }).ToList();
 
-            // Tính bước 1-3 trước để biết SubTotalAfterProductDiscount kiểm tra voucher
-            var preVoucherPricing = _pricingService.Calculate(lineInputs, activePromos, activePromoProducts, null, now);
-
             Voucher? validVoucher = null;
             if (!string.IsNullOrWhiteSpace(cart.VoucherCode))
             {
@@ -71,7 +68,7 @@ namespace CoffeeShop.Controllers
                     voucher,
                     voucher?.PromotionProgram,
                     customer,
-                    preVoucherPricing.SubTotalAfterProductDiscount,
+                    cart.SubTotal,
                     now);
                 if (validation.IsValid)
                 {
@@ -90,6 +87,7 @@ namespace CoffeeShop.Controllers
             cart.AutomaticDiscountAmount = pricing.OrderThresholdDiscountAmount;
             cart.VoucherDiscountAmount = pricing.VoucherDiscountAmount;
             cart.SelectedProductDiscountMode = pricing.SelectedProductDiscountMode;
+            cart.SelectedDiscountLabel = pricing.SelectedDiscountLabel;
             cart.OrderThresholdPromotionName = pricing.OrderThresholdPromotionName;
 
             for (int idx = 0; idx < cart.Items.Count && idx < pricing.Lines.Count; idx++)
@@ -98,19 +96,90 @@ namespace CoffeeShop.Controllers
                 cart.Items[idx].AppliedPromotionId = pricing.Lines[idx].PromotionId;
             }
 
-            // Gợi ý ngưỡng giảm theo hóa đơn tiếp theo từ DB
-            var nextThreshold = activePromos
-                .Where(p => p.IsCurrentlyActive(now)
-                    && string.Equals(p.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase)
-                    && p.MinOrderAmount > pricing.SubTotalAfterProductDiscount)
-                .OrderBy(p => p.MinOrderAmount)
-                .FirstOrDefault();
-
-            cart.NextAutomaticDiscountThreshold = nextThreshold?.MinOrderAmount;
-            cart.NextAutomaticDiscountAmount = nextThreshold != null
-                ? Math.Max(0m, nextThreshold.DiscountValue - pricing.OrderThresholdDiscountAmount)
-                : null;
+            cart.BestDiscountSuggestion = await FindBestDiscountSuggestionAsync(
+                cart, activePromos, customer, pricing.TotalDiscountAmount, now);
+            cart.NextAutomaticDiscountThreshold = cart.BestDiscountSuggestion?.Threshold;
+            cart.NextAutomaticDiscountAmount = cart.BestDiscountSuggestion?.DiscountAmount;
         }
+
+        private async Task<CartDiscountSuggestionViewModel?> FindBestDiscountSuggestionAsync(
+            CartViewModel cart,
+            IReadOnlyList<PromotionProgram> activePromos,
+            Customer? customer,
+            decimal currentBestDiscount,
+            DateTime now)
+        {
+            var suggestions = new List<CartDiscountSuggestionViewModel>();
+            foreach (var promotion in activePromos.Where(promotion => promotion.IsCurrentlyActive(now)))
+            {
+                var threshold = promotion.OrderMinOrderAmount
+                    ?? (promotion.DiscountType == "order_threshold" ? promotion.MinOrderAmount : 0m);
+                var discount = promotion.OrderDiscountValue
+                    ?? (promotion.DiscountType == "order_threshold" ? promotion.DiscountValue : 0m);
+                if (threshold <= cart.SubTotal || discount <= currentBestDiscount) continue;
+
+                suggestions.Add(new CartDiscountSuggestionViewModel
+                {
+                    Title = promotion.TenCTKM,
+                    Type = "order",
+                    Threshold = threshold,
+                    AmountToAdd = threshold - cart.SubTotal,
+                    DiscountAmount = Math.Min(discount, threshold)
+                });
+            }
+
+            var vouchers = await _context.Vouchers.AsNoTracking()
+                .Include(voucher => voucher.PromotionProgram)
+                .Include(voucher => voucher.CustomerAssignments)
+                .Where(voucher => voucher.TrangThai
+                    && (voucher.SoLuongToiDa <= 0 || voucher.SoLuongDaDung < voucher.SoLuongToiDa)
+                    && (!voucher.NgayBatDau.HasValue || voucher.NgayBatDau <= now)
+                    && (!voucher.NgayKetThuc.HasValue || voucher.NgayKetThuc >= now))
+                .ToListAsync();
+
+            foreach (var voucher in vouchers)
+            {
+                var threshold = Math.Max(cart.SubTotal, voucher.DonToiThieu);
+                if (threshold <= cart.SubTotal) continue;
+
+                var validation = _pricingService.ValidateVoucher(
+                    voucher, voucher.PromotionProgram, customer, threshold, now);
+                if (!validation.IsValid) continue;
+
+                var discount = PromotionPricingService.CalculateVoucherDiscount(voucher, threshold);
+                if (discount <= currentBestDiscount) continue;
+
+                suggestions.Add(new CartDiscountSuggestionViewModel
+                {
+                    Title = string.IsNullOrWhiteSpace(voucher.TenChuongTrinh)
+                        ? $"Voucher {voucher.MaCode}"
+                        : voucher.TenChuongTrinh!,
+                    Type = "voucher",
+                    Threshold = threshold,
+                    AmountToAdd = threshold - cart.SubTotal,
+                    DiscountAmount = discount,
+                    VoucherCode = voucher.MaCode
+                });
+            }
+
+            return suggestions
+                .OrderByDescending(suggestion => suggestion.DiscountAmount)
+                .ThenBy(suggestion => suggestion.AmountToAdd)
+                .FirstOrDefault();
+        }
+
+        private static object? SuggestionPayload(CartDiscountSuggestionViewModel? suggestion) =>
+            suggestion == null
+                ? null
+                : new
+                {
+                    title = suggestion.Title,
+                    type = suggestion.Type,
+                    threshold = suggestion.Threshold,
+                    amountToAdd = suggestion.AmountToAdd,
+                    discountAmount = suggestion.DiscountAmount,
+                    voucherCode = suggestion.VoucherCode
+                };
 
         public async Task<IActionResult> Index()
         {
@@ -276,6 +345,7 @@ namespace CoffeeShop.Controllers
                 automaticDiscount = cart.AutomaticDiscountAmount,
                 nextDiscountThreshold = cart.NextAutomaticDiscountThreshold,
                 nextDiscountAmount = cart.NextAutomaticDiscountAmount,
+                nextBestSuggestion = SuggestionPayload(cart.BestDiscountSuggestion),
                 voucherDiscount = cart.VoucherDiscountAmount,
                 discount = cart.DiscountAmount,
                 grandTotal = cart.GrandTotal,
@@ -335,7 +405,8 @@ namespace CoffeeShop.Controllers
                     automaticDiscount = cart.AutomaticDiscountAmount,
                     voucherDiscount = cart.VoucherDiscountAmount,
                     discount = cart.DiscountAmount,
-                    grandTotal = cart.GrandTotal
+                    grandTotal = cart.GrandTotal,
+                    nextBestSuggestion = SuggestionPayload(cart.BestDiscountSuggestion)
                 });
             }
 
@@ -383,28 +454,35 @@ namespace CoffeeShop.Controllers
                     voucherDiscount = cart.VoucherDiscountAmount,
                     discount = cart.DiscountAmount,
                     grandTotal = cart.GrandTotal,
-                    voucherCode = cart.VoucherCode
+                    voucherCode = cart.VoucherCode,
+                    nextBestSuggestion = SuggestionPayload(cart.BestDiscountSuggestion)
                 });
             }
 
             cart.VoucherCode = voucher!.MaCode;
             await RefreshDiscounts(cart);
             await _cartStore.SaveCartAsync(cart);
-            var usageTypeMsg = voucher.IsSingleUse
-                ? " (Dùng 1 lần)"
-                : $" (Còn {voucher.SoLuongToiDa - voucher.SoLuongDaDung} lượt dùng)";
+            var usageTypeMsg = cart.VoucherDiscountAmount <= 0m
+                ? string.Empty
+                : voucher.IsSingleUse
+                    ? " (Dùng 1 lần)"
+                    : $" (Còn {voucher.SoLuongToiDa - voucher.SoLuongDaDung} lượt dùng)";
+            var appliedMessage = cart.VoucherDiscountAmount > 0m
+                ? $"Đã áp dụng {voucher.MaCode}{usageTypeMsg}{(string.IsNullOrWhiteSpace(voucher.TenChuongTrinh) ? "" : $" - {voucher.TenChuongTrinh}")}."
+                : $"Mã {voucher.MaCode} hợp lệ, nhưng ưu đãi tốt hơn đang được áp dụng: {cart.SelectedDiscountLabel}.";
             return Json(new
             {
                 success = true,
                 discountAmount = cart.VoucherDiscountAmount,
                 finalTotal = cart.GrandTotal,
-                message = $"Đã áp dụng {voucher.MaCode}{usageTypeMsg}{(string.IsNullOrWhiteSpace(voucher.TenChuongTrinh) ? "" : $" - {voucher.TenChuongTrinh}")}.",
+                message = appliedMessage,
                 productDiscount = cart.ProductDiscountAmount,
                 automaticDiscount = cart.AutomaticDiscountAmount,
                 voucherDiscount = cart.VoucherDiscountAmount,
                 discount = cart.DiscountAmount,
                 grandTotal = cart.GrandTotal,
-                voucherCode = cart.VoucherCode
+                voucherCode = cart.VoucherCode,
+                nextBestSuggestion = SuggestionPayload(cart.BestDiscountSuggestion)
             });
         }
 

@@ -53,6 +53,7 @@ namespace CoffeeShop.Controllers
             cart.AutomaticDiscountAmount = pricing.OrderThresholdDiscountAmount;
             cart.VoucherDiscountAmount = pricing.VoucherDiscountAmount;
             cart.SelectedProductDiscountMode = pricing.SelectedProductDiscountMode;
+            cart.SelectedDiscountLabel = pricing.SelectedDiscountLabel;
             cart.OrderThresholdPromotionName = pricing.OrderThresholdPromotionName;
 
             for (int i = 0; i < cart.Items.Count && i < pricing.Lines.Count; i++)
@@ -103,8 +104,7 @@ namespace CoffeeShop.Controllers
                     .Include(v => v.PromotionProgram)
                     .Include(v => v.CustomerAssignments)
                     .FirstOrDefaultAsync(v => v.MaCode == code, cancellationToken);
-                var prePricing = await ApplyPricingToCartAsync(cart, customer, null, now);
-                var validation = _pricingService.ValidateVoucher(candidate, candidate?.PromotionProgram, customer, prePricing.SubTotalAfterProductDiscount, now);
+                var validation = _pricingService.ValidateVoucher(candidate, candidate?.PromotionProgram, customer, cart.SubTotal, now);
                 if (validation.IsValid) voucher = candidate;
                 else cart.VoucherCode = null;
             }
@@ -192,9 +192,6 @@ namespace CoffeeShop.Controllers
             Customer? customerForOrder = activeCustomer;
             var customerId = customerForOrder.MaKH;
 
-            // Tính bước 1-3 trước để lấy SubTotalAfterProductDiscount kiểm tra điều kiện voucher
-            var prePricing = await ApplyPricingToCartAsync(cart, customerForOrder, null, now);
-
             Voucher? voucher = null;
             if (!string.IsNullOrWhiteSpace(cart.VoucherCode))
             {
@@ -207,7 +204,7 @@ namespace CoffeeShop.Controllers
                     voucher,
                     voucher?.PromotionProgram,
                     customerForOrder,
-                    prePricing.SubTotalAfterProductDiscount,
+                    cart.SubTotal,
                     now);
                 if (!validation.IsValid)
                 {
@@ -264,7 +261,7 @@ namespace CoffeeShop.Controllers
                     }
                 }
 
-                if (voucher != null)
+                if (voucher != null && pricing.AppliedVoucherId == voucher.MaVoucher)
                 {
                     // Cập nhật used_count nguyên tử để tránh race condition khi 2 khách dùng cùng lúc
                     var currentTime = DateTime.Now;
@@ -344,8 +341,9 @@ namespace CoffeeShop.Controllers
 
                 var isPaid = model.PaymentMethod == "Transfer";
                 order.MaKH = customerId;
-                order.MaVoucher = voucher?.MaVoucher;
-                order.MaCTKM = pricing.OrderThresholdPromotionId ?? pricing.Lines.FirstOrDefault(l => l.PromotionId.HasValue)?.PromotionId;
+                order.MaVoucher = pricing.AppliedVoucherId;
+                order.MaCTKM = pricing.SelectedPromotionProgramId
+                    ?? pricing.Lines.FirstOrDefault(l => l.PromotionId.HasValue)?.PromotionId;
                 order.LoaiDonHang = "Giao hàng";
                 order.TamTinh = (int)pricing.OriginalSubTotal;
                 order.TienGiamGia = pricing.TotalDiscountAmount;

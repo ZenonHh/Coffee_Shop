@@ -34,6 +34,21 @@ IF COL_LENGTH(N'dbo.ChuongTrinhKhuyenMai', N'MaxDiscountAmount') IS NULL
     ALTER TABLE [dbo].[ChuongTrinhKhuyenMai] ADD [MaxDiscountAmount] [decimal](12, 2) NULL;
 IF COL_LENGTH(N'dbo.ChuongTrinhKhuyenMai', N'MinOrderAmount') IS NULL
     ALTER TABLE [dbo].[ChuongTrinhKhuyenMai] ADD [MinOrderAmount] [decimal](12, 2) NOT NULL CONSTRAINT [DF_ChuongTrinhKhuyenMai_MinOrderAmount] DEFAULT (0);
+IF COL_LENGTH(N'dbo.ChuongTrinhKhuyenMai', N'OrderDiscountValue') IS NULL
+    ALTER TABLE [dbo].[ChuongTrinhKhuyenMai] ADD [OrderDiscountValue] [decimal](12, 2) NULL;
+IF COL_LENGTH(N'dbo.ChuongTrinhKhuyenMai', N'OrderMinOrderAmount') IS NULL
+    ALTER TABLE [dbo].[ChuongTrinhKhuyenMai] ADD [OrderMinOrderAmount] [decimal](12, 2) NULL;
+
+EXEC(N'
+    UPDATE [dbo].[ChuongTrinhKhuyenMai]
+    SET [OrderDiscountValue] = [DiscountValue],
+        [OrderMinOrderAmount] = [MinOrderAmount],
+        [DiscountType] = N''percent'',
+        [DiscountValue] = 0,
+        [MinOrderAmount] = 0
+    WHERE [DiscountType] = N''order_threshold''
+      AND [OrderDiscountValue] IS NULL;
+');
 GO
 
 -- 2. Mở rộng bảng Voucher

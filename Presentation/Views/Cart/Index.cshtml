@@ -113,18 +113,15 @@
                             <span>Giảm theo đơn hàng <small class="text-muted">(tự động)</small></span>
                             <span id="automaticDiscountText" class="text-success">-@Model.AutomaticDiscountAmount.ToString("N0") đ</span>
                         </p>
-                        <div id="automaticDiscountSuggestion" class="cart-discount-suggestion @((Model.NextAutomaticDiscountThreshold.HasValue && Model.NextAutomaticDiscountAmount.HasValue) || Model.AutomaticDiscountAmount > 0 ? string.Empty : "d-none")" role="status" aria-live="polite">
-                            <span id="automaticDiscountSuggestionLabel" class="cart-discount-suggestion-label">Gợi ý ưu đãi</span>
+                        <div id="automaticDiscountSuggestion" class="cart-discount-suggestion @(Model.BestDiscountSuggestion != null ? string.Empty : "d-none")" role="status" aria-live="polite">
+                            <span id="automaticDiscountSuggestionLabel" class="cart-discount-suggestion-label">Gợi ý ưu đãi có lợi nhất</span>
                             <span id="automaticDiscountSuggestionText">
-                                @if (Model.NextAutomaticDiscountThreshold.HasValue && Model.NextAutomaticDiscountAmount.HasValue)
+                                @if (Model.BestDiscountSuggestion != null)
                                 {
-                                    @:Thêm @((Model.NextAutomaticDiscountThreshold.Value - (Model.SubTotal - Model.ProductDiscountAmount)).ToString("N0")) đ để được giảm thêm @Model.NextAutomaticDiscountAmount.Value.ToString("N0") đ cho đơn từ @Model.NextAutomaticDiscountThreshold.Value.ToString("N0") đ.
-                                }
-                                else if (Model.AutomaticDiscountAmount > 0)
-                                {
-                                    @:Bạn đã đạt mức ưu đãi đơn hàng cao nhất.
+                                    @:Mua thêm @Model.BestDiscountSuggestion.AmountToAdd.ToString("N0") đ để dùng @(Model.BestDiscountSuggestion.Type == "voucher" ? $"mã {Model.BestDiscountSuggestion.VoucherCode}" : Model.BestDiscountSuggestion.Title) và được giảm @Model.BestDiscountSuggestion.DiscountAmount.ToString("N0") đ cho đơn từ @Model.BestDiscountSuggestion.Threshold.ToString("N0") đ.
                                 }
                             </span>
+                            <button type="button" id="suggestedVoucherButton" class="btn btn-sm btn-outline-warning mt-2" style="display:none;" onclick="selectSuggestedVoucher()">Chọn mã gợi ý</button>
                         </div>
                         <p class="d-flex justify-content-between text-white"><span>Voucher <span id="voucherCodeLabel">@(!string.IsNullOrWhiteSpace(Model.VoucherCode) ? "(" + Model.VoucherCode + ")" : "")</span></span><span id="voucherDiscountText" class="text-success">-@Model.VoucherDiscountAmount.ToString("N0") đ</span></p>
                         <p class="d-flex justify-content-between text-white font-weight-bold"><span>Tổng giảm giá</span><span id="discountText" class="text-success">-@Model.DiscountAmount.ToString("N0") đ</span></p>
@@ -139,6 +136,11 @@
                         </p>
                         <p class="text-center mt-4">
                             <a asp-controller="Checkout" asp-action="Index" class="btn btn-primary py-3 px-4 w-100">Tiến hành thanh toán</a>
+                        </p>
+                        <p class="text-center mb-0">
+                            <a asp-controller="Shop" asp-action="Index" class="btn btn-outline-light py-2 px-4 w-100">
+                                <i class="icon-arrow-left mr-2" aria-hidden="true"></i>Tiếp tục mua hàng
+                            </a>
                         </p>
                     </div>
                 </div>
@@ -186,10 +188,7 @@
                     $('#productDiscountText').text('-' + (res.productDiscount || 0).toLocaleString('vi-VN') + ' đ');
                     $('#automaticDiscountText').text('-' + (res.automaticDiscount || 0).toLocaleString('vi-VN') + ' đ');
                     updateAutomaticDiscountSuggestion(
-                        res.subTotal - (res.productDiscount || 0),
-                        res.nextDiscountThreshold,
-                        res.nextDiscountAmount,
-                        res.automaticDiscount || 0);
+                        res.nextBestSuggestion);
                     $('#voucherDiscountText').text('-' + (res.voucherDiscount || 0).toLocaleString('vi-VN') + ' đ');
                     updateVoucherCodeLabel(res.voucherCode);
                     $('#discountText').text('-' + (res.discount || 0).toLocaleString('vi-VN') + ' đ');
@@ -202,15 +201,33 @@
         });
     }
 
-    function updateAutomaticDiscountSuggestion(subTotal, nextThreshold, nextDiscount, automaticDiscount) {
-        var hasNextDiscount = nextThreshold && nextDiscount;
-        var hasReachedDiscount = automaticDiscount > 0;
-        var message = hasNextDiscount
-            ? 'Thêm ' + (nextThreshold - subTotal).toLocaleString('vi-VN') + ' đ để được giảm thêm ' + nextDiscount.toLocaleString('vi-VN') + ' đ cho đơn từ ' + nextThreshold.toLocaleString('vi-VN') + ' đ.'
-            : 'Bạn đã đạt mức ưu đãi cao nhất cho đơn hàng.';
-        $('#automaticDiscountSuggestion').toggleClass('d-none', !hasNextDiscount && !hasReachedDiscount);
-        $('#automaticDiscountSuggestionLabel').text(hasNextDiscount ? 'Gợi ý ưu đãi' : 'Ưu đãi đơn hàng');
+    function updateAutomaticDiscountSuggestion(suggestion) {
+        var $suggestion = $('#automaticDiscountSuggestion');
+        if (!suggestion || !suggestion.title) {
+            $suggestion.addClass('d-none');
+            $('#suggestedVoucherButton').hide().removeData('code');
+            return;
+        }
+        var offerName = suggestion.type === 'voucher'
+            ? 'mã ' + suggestion.voucherCode
+            : suggestion.title;
+        var message = 'Mua thêm ' + suggestion.amountToAdd.toLocaleString('vi-VN') +
+            ' đ để dùng ' + offerName + ' và được giảm ' +
+            suggestion.discountAmount.toLocaleString('vi-VN') + ' đ cho đơn từ ' +
+            suggestion.threshold.toLocaleString('vi-VN') + ' đ.';
+        $suggestion.removeClass('d-none');
+        $('#automaticDiscountSuggestionLabel').text('Gợi ý ưu đãi có lợi nhất');
         $('#automaticDiscountSuggestionText').text(message);
+        if (suggestion.type === 'voucher' && suggestion.voucherCode) {
+            $('#suggestedVoucherButton').show().data('code', suggestion.voucherCode);
+        } else {
+            $('#suggestedVoucherButton').hide().removeData('code');
+        }
+    }
+
+    function selectSuggestedVoucher() {
+        var code = $('#suggestedVoucherButton').data('code');
+        if (code) $('#voucherCodeInput').val(code);
     }
 
     function updateVoucherCodeLabel(code) {
@@ -237,6 +254,7 @@
                     updateVoucherCodeLabel(res.voucherCode);
                     $('#discountText').text('-' + (res.discount || 0).toLocaleString('vi-VN') + ' đ');
                     $('#grandTotalText').text((res.grandTotal || 0).toLocaleString('vi-VN') + ' đ');
+                    updateAutomaticDiscountSuggestion(res.nextBestSuggestion);
                 } else if (res.grandTotal !== undefined) {
                     $('#productDiscountText').text('-' + (res.productDiscount || 0).toLocaleString('vi-VN') + ' đ');
                     $('#automaticDiscountText').text('-' + (res.automaticDiscount || 0).toLocaleString('vi-VN') + ' đ');
@@ -244,6 +262,7 @@
                     updateVoucherCodeLabel(res.voucherCode);
                     $('#discountText').text('-' + (res.discount || 0).toLocaleString('vi-VN') + ' đ');
                     $('#grandTotalText').text(res.grandTotal.toLocaleString('vi-VN') + ' đ');
+                    updateAutomaticDiscountSuggestion(res.nextBestSuggestion);
                 }
             }
         });

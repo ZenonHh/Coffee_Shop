@@ -39,7 +39,9 @@ public class VouchersController : Controller
 
         if (!string.IsNullOrWhiteSpace(programStatus))
             programsQuery = programsQuery.Where(p => p.Status == programStatus);
-        if (!string.IsNullOrWhiteSpace(programType))
+        if (programType == "order_threshold")
+            programsQuery = programsQuery.Where(p => p.OrderDiscountValue.HasValue || p.DiscountType == "order_threshold");
+        else if (programType is "percent" or "fixed")
             programsQuery = programsQuery.Where(p => p.DiscountType == programType);
 
         ViewBag.ProgramStatusFilter = programStatus;
@@ -246,7 +248,21 @@ public class VouchersController : Controller
         string status,
         DateTime? ngayBatDau,
         DateTime? ngayKetThuc,
-        List<int>? selectedProductIds)
+        List<int>? selectedProductIds,
+        string? configScope = null,
+        bool configureAllTypes = false,
+        decimal? fixedDiscountValue = null,
+        List<int>? selectedFixedProductIds = null,
+        decimal? orderDiscountValue = null,
+        decimal? orderMinOrderAmount = null,
+        string? programVoucherCode = null,
+        string? programVoucherName = null,
+        int? programVoucherDiscountType = null,
+        decimal? programVoucherDiscountValue = null,
+        decimal? programVoucherMinOrderAmount = null,
+        decimal? programVoucherMaxDiscountAmount = null,
+        string? programVoucherUsageType = null,
+        int? programVoucherMaxUses = null)
     {
         if (string.IsNullOrWhiteSpace(tenCTKM))
         {
@@ -254,8 +270,55 @@ public class VouchersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        discountType = discountType is "percent" or "fixed" or "order_threshold" ? discountType : "percent";
-        if (discountType == "order_threshold" && minOrderAmount <= 0)
+        configureAllTypes = configureAllTypes && maCTKM == 0;
+        var fixedProductIds = (selectedFixedProductIds ?? new List<int>()).Distinct().ToHashSet();
+        var configuredFixedValue = Math.Max(0m, fixedDiscountValue ?? 0m);
+        var configuredOrderValue = Math.Max(0m, orderDiscountValue ?? 0m);
+        var configuredOrderMinimum = Math.Max(0m, orderMinOrderAmount ?? 0m);
+        var normalizedVoucherCode = programVoucherCode?.Trim().ToUpperInvariant();
+        var hasVoucherConfiguration = !string.IsNullOrWhiteSpace(normalizedVoucherCode)
+            || !string.IsNullOrWhiteSpace(programVoucherName)
+            || programVoucherDiscountValue.GetValueOrDefault() > 0m
+            || programVoucherMinOrderAmount.GetValueOrDefault() > 0m
+            || programVoucherMaxDiscountAmount.GetValueOrDefault() > 0m;
+        var configuredVoucherType = programVoucherDiscountType is >= 1 and <= 3 ? programVoucherDiscountType.Value : 1;
+        var configuredVoucherValue = Math.Max(0m, programVoucherDiscountValue ?? 0m);
+        var configuredVoucherMinOrder = Math.Max(0m, programVoucherMinOrderAmount ?? 0m);
+        var configuredVoucherMaxDiscount = programVoucherMaxDiscountAmount > 0m ? programVoucherMaxDiscountAmount : null;
+
+        if (configureAllTypes)
+        {
+            if (hasVoucherConfiguration
+                && (string.IsNullOrWhiteSpace(normalizedVoucherCode)
+                    || string.IsNullOrWhiteSpace(programVoucherName)
+                    || configuredVoucherValue <= 0m
+                    || (configuredVoucherType == 1 && configuredVoucherValue > 100m)
+                    || (configuredVoucherType == 3 && configuredVoucherMinOrder <= 0m)
+                    || (programVoucherMaxUses.HasValue && programVoucherMaxUses.Value < 1)))
+            {
+                TempData["Error"] = "Cấu hình voucher cần có mã, tên, giá trị giảm hợp lệ và đơn tối thiểu lớn hơn 0 nếu là voucher giảm theo hóa đơn.";
+                return RedirectToAction(nameof(Index));
+            }
+            if (hasVoucherConfiguration && await _context.Vouchers.AnyAsync(v => v.MaCode == normalizedVoucherCode))
+            {
+                TempData["Error"] = $"Mã voucher {normalizedVoucherCode} đã tồn tại.";
+                return RedirectToAction(nameof(Index));
+            }
+            if ((fixedProductIds.Count > 0) != (configuredFixedValue > 0m))
+            {
+                TempData["Error"] = "Cấu hình giảm tiền cần có sản phẩm áp dụng và số tiền giảm lớn hơn 0.";
+                return RedirectToAction(nameof(Index));
+            }
+            if ((configuredOrderValue > 0m) != (configuredOrderMinimum > 0m))
+            {
+                TempData["Error"] = "Cấu hình giảm hóa đơn cần có cả số tiền giảm và đơn tối thiểu lớn hơn 0.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        var isOrderConfig = configScope == "order" || discountType == "order_threshold";
+        discountType = discountType is "percent" or "fixed" ? discountType : "percent";
+        if (!configureAllTypes && isOrderConfig && minOrderAmount <= 0)
         {
             TempData["Error"] = "Với loại Giảm theo hóa đơn, đơn tối thiểu phải lớn hơn 0 đ.";
             return RedirectToAction(nameof(Index));
@@ -275,19 +338,96 @@ public class VouchersController : Controller
         }
 
         program.TenCTKM = tenCTKM.Trim();
-        program.DiscountType = discountType;
-        program.DiscountValue = Math.Max(0m, discountValue);
-        program.MaxDiscountAmount = discountType == "percent" ? maxDiscountAmount : null;
-        program.MinOrderAmount = discountType == "order_threshold" ? Math.Max(0m, minOrderAmount) : 0m;
         program.Status = status;
         program.TrangThai = status == "active";
         program.NgayBatDau = ngayBatDau;
         program.NgayKetThuc = ngayKetThuc;
 
+        if (configureAllTypes)
+        {
+            program.DiscountType = "fixed";
+            program.DiscountValue = configuredFixedValue;
+            program.MaxDiscountAmount = null;
+            program.MinOrderAmount = 0m;
+            program.OrderDiscountValue = configuredOrderValue > 0m ? configuredOrderValue : null;
+            program.OrderMinOrderAmount = configuredOrderValue > 0m ? configuredOrderMinimum : null;
+        }
+        else if (isOrderConfig)
+        {
+            program.OrderDiscountValue = Math.Max(0m, discountValue);
+            program.OrderMinOrderAmount = Math.Max(0m, minOrderAmount);
+        }
+        else
+        {
+            program.DiscountType = discountType;
+            program.DiscountValue = Math.Max(0m, discountValue);
+            program.MaxDiscountAmount = discountType == "percent" ? maxDiscountAmount : null;
+        }
+
         await _context.SaveChangesAsync();
 
-        // Cập nhật danh sách sản phẩm gắn với chương trình (nếu là percent hoặc fixed)
-        if (discountType is "percent" or "fixed")
+        if (configureAllTypes)
+        {
+            var existingLinks = await _context.PromotionProducts
+                .Where(pp => pp.MaCTKM == program.MaCTKM && (pp.LoaiGiamGia == 1 || pp.LoaiGiamGia == 2))
+                .ToListAsync();
+            var desiredLinks = new[] { (Type: 2, Value: configuredFixedValue, ProductIds: fixedProductIds) };
+            var maxSortOrder = await _context.PromotionProducts.MaxAsync(pp => (int?)pp.SortOrder) ?? 0;
+            foreach (var (type, value, productIds) in desiredLinks)
+            {
+                var matchingLinks = existingLinks.Where(pp => pp.LoaiGiamGia == type).ToList();
+                var toRemove = matchingLinks.Where(pp => !productIds.Contains(pp.MaSP)).ToList();
+                if (toRemove.Count > 0) _context.PromotionProducts.RemoveRange(toRemove);
+
+                foreach (var productId in productIds)
+                {
+                    var existing = matchingLinks.FirstOrDefault(pp => pp.MaSP == productId);
+                    if (existing != null)
+                    {
+                        existing.GiaTriGiam = value;
+                        existing.TrangThai = program.TrangThai;
+                    }
+                    else
+                    {
+                        maxSortOrder++;
+                        _context.PromotionProducts.Add(new PromotionProduct
+                        {
+                            MaCTKM = program.MaCTKM,
+                            MaSP = productId,
+                            LoaiGiamGia = type,
+                            GiaTriGiam = value,
+                            ShowOnStorefront = true,
+                            SortOrder = maxSortOrder,
+                            TrangThai = program.TrangThai
+                        });
+                    }
+                }
+            }
+            if (hasVoucherConfiguration)
+            {
+                program.Vouchers.Add(new Voucher
+                {
+                    MaCode = normalizedVoucherCode!,
+                    TenChuongTrinh = programVoucherName!.Trim(),
+                    MaCTKM = program.MaCTKM,
+                    LoaiGiamGia = configuredVoucherType,
+                    PhanLoaiGiam = configuredVoucherType == 1 ? "PERCENT" : "AMOUNT",
+                    GiaTriGiam = configuredVoucherValue,
+                    DonToiThieu = configuredVoucherMinOrder,
+                    GiamToiDa = configuredVoucherMaxDiscount,
+                    NgayBatDau = ngayBatDau,
+                    NgayKetThuc = ngayKetThuc,
+                    UsageType = programVoucherUsageType == "single" ? "single" : "multi",
+                    SoLuongToiDa = programVoucherUsageType == "single"
+                        ? 1
+                        : Math.Max(2, programVoucherMaxUses ?? 100),
+                    TrangThai = program.TrangThai,
+                    AudienceType = "all"
+                });
+            }
+            await _context.SaveChangesAsync();
+        }
+        else if (!isOrderConfig)
         {
             var targetIds = (selectedProductIds ?? new List<int>()).Distinct().ToHashSet();
             var existingLinks = await _context.PromotionProducts.Where(pp => pp.MaCTKM == program.MaCTKM).ToListAsync();
@@ -323,7 +463,11 @@ public class VouchersController : Controller
             await _context.SaveChangesAsync();
         }
 
-        TempData["Success"] = $"Đã lưu chương trình \"{program.TenCTKM}\" ({program.DiscountType}).";
+        TempData["Success"] = configureAllTypes
+            ? $"Đã tạo chương trình \"{program.TenCTKM}\" với các cấu hình giảm giá đã chọn."
+            : isOrderConfig
+            ? $"Đã lưu cấu hình giảm theo hóa đơn cho chương trình \"{program.TenCTKM}\"."
+            : $"Đã lưu cấu hình giảm theo sản phẩm cho chương trình \"{program.TenCTKM}\".";
         return RedirectToAction(nameof(Index));
     }
 
@@ -589,8 +733,8 @@ public class VouchersController : Controller
                 HinhAnh = pp.Product != null ? pp.Product.HinhAnh : null,
                 TenCTKM = pp.PromotionProgram != null ? pp.PromotionProgram.TenCTKM : null,
                 MaCode = pp.Voucher != null ? pp.Voucher.MaCode : null,
-                LoaiGiamGia = pp.PromotionProgram != null ? (pp.PromotionProgram.DiscountType == "fixed" ? 2 : 1) : pp.LoaiGiamGia,
-                GiaTriGiam = pp.PromotionProgram != null && pp.PromotionProgram.DiscountValue > 0 ? pp.PromotionProgram.DiscountValue : pp.GiaTriGiam,
+                LoaiGiamGia = pp.LoaiGiamGia,
+                GiaTriGiam = pp.GiaTriGiam > 0 ? pp.GiaTriGiam : (pp.PromotionProgram != null ? pp.PromotionProgram.DiscountValue : 0m),
                 GiaGoc = pp.Product != null
                     ? (pp.Product.Variants.Where(v => v.TrangThai).OrderBy(v => v.MaBienThe).Select(v => (decimal?)v.GiaBan).FirstOrDefault() ?? 0m)
                     : 0m,

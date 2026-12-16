@@ -8,9 +8,31 @@ namespace CoffeeShop.Business.ViewModels
         public List<Voucher> MyVouchers { get; set; } = new();
         public List<Voucher> ActiveVouchers { get; set; } = new();
         public List<Voucher> UpcomingVouchers { get; set; } = new();
+        public List<PromotionOfferViewModel> ActivePromotionOffers { get; set; } = new();
         public List<OrderDiscountRule> OrderDiscountRules { get; set; } = new();
         public List<MemberTierBenefit> MemberTiers { get; set; } = new();
         public List<PointRedeemReward> RedeemRewards { get; set; } = new();
+    }
+
+    public class PromotionOfferViewModel
+    {
+        public string ProgramName { get; set; } = string.Empty;
+        public string DateRange { get; set; } = string.Empty;
+        public decimal? OrderMinimum { get; set; }
+        public decimal? OrderDiscount { get; set; }
+        public List<string> VoucherCodes { get; set; } = new();
+        public List<PromotionOfferProductViewModel> Products { get; set; } = new();
+    }
+
+    public class PromotionOfferProductViewModel
+    {
+        public int ProductId { get; set; }
+        public string ProductName { get; set; } = string.Empty;
+        public string? Image { get; set; }
+        public decimal OriginalPrice { get; set; }
+        public decimal DiscountedPrice { get; set; }
+        public string DiscountLabel { get; set; } = string.Empty;
+        public decimal DiscountAmount { get; set; }
     }
 
     public class OrderDiscountRule
