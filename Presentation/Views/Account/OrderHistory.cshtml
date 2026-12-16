@@ -1,6 +1,16 @@
 @model List<CoffeeShop.Business.ViewModels.ProfileOrderViewModel>
 @{
     ViewData["Title"] = "Lịch sử đơn hàng - Katinat Coffee";
+    Func<string?, string> productImageUrl = image =>
+    {
+        if (string.IsNullOrWhiteSpace(image))
+            return Url.Content("~/images/menu-1.jpg");
+        if (image.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || image.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || image.StartsWith("/", StringComparison.Ordinal))
+            return image;
+        return Url.Content("~/picture/" + image);
+    };
 }
 
 <section class="ftco-section">
@@ -146,14 +156,10 @@
                         {
                             <div class="order-detail-item">
                                 <div class="order-detail-thumb">
-                                    @if (!string.IsNullOrWhiteSpace(detail.HinhAnh))
-                                    {
-                                        <img src="@detail.HinhAnh" alt="@detail.TenSP" />
-                                    }
-                                    else
-                                    {
-                                        <i class="fas fa-mug-hot"></i>
-                                    }
+                                    <img src="@productImageUrl(detail.HinhAnh)"
+                                         alt="@detail.TenSP"
+                                         loading="lazy"
+                                         onerror="this.onerror=null;this.src='@Url.Content("~/images/menu-1.jpg")';" />
                                 </div>
                                 <div class="order-detail-item-info">
                                     <strong>@detail.TenSP</strong>
