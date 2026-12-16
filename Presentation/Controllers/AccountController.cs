@@ -282,6 +282,106 @@ namespace CoffeeShop.Controllers
         [HttpPost]
         [Authorize(Roles = "Customer")]
         [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CancelOrder(int id, string? reason, CancellationToken cancellationToken)
+        {
+            var customer = await FindCurrentCustomerAsync(tracking: true, cancellationToken);
+            if (customer == null)
+                return RedirectToAction(nameof(Logout));
+
+            var order = await _context.Orders
+                .Include(item => item.StatusHistory)
+                .FirstOrDefaultAsync(item => item.MaHD == id && item.MaKH == customer.MaKH, cancellationToken);
+            if (order == null)
+                return RedirectToAction(nameof(OrderHistory));
+
+            if (order.TrangThai != OrderStatuses.WaitingForConfirmation)
+            {
+                TempData["ErrorMessage"] = "Chỉ có thể hủy đơn khi đang chờ xác nhận.";
+                return RedirectToAction(nameof(OrderHistory));
+            }
+
+            order.TrangThai = OrderStatuses.Cancelled;
+            order.LyDoHuy = string.IsNullOrWhiteSpace(reason) ? "Khách hàng hủy đơn" : reason.Trim();
+            order.NgayCapNhat = DateTime.Now;
+            _context.OrderStatusHistories.Add(new OrderStatusHistory
+            {
+                MaHD = order.MaHD,
+                TrangThai = OrderStatuses.Cancelled,
+                ThoiGian = DateTime.Now,
+                NguoiXuLy = customer.HoTen
+            });
+            await _context.SaveChangesAsync(cancellationToken);
+            TempData["SuccessMessage"] = "Đơn hàng đã được hủy.";
+            return RedirectToAction(nameof(OrderHistory));
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "Customer")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Reorder(int id, CancellationToken cancellationToken)
+        {
+            var customer = await FindCurrentCustomerAsync(tracking: false, cancellationToken);
+            if (customer == null)
+                return RedirectToAction(nameof(Logout));
+
+            var order = await _context.Orders.AsNoTracking()
+                .Include(item => item.OrderDetails)
+                    .ThenInclude(detail => detail.Toppings)
+                .Include(item => item.OrderDetails)
+                    .ThenInclude(detail => detail.Product)
+                .Include(item => item.OrderDetails)
+                    .ThenInclude(detail => detail.Variant)
+                .FirstOrDefaultAsync(item =>
+                    item.MaHD == id
+                    && item.MaKH == customer.MaKH
+                    && (item.TrangThai == OrderStatuses.Completed || item.TrangThai == OrderStatuses.Cancelled),
+                    cancellationToken);
+            if (order == null)
+                return RedirectToAction(nameof(OrderHistory));
+
+            var cart = await _cartStore.GetCartAsync();
+            foreach (var detail in order.OrderDetails)
+            {
+                if (detail.Product == null || !detail.Product.TrangThai || detail.Product.SoLuongTon <= 0)
+                    continue;
+                if (detail.Variant == null || !detail.Variant.TrangThai)
+                    continue;
+
+                var toppingIds = detail.Toppings.Select(topping => topping.MaSP).Distinct().ToList();
+                var toppingNames = await _context.Products.AsNoTracking()
+                    .Where(product => toppingIds.Contains(product.MaSP))
+                    .Select(product => product.TenSP)
+                    .ToListAsync(cancellationToken);
+                var toppingPrice = detail.Toppings.Sum(topping => topping.GiaBan);
+                var newItem = new CartItemViewModel
+                {
+                    ProductId = detail.MaSP,
+                    ProductName = detail.Product.TenSP,
+                    ProductImage = detail.Product.HinhAnh,
+                    VariantId = detail.MaBienThe,
+                    Size = detail.Variant.KichCo,
+                    BasePrice = detail.Variant.GiaBan,
+                    Quantity = detail.SoLuong,
+                    SelectedToppingIds = toppingIds,
+                    SelectedToppingNames = toppingNames,
+                    ToppingPrice = toppingPrice
+                };
+
+                var existing = cart.Items.FirstOrDefault(item => item.ItemKey == newItem.ItemKey);
+                if (existing == null)
+                    cart.Items.Add(newItem);
+                else
+                    existing.Quantity += newItem.Quantity;
+            }
+
+            await _cartStore.SaveCartAsync(cart);
+            TempData["SuccessMessage"] = "Đã thêm các món có thể đặt lại vào giỏ hàng.";
+            return RedirectToAction("Index", "Cart");
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "Customer")]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateProfile(
             [Bind(Prefix = "EditProfile")] ProfileEditViewModel editProfile,
             CancellationToken cancellationToken)
@@ -473,26 +573,59 @@ namespace CoffeeShop.Controllers
             };
         }
 
-        private Task<List<ProfileOrderViewModel>> BuildOrderHistoryAsync(
+        private async Task<List<ProfileOrderViewModel>> BuildOrderHistoryAsync(
             int customerId, CancellationToken cancellationToken)
         {
-            return _context.Orders.AsNoTracking()
+            var orders = await _context.Orders.AsNoTracking()
                 .Where(order => order.MaKH == customerId)
                 .OrderByDescending(order => order.NgayTao)
-                .Select(order => new ProfileOrderViewModel
+                .Include(order => order.StatusHistory)
+                .Include(order => order.OrderDetails)
+                    .ThenInclude(detail => detail.Product)
+                .Include(order => order.OrderDetails)
+                    .ThenInclude(detail => detail.Variant)
+                .Include(order => order.OrderDetails)
+                    .ThenInclude(detail => detail.Toppings)
+                    .ThenInclude(topping => topping.ToppingProduct)
+                .ToListAsync(cancellationToken);
+
+            return orders.Select(order => new ProfileOrderViewModel
                 {
                     MaHD = order.MaHD,
                     NgayTao = order.NgayTao,
                     TongTien = order.TongTien,
+                    TamTinh = order.TamTinh,
+                    PhiGiao = order.PhiGiao,
+                    TienGiamGia = order.TienGiamGia,
                     TrangThai = order.TrangThai,
                     LyDoHuy = order.LyDoHuy,
+                    HoTenNguoiNhan = order.HoTenNguoiNhan,
+                    SdtNguoiNhan = order.SdtNguoiNhan,
+                    DiaChiGiao = order.DiaChiGiao,
+                    GhiChu = order.GhiChu,
+                    PhuongThucThanhToan = order.PhuongThucThanhToan,
+                    StatusHistory = order.StatusHistory
+                        .OrderBy(history => history.ThoiGian)
+                        .Select(history => new ProfileOrderStatusViewModel
+                        {
+                            TrangThai = history.TrangThai,
+                            ThoiGian = history.ThoiGian
+                        }).ToList(),
                     OrderDetails = order.OrderDetails.Select(detail => new ProfileOrderLineViewModel
                     {
+                        MaSP = detail.MaSP,
+                        MaBienThe = detail.MaBienThe,
                         TenSP = detail.Product!.TenSP,
-                        SoLuong = detail.SoLuong
+                        HinhAnh = detail.Product.HinhAnh,
+                        KichCo = detail.Variant != null ? detail.Variant.KichCo : string.Empty,
+                        SoLuong = detail.SoLuong,
+                        DonGia = detail.FinalPrice > 0 ? detail.FinalPrice : detail.GiaBan,
+                        ThanhTien = detail.ThanhTien,
+                        Toppings = detail.Toppings
+                            .Select(topping => topping.ToppingProduct!.TenSP)
+                            .ToList()
                     }).ToList()
-                })
-                .ToListAsync(cancellationToken);
+                }).ToList();
         }
 
         public async Task<IActionResult> Logout()
