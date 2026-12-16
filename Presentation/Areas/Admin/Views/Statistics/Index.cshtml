@@ -219,6 +219,21 @@
         align-items: start;
     }
 
+    .statistics-workspace #finance-staff .statistics-staff-report-grid {
+        grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.9fr);
+    }
+
+    .statistics-workspace #finance-staff .statistics-staff-report-grid > .stat-redesign-col-left,
+    .statistics-workspace #finance-staff .statistics-staff-report-grid > .stat-redesign-col-right {
+        grid-column: auto;
+    }
+
+    @@media (max-width: 900px) {
+        .statistics-workspace #finance-staff .statistics-staff-report-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
     @@media (min-width: 1280px) {
         .stat-redesign-grid {
             grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1298,7 +1313,7 @@ else
             </div>
         </div>
         <p class="statistics-live-error" id="staffStatisticsError" role="alert" hidden></p>
-        <div class="dashboard-product-report-grid stat-redesign-grid mt-4">
+        <div class="dashboard-product-report-grid stat-redesign-grid statistics-staff-report-grid mt-4">
             <div class="stat-redesign-col-left">
                 <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
                     <h6 class="stat-redesign-table-head mb-0 font-weight-bold text-dark">Thống kê theo nhân viên</h6>
@@ -1354,13 +1369,13 @@ else
             </div>
             <div class="stat-redesign-col-right">
                 <div class="statistics-analysis-eyebrow stat-redesign-eyebrow">SO SÁNH &amp; BIỂU ĐỒ TRỰC QUAN</div>
-                <h6 class="font-weight-bold mb-0">So sánh doanh thu nhân viên</h6>
-                <div class="statistics-analysis-caption">Đơn Hoàn thành đã gán nhân viên</div>
+                <h6 class="font-weight-bold mb-0">Top nhân viên theo doanh thu</h6>
+                <div class="statistics-analysis-caption">Tối đa 8 nhân viên · Đơn hoàn thành đã gán</div>
                 <div class="dashboard-product-sales-chart stat-redesign-chart-card">
-                    <canvas id="staffStatisticsChart" aria-label="Biểu đồ doanh thu theo nhân viên"></canvas>
+                    <canvas id="staffStatisticsChart" aria-label="Biểu đồ cột doanh thu theo nhân viên"></canvas>
                     <p id="staffChartEmpty" class="muted-cell text-center mt-4" style="display:none;">Chưa có doanh thu nhân viên trong kỳ đã chọn.</p>
                 </div>
-                <div class="text-center small text-muted mt-2" id="staffChartPeriodCaption">Doanh thu nhân viên · @invoicePeriodSummary</div>
+                <div class="text-center small text-muted mt-2" id="staffChartPeriodCaption">Top 8 nhân viên · @invoicePeriodSummary</div>
             </div>
         </div>
     </section>
@@ -1436,7 +1451,7 @@ else
     var invoiceBucketHeading = Model.InvoicePeriodType switch
     {
         "month" => "Số hóa đơn theo tuần",
-        "quarter" => Model.InvoiceQuarter == 0 ? "Số hóa đơn theo tháng trong năm" : "Số hóa đơn theo tháng trong quý",
+        "quarter" => Model.InvoiceQuarter == 0 ? "Số hóa đơn theo quý" : $"Số hóa đơn trong Quý {Model.InvoiceQuarter}",
         "year" => "Số hóa đơn theo tháng",
         _ => "Số hóa đơn theo tháng"
     };
@@ -2251,6 +2266,7 @@ else
     <script>
         var statisticsDashboard = document.querySelector('.statistics-dashboard-sections');
         var liveStatisticsCharts = { staff: null, invoice: null };
+        var liveStaffChartItems = [];
         var liveInvoiceChartRevenueValues = [];
 
         (function () {
@@ -2317,6 +2333,14 @@ else
                 var selectedStaffYear = staffYears.length === 1 ? staffYears[0] : @Model.FinanceYear;
                 var chartStaff = staffData.filter(function (item) {
                     return item.Name !== 'Chưa gán' && (item.RevenueByYear[selectedStaffYear] || 0) > 0;
+                }).sort(function (left, right) {
+                    return Number(right.RevenueByYear[selectedStaffYear] || 0) - Number(left.RevenueByYear[selectedStaffYear] || 0);
+                }).slice(0, 8);
+                liveStaffChartItems = chartStaff.map(function (item) {
+                    return {
+                        name: item.Name,
+                        invoiceCount: item.OrderCountByYear[selectedStaffYear] || 0
+                    };
                 });
                 if (staffCanvas) {
                     liveStatisticsCharts.staff = new Chart(staffCanvas, {
@@ -2324,28 +2348,47 @@ else
                         data: {
                             labels: chartStaff.map(function (item) { return item.Name; }),
                             datasets: [{
-                                label: selectedStaffYear === 0 ? 'Khoảng ngày' : String(selectedStaffYear),
+                                label: 'Doanh thu',
                                 data: chartStaff.map(function (item) { return item.RevenueByYear[selectedStaffYear] || 0; }),
-                                backgroundColor: chartStaff.map(function (_, idx) { return productChartPalette[idx % productChartPalette.length]; }),
-                                borderRadius: 6,
-                                maxBarThickness: 32
+                                backgroundColor: chartStaff.map(function (_, idx) {
+                                    return ['#5b3e29', '#8a6245', '#a77b54', '#c49b63', '#d8b27f', '#6f4e37', '#9b7860', '#bf9a76'][idx % 8];
+                                }),
+                                borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
+                                maxBarThickness: 36,
+                                categoryPercentage: 0.72,
+                                barPercentage: 0.78
                             }]
                         },
                         options: {
-                            indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-                            layout: { padding: { top: 8, right: 16, bottom: 8 } },
+                            responsive: true, maintainAspectRatio: false,
+                            layout: { padding: { top: 8, right: 8, bottom: 8 } },
                             scales: {
-                                x: { beginAtZero: true, grid: { color: line }, ticks: { callback: moneyTicks } },
-                                y: { grid: { display: false }, ticks: { callback: function (value) {
-                                    var label = this.getLabelForValue(value);
-                                    return label.length > 22 ? label.slice(0, 20) + '…' : label;
-                                } } }
+                                x: { grid: { display: false }, ticks: {
+                                    maxRotation: 45,
+                                    minRotation: 0,
+                                    callback: function (value) {
+                                        var label = this.getLabelForValue(value);
+                                        return label.length > 12 ? label.slice(0, 11) + '…' : label;
+                                    }
+                                } },
+                                y: { beginAtZero: true, grid: { color: line }, ticks: { callback: moneyTicks } }
                             },
                             plugins: {
                                 legend: { display: false },
-                                tooltip: { callbacks: { label: function (context) {
-                                    return Number(context.parsed.x).toLocaleString('vi-VN') + ' ₫';
-                                } } }
+                                tooltip: { callbacks: {
+                                    title: function (items) {
+                                        return items.length && liveStaffChartItems[items[0].dataIndex]
+                                            ? liveStaffChartItems[items[0].dataIndex].name
+                                            : '';
+                                    },
+                                    label: function (context) {
+                                        return 'Doanh thu: ' + Number(context.parsed.y || 0).toLocaleString('vi-VN') + ' ₫';
+                                    },
+                                    afterLabel: function (context) {
+                                        var item = liveStaffChartItems[context.dataIndex];
+                                        return item ? item.invoiceCount.toLocaleString('vi-VN') + ' hóa đơn' : '';
+                                    }
+                                } }
                             }
                         }
                     });
@@ -2980,19 +3023,24 @@ else
             document.getElementById('staffUnassignedNoteRevenue').textContent = formatStatisticsMoney(unassignedRevenue);
             document.getElementById('staffUnassignedNotePercentage').textContent = unassignedPercentage.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
             document.getElementById('staffRangeCaption').textContent = 'Đơn Hoàn thành trong ' + data.periodLabel + '; doanh thu chưa gán được tách riêng bên dưới.';
-            document.getElementById('staffChartPeriodCaption').textContent = 'Doanh thu nhân viên · ' + data.periodLabel;
+            document.getElementById('staffChartPeriodCaption').textContent = 'Top 8 nhân viên · ' + data.periodLabel;
             setPeriodLabel('staffStatisticsPeriodLabel', data.periodLabel);
 
-            var chartItems = assignedItems;
+            var chartItems = assignedItems.slice().sort(function (left, right) {
+                return Number(right.tongTien || 0) - Number(left.tongTien || 0);
+            }).slice(0, 8);
+            liveStaffChartItems = chartItems.map(function (item) {
+                return { name: item.tenNV, invoiceCount: Number(item.soHoaDon || 0) };
+            });
             var staffChartEmpty = document.getElementById('staffChartEmpty');
             if (staffChartEmpty) staffChartEmpty.style.display = chartItems.length ? 'none' : '';
             if (liveStatisticsCharts.staff) {
                 liveStatisticsCharts.staff.data.labels = chartItems.map(function (item) { return item.tenNV; });
                 liveStatisticsCharts.staff.data.datasets[0].data = chartItems.map(function (item) { return Number(item.tongTien || 0); });
                 liveStatisticsCharts.staff.data.datasets[0].backgroundColor = chartItems.map(function (_, index) {
-                    return ['#1aa5d2', '#ff9700', '#12b887', '#8756e8', '#f04462'][index % 5];
+                    return ['#5b3e29', '#8a6245', '#a77b54', '#c49b63', '#d8b27f', '#6f4e37', '#9b7860', '#bf9a76'][index % 8];
                 });
-                liveStatisticsCharts.staff.data.datasets[0].label = data.periodLabel;
+                liveStatisticsCharts.staff.data.datasets[0].label = 'Doanh thu';
                 liveStatisticsCharts.staff.update();
             }
         }
@@ -3115,7 +3163,9 @@ else
                     : statisticsLiveState.invoice.period === 'custom'
                         ? 'Số hóa đơn trong khoảng ngày'
                         : statisticsLiveState.invoice.period === 'quarter'
-                            ? (statisticsLiveState.invoice.quarter === '0' ? 'Số hóa đơn theo tháng trong năm' : 'Số hóa đơn theo tháng trong quý')
+                        ? (statisticsLiveState.invoice.quarter === '0'
+                            ? 'Số hóa đơn theo quý'
+                            : 'Số hóa đơn trong Quý ' + statisticsLiveState.invoice.quarter)
                             : 'Số hóa đơn theo tháng';
             }
             renderInvoiceStatusSummary(items);

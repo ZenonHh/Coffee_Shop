@@ -520,13 +520,15 @@ public class StatisticsController : Controller
         }
         else if (period == "quarter")
         {
-            var monthsInRange = quarter == 0 ? 12 : 3;
-            for (var monthIndex = 0; monthIndex < monthsInRange; monthIndex++)
+            var normalizedQuarter = quarter ?? 0;
+            var quartersInRange = normalizedQuarter == 0
+                ? Enumerable.Range(1, 4)
+                : new[] { normalizedQuarter };
+            foreach (var quarterBucket in quartersInRange)
             {
-                var bucketDate = rangeStart.AddMonths(monthIndex);
                 bucketDefinitions.Add((
-                    $"{bucketDate.Year}-{bucketDate.Month:00}",
-                    $"Tháng {bucketDate.Month}"));
+                    $"quarter-{quarterBucket}",
+                    $"Quý {quarterBucket}"));
             }
         }
         else if (period == "year")
@@ -561,7 +563,9 @@ public class StatisticsController : Controller
                 var week = itemDay <= 7 ? 1 : itemDay <= 14 ? 2 : itemDay <= 21 ? 3 : 4;
                 return $"week-{week}";
             }
-            if (period is "quarter" or "year" || !useDailyBuckets)
+            if (period == "quarter")
+                return $"quarter-{((itemMonth - 1) / 3) + 1}";
+            if (period == "year" || !useDailyBuckets)
                 return $"{itemYear}-{itemMonth:00}";
             return $"{itemYear}-{itemMonth:00}-{itemDay:00}";
         }
@@ -1253,8 +1257,8 @@ public class StatisticsController : Controller
         }
         else if (model.InvoicePeriodType == "quarter")
         {
-            var monthlyTotals = await rangeOrdersQuery
-                .GroupBy(order => order.NgayTao.Month)
+            var quarterlyTotals = await rangeOrdersQuery
+                .GroupBy(order => ((order.NgayTao.Month - 1) / 3) + 1)
                 .Select(group => new
                 {
                     Period = group.Key,
@@ -1262,15 +1266,16 @@ public class StatisticsController : Controller
                     Revenue = group.Sum(order => order.TongTien)
                 })
                 .ToListAsync();
-            var firstMonth = model.InvoiceQuarter == 0 ? 1 : ((model.InvoiceQuarter - 1) * 3) + 1;
-            var monthCount = model.InvoiceQuarter == 0 ? 12 : 3;
-            model.InvoicePeriodBuckets = Enumerable.Range(firstMonth, monthCount)
-                .Select(month =>
+            var selectedQuarters = model.InvoiceQuarter == 0
+                ? Enumerable.Range(1, 4)
+                : new[] { model.InvoiceQuarter };
+            model.InvoicePeriodBuckets = selectedQuarters
+                .Select(quarter =>
                 {
-                    var totals = monthlyTotals.FirstOrDefault(item => item.Period == month);
+                    var totals = quarterlyTotals.FirstOrDefault(item => item.Period == quarter);
                     return new InvoicePeriodBucketViewModel
                     {
-                        Label = $"Tháng {month}",
+                        Label = $"Quý {quarter}",
                         InvoiceCount = totals?.InvoiceCount ?? 0,
                         Revenue = totals?.Revenue ?? 0m
                     };
