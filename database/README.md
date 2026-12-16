@@ -26,6 +26,12 @@ Cách chạy:
    sqlcmd -S "localhost" -E -C -i "database\CoffeeShopDBNEW.sql"
    ```
 
+Để bổ sung dữ liệu mẫu cho báo cáo thu/chi và doanh thu theo sản phẩm năm 2026,
+chạy [`seed_statistics_2026.sql`](seed_statistics_2026.sql) trong SSMS trên đúng
+cơ sở dữ liệu ứng dụng đang dùng. Script thêm hóa đơn hoàn thành và phiếu nhập
+đã duyệt đến ngày hiện tại, dùng sản phẩm/nhân viên/nhà cung cấp có sẵn và không
+thêm trùng nếu chạy lại.
+
 ## 3. Tài Khoản Quản Trị Mẫu
 - **Admin**: `admin` / Mật khẩu: `123456` (Vai trò: Quản trị viên)
 - **Khách hàng**: `user01` / Mật khẩu: `123456`
@@ -44,6 +50,11 @@ nó giữ nguyên dữ liệu và đồng bộ tên một số bảng với mapp
 Với database cũ chưa có cột voucher gắn với khách hàng, chạy
 [`ScopeRedeemedVouchersToCustomers.sql`](ScopeRedeemedVouchersToCustomers.sql).
 Script này phải chạy trên đúng database mà API đang kết nối; ứng dụng không tự áp dụng migration khi khởi động. Nếu API báo `Invalid column name 'MaKH'`, chạy script trên bằng SSMS hoặc `sqlcmd`, sau đó khởi động lại API.
+
+Nếu đặt hàng thất bại do khóa ngoại cũ trên `HoaDon.MaCTKM`, chạy
+[`migrations/20261216_fix_order_promotion_fk.sql`](migrations/20261216_fix_order_promotion_fk.sql)
+trên database đang dùng. Script gỡ liên kết không tương thích tới bảng khuyến mãi
+cũ và giữ khóa ngoại tới `ChuongTrinhKhuyenMai`.
 
 Để hỗ trợ voucher áp dụng cho tất cả khách, theo hạng thẻ hoặc cho khách được
 chọn, đồng thời ghi nhận trạng thái đã dùng theo từng khách, chạy

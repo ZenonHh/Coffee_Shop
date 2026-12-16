@@ -17,15 +17,18 @@ namespace CoffeeShop.Controllers
         private readonly CoffeeShopDbContext _context;
         private readonly PersistentCartStore _cartStore;
         private readonly PromotionPricingService _pricingService;
+        private readonly ILogger<CheckoutController> _logger;
 
         public CheckoutController(
             CoffeeShopDbContext context,
             PersistentCartStore cartStore,
-            PromotionPricingService pricingService)
+            PromotionPricingService pricingService,
+            ILogger<CheckoutController> logger)
         {
             _context = context;
             _cartStore = cartStore;
             _pricingService = pricingService;
+            _logger = logger;
         }
 
         private async Task<PricingCalculationResult> ApplyPricingToCartAsync(CartViewModel cart, Customer? customer, Voucher? voucher, DateTime now)
@@ -388,7 +391,7 @@ namespace CoffeeShop.Controllers
                     };
                 }).ToList();
                 _context.OrderDetails.AddRange(orderDetails);
-                await _context.SaveChangesAsync();
+                await _context.SaveChangesAsync(cancellationToken);
 
                 foreach (var (item, orderDetail) in cart.Items.Zip(orderDetails))
                 {
@@ -444,8 +447,9 @@ namespace CoffeeShop.Controllers
                 await _context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                _logger.LogError(exception, "Failed to place checkout order for customer {CustomerId}.", customerId);
                 await transaction.RollbackAsync(cancellationToken);
                 ModelState.AddModelError(string.Empty, "Có lỗi xảy ra trong quá trình xử lý đơn hàng. Vui lòng thử lại hoặc liên hệ hỗ trợ.");
                 model.Cart = cart;

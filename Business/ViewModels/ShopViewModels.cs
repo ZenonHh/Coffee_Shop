@@ -193,7 +193,6 @@ namespace CoffeeShop.Business.ViewModels
 
         public string? SelectedProductDiscountMode { get; set; }
         public string? OrderThresholdPromotionName { get; set; }
-        public bool ShowVoucherInput { get; set; } = true;
 
         public decimal DiscountAmount => ProductDiscountAmount + AutomaticDiscountAmount + VoucherDiscountAmount;
         public string? VoucherCode { get; set; }

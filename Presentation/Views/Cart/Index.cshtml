@@ -90,19 +90,16 @@
                 </div>
                 <div class="col-lg-4 cart-wrap ftco-animate">
                     <div class="cart-total cart-summary mb-3 p-4 bg-dark border border-secondary rounded">
-                        @if (Model.ShowVoucherInput)
-                        {
-                            <div class="cart-voucher">
-                                <h4 class="text-white mb-3">Mã giảm giá (Voucher)</h4>
-                                <div class="input-group">
-                                    <input type="text" id="voucherCodeInput" value="@Model.VoucherCode" class="form-control" placeholder="Nhập mã voucher...">
-                                    <div class="input-group-append">
-                                        <button class="btn btn-primary" type="button" onclick="applyVoucher()">Áp dụng</button>
-                                    </div>
+                        <div class="cart-voucher">
+                            <h4 class="text-white mb-3">Mã giảm giá (Voucher)</h4>
+                            <div class="input-group">
+                                <input type="text" id="voucherCodeInput" value="@Model.VoucherCode" class="form-control" placeholder="Nhập mã voucher...">
+                                <div class="input-group-append">
+                                    <button class="btn btn-primary" type="button" onclick="applyVoucher()">Áp dụng</button>
                                 </div>
-                                <div id="voucherMsg" class="mt-2 small text-warning"></div>
                             </div>
-                        }
+                            <div id="voucherMsg" class="mt-2 small text-warning"></div>
+                        </div>
                         <h4 class="text-white mb-3">Tổng thanh toán giỏ hàng</h4>
                         <p class="d-flex justify-content-between text-white">
                             <span>Tạm tính</span>
