@@ -434,14 +434,14 @@ button {
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 100;
   display: flex;
   height: 67px;
   align-items: center;
   justify-content: space-between;
   padding: 0 38px;
   border-bottom: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.95);
+  background: #ffffff;
   backdrop-filter: blur(12px);
 }
 .breadcrumb {
@@ -4082,6 +4082,19 @@ body {
 .admin-table--customers td:nth-child(7) { width: 12%; }
 .admin-table--customers th:nth-child(8),
 .admin-table--customers td:nth-child(8) { width: 14%; }
+
+.admin-table--customers th:nth-child(3),
+.admin-table--customers td:nth-child(3),
+.admin-table--customers th:nth-child(5),
+.admin-table--customers td:nth-child(5) {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-table--customers th:nth-child(4),
+.admin-table--customers td:nth-child(4) {
+  text-align: center !important;
+}
 
 .admin-table--customers .customer-row {
   cursor: pointer;
