@@ -111,11 +111,11 @@
         gap: 28px;
     }
     .dashboard-product-report-table-wrap {
-        overflow-x: visible;
+        overflow-x: auto;
     }
     .dashboard-product-report-table {
         width: 100%;
-        min-width: 0;
+        min-width: 640px;
         table-layout: fixed;
         margin-bottom: 0;
     }
@@ -134,13 +134,22 @@
         font-size: 12px;
     }
     .dashboard-product-report-table th:first-child {
-        width: 35%;
+        width: 30%;
     }
     .dashboard-product-report-table th:nth-child(n + 2):nth-child(-n + 5) {
-        width: 11.5%;
+        width: 12.5%;
     }
     .dashboard-product-report-table th:last-child {
-        width: 19%;
+        width: 20%;
+    }
+    .dashboard-product-report-table th:not(:first-child),
+    .dashboard-product-report-table td:not(:first-child) {
+        white-space: nowrap;
+    }
+    .dashboard-product-report-table td:not(:first-child) {
+        padding-right: 5px;
+        padding-left: 5px;
+        font-size: 11px;
     }
     .dashboard-product-report-table .dashboard-product-name {
         display: inline-block;

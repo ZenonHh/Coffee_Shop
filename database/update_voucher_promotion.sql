@@ -93,6 +93,21 @@ GO
 -- 4. Bảng HoaDon & ChiTietHoaDon (snapshot)
 IF COL_LENGTH(N'dbo.HoaDon', N'MaCTKM') IS NULL
     ALTER TABLE [dbo].[HoaDon] ADD [MaCTKM] [int] NULL;
+
+DECLARE @LegacyPromotionForeignKey sysname;
+SELECT TOP (1) @LegacyPromotionForeignKey = fk.name
+FROM sys.foreign_keys AS fk
+INNER JOIN sys.foreign_key_columns AS fkc ON fkc.constraint_object_id = fk.object_id
+WHERE fk.parent_object_id = OBJECT_ID(N'[dbo].[HoaDon]')
+  AND COL_NAME(fkc.parent_object_id, fkc.parent_column_id) = N'MaCTKM'
+  AND OBJECT_NAME(fkc.referenced_object_id) IN (N'chitietkm', N'ChiTietKM');
+IF @LegacyPromotionForeignKey IS NOT NULL
+BEGIN
+    DECLARE @DropLegacyPromotionForeignKeySql nvarchar(500) =
+        N'ALTER TABLE [dbo].[HoaDon] DROP CONSTRAINT ' + QUOTENAME(@LegacyPromotionForeignKey);
+    EXEC sys.sp_executesql @DropLegacyPromotionForeignKeySql;
+END;
+
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = N'FK_HoaDon_ChuongTrinhKhuyenMai')
     ALTER TABLE [dbo].[HoaDon] WITH CHECK ADD CONSTRAINT [FK_HoaDon_ChuongTrinhKhuyenMai] FOREIGN KEY([MaCTKM]) REFERENCES [dbo].[ChuongTrinhKhuyenMai]([MaCTKM]);
 GO

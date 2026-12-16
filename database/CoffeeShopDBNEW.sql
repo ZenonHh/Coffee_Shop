@@ -1126,11 +1126,6 @@ REFERENCES [dbo].[calam] ([MaCaLam])
 GO
 ALTER TABLE [dbo].[hoadon] CHECK CONSTRAINT [fk_hoadon_calam]
 GO
-ALTER TABLE [dbo].[hoadon]  WITH CHECK ADD  CONSTRAINT [fk_hoadon_ctkm] FOREIGN KEY([MaCTKM])
-REFERENCES [dbo].[chitietkm] ([MaCTKM])
-GO
-ALTER TABLE [dbo].[hoadon] CHECK CONSTRAINT [fk_hoadon_ctkm]
-GO
 ALTER TABLE [dbo].[hoadon]  WITH CHECK ADD  CONSTRAINT [fk_hoadon_khachhang] FOREIGN KEY([MaKH])
 REFERENCES [dbo].[khachhang] ([MaKH])
 GO

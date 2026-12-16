@@ -40,19 +40,6 @@ namespace CoffeeShop.Controllers
         {
             var now = DateTime.Now;
             var customer = await FindCurrentCustomerAsync();
-            var customerId = customer?.MaKH;
-            var customerTier = customer?.HangTV;
-
-            // Ô nhập mã chỉ hiển thị khi có voucher đổi điểm hoặc voucher admin cấp đang khả dụng
-            cart.ShowVoucherInput = await _context.Vouchers.AsNoTracking().AnyAsync(v =>
-                v.TrangThai
-                && v.SoLuongDaDung < v.SoLuongToiDa
-                && (!v.NgayKetThuc.HasValue || v.NgayKetThuc >= now)
-                && (!customerId.HasValue || !v.CustomerAssignments.Any(target => target.MaKH == customerId.Value && target.IsUsed))
-                && (v.IsRedeemableByPoints || v.AudienceType == "all"
-                    || (customerId.HasValue && (v.MaKH == customerId.Value
-                        || v.AudienceType == "tier" && v.AudienceTier == customerTier
-                        || v.AudienceType == "selected" && v.CustomerAssignments.Any(target => target.MaKH == customerId.Value && !target.IsUsed)))));
 
             var activePromos = await _context.PromotionPrograms.AsNoTracking()
                 .Where(p => p.TrangThai && p.Status == "active")

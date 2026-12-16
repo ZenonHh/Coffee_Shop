@@ -375,7 +375,6 @@ ALTER TABLE dbo.[ctkm_theo_sp] ADD CONSTRAINT [fk_ctkm_sp_ctkm] FOREIGN KEY ([Ma
 ALTER TABLE dbo.[ctkm_theo_sp] ADD CONSTRAINT [fk_ctkm_sp_sanpham] FOREIGN KEY ([MaSP]) REFERENCES dbo.[sanpham] ([MaSP]);
 ALTER TABLE dbo.[giohang] ADD CONSTRAINT [fk_giohang_khachhang] FOREIGN KEY ([MaKH]) REFERENCES dbo.[khachhang] ([MaKH]);
 ALTER TABLE dbo.[hoadon] ADD CONSTRAINT [fk_hoadon_calam] FOREIGN KEY ([MaCaLam]) REFERENCES dbo.[calam] ([MaCaLam]);
-ALTER TABLE dbo.[hoadon] ADD CONSTRAINT [fk_hoadon_ctkm] FOREIGN KEY ([MaCTKM]) REFERENCES dbo.[chitietkm] ([MaCTKM]);
 ALTER TABLE dbo.[hoadon] ADD CONSTRAINT [fk_hoadon_khachhang] FOREIGN KEY ([MaKH]) REFERENCES dbo.[khachhang] ([MaKH]);
 ALTER TABLE dbo.[hoadon] ADD CONSTRAINT [fk_hoadon_nhanvien] FOREIGN KEY ([MaNV]) REFERENCES dbo.[nhanvien] ([MaNV]);
 ALTER TABLE dbo.[lichsudiem] ADD CONSTRAINT [fk_lsd_hoadon] FOREIGN KEY ([MaHD]) REFERENCES dbo.[hoadon] ([MaHD]);
