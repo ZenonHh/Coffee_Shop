@@ -25,43 +25,20 @@
                                 <th>Món đã đặt</th>
                                 <th>Tổng tiền</th>
                                 <th>Trạng thái</th>
+                                <th class="text-center">Chi tiết</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var order in Model)
                             {
                                 var code = $"#HD{order.MaHD:D4}";
+                                var statusClass = order.TrangThai == "Hoàn thành" ? "order-status-completed"
+                                    : order.TrangThai == "Chờ xác nhận" ? "order-status-pending"
+                                    : order.TrangThai == "Đã hủy" ? "order-status-cancelled"
+                                    : order.TrangThai == "Đã xác nhận" || order.TrangThai == "Đang giao" ? "order-status-confirmed"
+                                    : "order-status-default";
                                 <tr>
-                                    <td>
-                                        <div class="order-hover-container">
-                                            <a asp-controller="Checkout" asp-action="Success" asp-route-id="@order.MaHD" class="font-weight-bold text-primary" style="text-decoration: underline;">
-                                                @code
-                                            </a>
-                                            <div class="order-hover-card">
-                                                <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom" style="border-color: rgba(255,255,255,0.15) !important;">
-                                                    <strong style="color: #c49b63; font-size: 13px;">Đơn hàng @code</strong>
-                                                    <span class="badge badge-primary">@order.TrangThai</span>
-                                                </div>
-                                                <div class="mb-1 text-muted small">Thời gian: @order.NgayTao.ToString("dd/MM/yyyy HH:mm")</div>
-                                                <div class="p-2 rounded mb-2" style="background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.08); font-size: 11.5px;">
-                                                    <div class="text-muted mb-1 font-weight-bold">Món đã đặt:</div>
-                                                    @foreach (var detail in order.OrderDetails)
-                                                    {
-                                                        <div class="text-truncate">• @detail.TenSP x @detail.SoLuong</div>
-                                                    }
-                                                </div>
-                                                <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="border-color: rgba(255,255,255,0.1) !important;">
-                                                    <div>
-                                                        <span class="text-muted small">Tổng:</span>
-                                                        <strong style="color: #ffc107; font-size: 13px;">@order.TongTien.ToString("N0") đ</strong>
-                                                    </div>
-                                                    <a asp-controller="Checkout" asp-action="Success" asp-route-id="@order.MaHD" class="btn btn-sm btn-primary py-1 px-2" style="font-size: 11px;">
-                                                        Xem chi tiết &rarr;
-                                                    </a>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </td>
+                                    <td><button type="button" class="btn btn-link p-0 font-weight-bold text-primary order-detail-button" data-toggle="modal" data-target="#orderDetailModal-@order.MaHD">@code</button></td>
                                     <td>@order.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
                                     <td class="text-left small">
                                         @foreach (var detail in order.OrderDetails)
@@ -70,16 +47,9 @@
                                         }
                                     </td>
                                     <td class="text-warning font-weight-bold">@order.TongTien.ToString("N0") đ</td>
-                                    <td>
-                                        <span class="badge @(order.TrangThai == "Đã hủy" ? "badge-danger" : "badge-info")">@order.TrangThai</span>
-                                        @if (order.TrangThai == "Đã hủy" && !string.IsNullOrWhiteSpace(order.LyDoHuy))
-                                        {
-                                            <div class="small text-danger mt-1">@order.LyDoHuy</div>
-                                        }
-                                        else if (order.TrangThai != "Đã hủy")
-                                        {
-                                            <div class="small text-muted mt-1">@order.TrackerText</div>
-                                        }
+                                    <td><span class="badge @statusClass">@order.TrangThai</span></td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-primary order-detail-button" data-toggle="modal" data-target="#orderDetailModal-@order.MaHD">Chi tiết</button>
                                     </td>
                                 </tr>
                             }
@@ -97,3 +67,140 @@
         </div>
     </div>
 </section>
+
+@foreach (var order in Model)
+{
+    var code = $"#HD{order.MaHD:D4}";
+    var statusClass = order.TrangThai == "Hoàn thành" ? "order-status-completed"
+        : order.TrangThai == "Chờ xác nhận" ? "order-status-pending"
+        : order.TrangThai == "Đã hủy" ? "order-status-cancelled"
+        : order.TrangThai == "Đã xác nhận" || order.TrangThai == "Đang giao" ? "order-status-confirmed"
+        : "order-status-default";
+    var steps = new[] { "Chờ xác nhận", "Đã xác nhận", "Đang giao", "Hoàn thành" };
+    var currentStep = Array.IndexOf(steps, order.TrangThai);
+    if (currentStep < 0) currentStep = order.TrangThai == "Hoàn tất" ? 3 : 0;
+
+    <div class="modal fade order-detail-modal" id="orderDetailModal-@order.MaHD" tabindex="-1" role="dialog" aria-labelledby="orderDetailTitle-@order.MaHD" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
+            <div class="modal-content order-detail-content">
+                <div class="modal-header order-detail-header">
+                    <div>
+                        <button type="button" class="btn btn-link order-back-button p-0" data-dismiss="modal"><i class="fas fa-arrow-left mr-1"></i> Quay lại lịch sử</button>
+                        <h4 class="mb-1" id="orderDetailTitle-@order.MaHD">@code</h4>
+                        <div class="small text-muted">Đặt lúc @order.NgayTao.ToString("dd/MM/yyyy HH:mm")</div>
+                    </div>
+                    <div class="text-right">
+                        <span class="badge @statusClass">@order.TrangThai</span>
+                        <button type="button" class="close order-detail-close ml-3" data-dismiss="modal" aria-label="Đóng"><span aria-hidden="true">&times;</span></button>
+                    </div>
+                </div>
+                <div class="modal-body">
+                    @if (order.TrangThai == "Đã hủy")
+                    {
+                        <div class="order-cancelled-box">
+                            <strong><i class="fas fa-ban mr-2"></i>Đơn hàng đã hủy</strong>
+                            <div class="mt-1">Lý do: @(string.IsNullOrWhiteSpace(order.LyDoHuy) ? "Không có lý do hủy" : order.LyDoHuy)</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="order-progress" aria-label="Tiến trình đơn hàng">
+                            @for (var i = 0; i < steps.Length; i++)
+                            {
+                                var stepHistory = order.StatusHistory.FirstOrDefault(history => history.TrangThai == steps[i]);
+                                var stepClass = i < currentStep ? "is-complete" : i == currentStep ? "is-current" : "is-upcoming";
+                                <div class="order-progress-step @stepClass">
+                                    <div class="order-progress-dot">@(i < currentStep ? "✓" : (i + 1).ToString())</div>
+                                    <strong>@steps[i]</strong>
+                                    @if (stepHistory != null)
+                                    {
+                                        <small>@stepHistory.ThoiGian.ToString("dd/MM HH:mm")</small>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <section class="order-detail-card h-100">
+                                <h6><i class="fas fa-truck mr-2"></i>Thông tin giao nhận</h6>
+                                <p><span>Người nhận</span><strong>@order.HoTenNguoiNhan</strong></p>
+                                <p><span>Số điện thoại</span><strong>@order.SdtNguoiNhan</strong></p>
+                                <p><span>Địa chỉ</span><strong>@(string.IsNullOrWhiteSpace(order.DiaChiGiao) ? "Nhận tại cửa hàng" : order.DiaChiGiao)</strong></p>
+                                <p class="mb-0"><span>Ghi chú</span><strong>@(string.IsNullOrWhiteSpace(order.GhiChu) ? "Không có ghi chú" : order.GhiChu)</strong></p>
+                            </section>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <section class="order-detail-card h-100">
+                                <h6><i class="fas fa-wallet mr-2"></i>Thanh toán</h6>
+                                <p><span>Hình thức</span><strong>@order.PhuongThucThanhToan</strong></p>
+                                <p class="mb-0"><span>Trạng thái thanh toán</span><strong>@order.TrangThaiThanhToan</strong></p>
+                            </section>
+                        </div>
+                    </div>
+
+                    <section class="order-detail-card mb-3">
+                        <h6><i class="fas fa-coffee mr-2"></i>Món đã đặt</h6>
+                        @foreach (var detail in order.OrderDetails)
+                        {
+                            <div class="order-detail-item">
+                                <div class="order-detail-thumb">
+                                    @if (!string.IsNullOrWhiteSpace(detail.HinhAnh))
+                                    {
+                                        <img src="@detail.HinhAnh" alt="@detail.TenSP" />
+                                    }
+                                    else
+                                    {
+                                        <i class="fas fa-mug-hot"></i>
+                                    }
+                                </div>
+                                <div class="order-detail-item-info">
+                                    <strong>@detail.TenSP</strong>
+                                    @if (!string.IsNullOrWhiteSpace(detail.KichCo) || detail.Toppings.Count > 0)
+                                    {
+                                        <div class="text-muted small">
+                                            @if (!string.IsNullOrWhiteSpace(detail.KichCo)) { <span>Size @detail.KichCo</span> }
+                                            @if (detail.Toppings.Count > 0) { <span>@(string.IsNullOrWhiteSpace(detail.KichCo) ? "" : " · ")@string.Join(", ", detail.Toppings)</span> }
+                                        </div>
+                                    }
+                                    <div class="small text-warning">@detail.DonGia.ToString("N0") đ × @detail.SoLuong</div>
+                                </div>
+                                <strong class="order-detail-line-total">@detail.ThanhTien.ToString("N0") đ</strong>
+                            </div>
+                        }
+                    </section>
+
+                    <section class="order-detail-card order-detail-summary">
+                        <p><span>Tạm tính</span><strong>@order.TamTinh.ToString("N0") đ</strong></p>
+                        <p><span>Phí giao hàng</span><strong>@order.PhiGiao.ToString("N0") đ</strong></p>
+                        @if (order.TienGiamGia > 0)
+                        {
+                            <p><span>Giảm giá</span><strong>-@order.TienGiamGia.ToString("N0") đ</strong></p>
+                        }
+                        <p class="order-detail-grand-total"><span>Tổng thanh toán</span><strong>@order.TongTien.ToString("N0") đ</strong></p>
+                    </section>
+                </div>
+                <div class="modal-footer order-detail-footer">
+                    @if (order.TrangThai == "Chờ xác nhận")
+                    {
+                        <form asp-action="CancelOrder" asp-controller="Account" method="post" class="mr-auto" onsubmit="return confirm('Bạn có chắc muốn hủy đơn hàng @code không?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@order.MaHD" />
+                            <button type="submit" class="btn btn-outline-danger"><i class="fas fa-times mr-1"></i>Hủy đơn</button>
+                        </form>
+                    }
+                    @if (order.TrangThai == "Hoàn thành" || order.TrangThai == "Hoàn tất" || order.TrangThai == "Đã hủy")
+                    {
+                        <form asp-action="Reorder" asp-controller="Account" method="post" class="ml-auto">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@order.MaHD" />
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-redo mr-1"></i>Đặt lại đơn này</button>
+                        </form>
+                    }
+                    <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}

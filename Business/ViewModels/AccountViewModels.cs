@@ -112,9 +112,25 @@ namespace CoffeeShop.Business.ViewModels
         public int MaHD { get; set; }
         public DateTime NgayTao { get; set; }
         public decimal TongTien { get; set; }
+        public int TamTinh { get; set; }
+        public int PhiGiao { get; set; }
+        public decimal TienGiamGia { get; set; }
         public string TrangThai { get; set; } = string.Empty;
         public string? LyDoHuy { get; set; }
+        public string HoTenNguoiNhan { get; set; } = string.Empty;
+        public string SdtNguoiNhan { get; set; } = string.Empty;
+        public string? DiaChiGiao { get; set; }
+        public string? GhiChu { get; set; }
+        public string PhuongThucThanhToan { get; set; } = "COD";
+        public List<ProfileOrderStatusViewModel> StatusHistory { get; set; } = new();
         public List<ProfileOrderLineViewModel> OrderDetails { get; set; } = new();
+
+        public string TrangThaiThanhToan =>
+            TrangThai == "Hoàn thành"
+                ? "Đã thanh toán"
+                : PhuongThucThanhToan.Contains("Chuyển khoản", StringComparison.OrdinalIgnoreCase)
+                    ? "Chờ xác nhận thanh toán"
+                    : "Chưa thanh toán";
 
         public string TrackerText => TrangThai switch
         {
@@ -127,8 +143,21 @@ namespace CoffeeShop.Business.ViewModels
 
     public class ProfileOrderLineViewModel
     {
+        public int MaSP { get; set; }
+        public int MaBienThe { get; set; }
         public string TenSP { get; set; } = string.Empty;
+        public string? HinhAnh { get; set; }
+        public string KichCo { get; set; } = string.Empty;
         public int SoLuong { get; set; }
+        public decimal DonGia { get; set; }
+        public decimal ThanhTien { get; set; }
+        public List<string> Toppings { get; set; } = new();
+    }
+
+    public class ProfileOrderStatusViewModel
+    {
+        public string TrangThai { get; set; } = string.Empty;
+        public DateTime ThoiGian { get; set; }
     }
 
     public class ProfilePointHistoryViewModel
