@@ -1294,24 +1294,7 @@ else
             <span class="stat-redesign-unit statistics-live-period-label" id="staffStatisticsPeriodLabel"><i class="fas fa-calendar-alt" aria-hidden="true"></i> <span>@invoicePeriodSummary</span></span>
         </div>
     </header>
-    @{
-    var assignedStaffRevenue = Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").Sum(staff => staff.Total);
-    }
     <section id="finance-staff" class="panel table-panel mb-4 statistics-product-panel statistics-live-content" data-statistics-section="staff">
-        @{
-            var assignedStaffOrderCount = Model.StaffRevenue.Where(staff => staff.Name != "Chưa gán").Sum(staff => staff.TotalOrders);
-        }
-        <div class="row mb-3 statistics-summary-cards">
-            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">DOANH THU ĐÃ GÁN NHÂN VIÊN</div><div class="stat-value" id="staffAssignedRevenue">@displayNumber(assignedStaffRevenue, true)</div><div class="stat-foot">Đơn hoàn thành · <span id="staffAssignedOrders">@assignedStaffOrderCount</span> đơn</div></section></div>
-            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">NHÂN VIÊN DOANH THU CAO NHẤT</div><div class="stat-value statistics-stat-name" id="staffTopName">@Model.TopStaffName</div><div class="stat-foot" id="staffTopRevenue">@displayNumber(Model.TopStaffRevenue, true)</div></section></div>
-            <div class="col-md-4 mb-3"><section class="stat-card h-100"><div class="stat-top">CHƯA GÁN NHÂN VIÊN</div><div class="stat-value" id="staffUnassignedRevenue">@displayNumber(Model.UnassignedStaffRevenue, true)</div><div class="stat-foot"><span id="staffUnassignedPercentage">@Model.UnassignedStaffRevenuePercentage.ToString("N1")</span>% doanh thu nhân viên</div></section></div>
-        </div>
-        <div class="panel-heading table-heading">
-            <div>
-                <h2><i class="fas fa-user-tie mr-2"></i>Doanh thu theo nhân viên</h2>
-                <p id="staffRangeCaption">Đơn Hoàn thành trong @invoicePeriodSummary; doanh thu chưa gán được tách riêng bên dưới.</p>
-            </div>
-        </div>
         <p class="statistics-live-error" id="staffStatisticsError" role="alert" hidden></p>
         <div class="dashboard-product-report-grid stat-redesign-grid statistics-staff-report-grid mt-4">
             <div class="stat-redesign-col-left">
@@ -1364,7 +1347,6 @@ else
                 </div>
                 <div class="statistics-unassigned-note">
                     <strong>Chưa gán nhân viên:</strong> <span id="staffUnassignedNoteRevenue">@displayNumber(Model.UnassignedStaffRevenue, true)</span>
-                    (<span id="staffUnassignedNotePercentage">@Model.UnassignedStaffRevenuePercentage.ToString("N1")</span>% doanh thu nhân viên trong kỳ).
                 </div>
             </div>
             <div class="stat-redesign-col-right">
@@ -2074,7 +2056,7 @@ else
                                 </tr>
                             </tfoot>
                         </table>
-                        <div class="small text-muted mt-2">Chưa gán nhân viên: @displayNumber(Model.UnassignedStaffRevenue, true) (@Model.UnassignedStaffRevenuePercentage.ToString("N1")%).</div>
+                        <div class="small text-muted mt-2">Chưa gán nhân viên: @displayNumber(Model.UnassignedStaffRevenue, true)</div>
                     </div>
                 }
 
@@ -2977,7 +2959,6 @@ else
             var assignedItems = items.filter(function (item) { return item.maNV != null; });
             var totalRevenue = Number(data.totalRevenue || 0);
             var unassignedRevenue = Number(data.unassignedRevenue || 0);
-            var topStaff = assignedItems[0];
 
             tbody.replaceChildren();
             if (items.length === 0) {
@@ -3012,17 +2993,7 @@ else
             document.getElementById('staffTotalOrders').textContent = formatStatisticsNumber(data.totalOrders);
             document.getElementById('staffTotalItems').textContent = formatStatisticsNumber(data.totalItems);
             document.getElementById('staffTotalRevenue').textContent = formatStatisticsMoney(totalRevenue);
-            document.getElementById('staffAssignedRevenue').textContent = formatStatisticsMoney(totalRevenue);
-            document.getElementById('staffAssignedOrders').textContent = formatStatisticsNumber(data.totalOrders);
-            document.getElementById('staffTopName').textContent = topStaff ? topStaff.tenNV : '—';
-            document.getElementById('staffTopRevenue').textContent = formatStatisticsMoney(topStaff ? topStaff.tongTien : 0);
-            var totalStaffRevenue = totalRevenue + unassignedRevenue;
-            var unassignedPercentage = totalStaffRevenue === 0 ? 0 : (unassignedRevenue / totalStaffRevenue) * 100;
-            document.getElementById('staffUnassignedRevenue').textContent = formatStatisticsMoney(unassignedRevenue);
-            document.getElementById('staffUnassignedPercentage').textContent = unassignedPercentage.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
             document.getElementById('staffUnassignedNoteRevenue').textContent = formatStatisticsMoney(unassignedRevenue);
-            document.getElementById('staffUnassignedNotePercentage').textContent = unassignedPercentage.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-            document.getElementById('staffRangeCaption').textContent = 'Đơn Hoàn thành trong ' + data.periodLabel + '; doanh thu chưa gán được tách riêng bên dưới.';
             document.getElementById('staffChartPeriodCaption').textContent = 'Top 8 nhân viên · ' + data.periodLabel;
             setPeriodLabel('staffStatisticsPeriodLabel', data.periodLabel);
 
