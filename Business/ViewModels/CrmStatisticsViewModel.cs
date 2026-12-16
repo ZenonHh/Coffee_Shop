@@ -38,6 +38,10 @@ public sealed class CrmStatisticsViewModel
     public bool HasPreviousPeriodData { get; set; }
     public bool HasPreviousRevenueData { get; set; }
     public bool HasPreviousPurchaseData { get; set; }
+    public List<FinancePeriodViewModel> ProfitStatistics { get; set; } = new();
+    public List<ProductStatisticsRowViewModel> ProductStatistics { get; set; } = new();
+    public List<StaffStatisticsRowViewModel> StaffStatistics { get; set; } = new();
+    public List<InvoiceStatisticsItemViewModel> InvoiceStatistics { get; set; } = new();
     public List<FinancePeriodViewModel> FinancialPeriods { get; set; } = new();
     public List<int> StaffReportYears { get; set; } = new();
     public List<StaffRevenueViewModel> StaffRevenue { get; set; } = new();
@@ -82,6 +86,24 @@ public sealed class RedesignFinanceRowViewModel
     public decimal Revenue { get; set; }
     public decimal Expenses { get; set; }
     public decimal Difference => Revenue - Expenses;
+}
+
+public sealed class ProductStatisticsRowViewModel
+{
+    public int ProductId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public int QuantitySold { get; set; }
+    public decimal TotalRevenue { get; set; }
+}
+
+public sealed class StaffStatisticsRowViewModel
+{
+    public int StaffId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int InvoiceCount { get; set; }
+    public int TotalQuantity { get; set; }
+    public decimal TotalRevenue { get; set; }
 }
 
 public sealed class RedesignBreakdownCellViewModel
@@ -138,6 +160,7 @@ public sealed class InvoiceStatisticsItemViewModel
 {
     public int MaHD { get; set; }
     public string HoTenNguoiNhan { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
     public string SdtNguoiNhan { get; set; } = string.Empty;
     public string StaffName { get; set; } = "—";
     public DateTime NgayTao { get; set; }

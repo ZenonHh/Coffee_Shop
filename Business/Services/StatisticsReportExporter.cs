@@ -408,9 +408,9 @@ public static class StatisticsReportExporter
 
         var tables = new List<ReportTable>
         {
-            new("Thu - chi", financeHeaders, financeRows),
-            new("Doanh thu nhân viên", staffHeaders, staffRows),
-            new("Doanh thu sản phẩm", productHeaders, productRows, model.ProductValueMode != "quantity")
+            new("Thống kê thu chi tổng tiền hóa đơn theo tháng", financeHeaders, financeRows),
+            new("Thống kê theo nhân viên", staffHeaders, staffRows),
+            new("Tổng tiền hóa đơn theo sản phẩm và quý", productHeaders, productRows, model.ProductValueMode != "quantity")
         };
 
         var invoiceHeaders = new[] { "Mã HĐ", "Ngày lập", "Tháng / Quý", "Khách hàng", "Nhân viên", "Tổng tiền", "Trạng thái" };
@@ -419,7 +419,7 @@ public static class StatisticsReportExporter
             inv.MaHD,
             inv.NgayTao.ToString("dd/MM/yyyy HH:mm"),
             $"T{inv.NgayTao.Month} / Q{((inv.NgayTao.Month - 1) / 3) + 1}",
-            inv.HoTenNguoiNhan,
+            inv.CustomerName,
             inv.StaffName,
             inv.TongTien,
             inv.TrangThai
@@ -436,7 +436,7 @@ public static class StatisticsReportExporter
             model.RangeTotalRevenue,
             ""
         });
-        tables.Add(new("Chi tiết hóa đơn", invoiceHeaders, invoiceRows));
+        tables.Add(new("Thống kê theo hóa đơn", invoiceHeaders, invoiceRows));
 
         var sectionTables = new Dictionary<string, ReportTable>(StringComparer.Ordinal)
         {
@@ -536,11 +536,11 @@ public static class StatisticsReportExporter
 
     private static string GetReportTitle(CrmStatisticsViewModel model) => model.Tab switch
     {
-        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "staff" => "Báo cáo doanh thu theo nhân viên",
-        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "product" => "Báo cáo doanh thu theo sản phẩm",
-        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "invoice" => "Báo cáo thống kê hóa đơn",
-        "finance" when model.SelectedReportSections.Count == 1 => "Báo cáo thu – chi – lợi nhuận",
-        "finance" => "Báo cáo doanh thu tổng hợp",
+        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "staff" => "Thống kê theo nhân viên",
+        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "product" => "Tổng tiền hóa đơn theo sản phẩm và quý",
+        "finance" when model.SelectedReportSections.Count == 1 && model.SelectedReportSections[0] == "invoice" => "Thống kê theo hóa đơn",
+        "finance" when model.SelectedReportSections.Count == 1 => "Thống kê thu chi tổng tiền hóa đơn theo tháng",
+        "finance" => "Thống kê báo cáo tổng hợp",
         "satisfaction" => "Báo cáo mức độ hài lòng",
         "surveys" => "Báo cáo khảo sát",
         _ => "Báo cáo khách hàng"
