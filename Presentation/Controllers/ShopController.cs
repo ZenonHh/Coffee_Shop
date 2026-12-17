@@ -21,7 +21,9 @@ namespace CoffeeShop.Controllers
 
         public async Task<IActionResult> Index(
             int? categoryId,
+            List<int>? categoryIds,
             string? keyword,
+            string? searchOperator,
             string? sortOrder,
             string? priceRange,
             List<string>? sizes,
@@ -29,6 +31,7 @@ namespace CoffeeShop.Controllers
             int? minimumRating = null)
         {
             keyword = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
+            searchOperator = string.Equals(searchOperator, "or", StringComparison.OrdinalIgnoreCase) ? "or" : "and";
             sortOrder = sortOrder is "name-asc" or "name-desc" or "price-asc" or "price-desc" or "best-selling" or "rating-desc"
                 ? sortOrder
                 : "name-asc";
@@ -41,7 +44,13 @@ namespace CoffeeShop.Controllers
                 .ToList() ?? new List<string>();
             minimumRating = minimumRating == 4 ? minimumRating : null;
 
-            categoryId = categoryId is > 0 ? categoryId : null;
+            categoryIds = (categoryIds ?? new List<int>())
+                .Where(id => id > 0)
+                .Distinct()
+                .ToList();
+            if (categoryId is > 0 && !categoryIds.Contains(categoryId.Value))
+                categoryIds.Add(categoryId.Value);
+            categoryId = categoryIds.Count == 1 ? categoryIds[0] : null;
             const string cacheSessionKey = "ShopSearch.CacheSessionId";
             var sessionCacheId = HttpContext.Session.GetString(cacheSessionKey);
             if (string.IsNullOrEmpty(sessionCacheId))
@@ -65,7 +74,10 @@ namespace CoffeeShop.Controllers
             var categories = cachedCategories.Value;
 
             var sizeCacheKey = string.Join("-", sizes.OrderBy(size => size, StringComparer.Ordinal));
-            var productsCacheKey = $"shop:products:{sessionCacheId}:{categoryId?.ToString() ?? "all"}:{priceRange ?? "any"}:{sizeCacheKey}";
+            var categoryCacheKey = categoryIds.Count > 0
+                ? string.Join("-", categoryIds.OrderBy(id => id))
+                : "all";
+            var productsCacheKey = $"shop:products:{sessionCacheId}:{categoryCacheKey}:{searchOperator}:{priceRange ?? "any"}:{sizeCacheKey}";
             var cachedSearchResult = await GetOrCreateSearchCacheAsync(
                 productsCacheKey,
                 async () =>
@@ -74,9 +86,9 @@ namespace CoffeeShop.Controllers
                         .AsNoTracking()
                         .Where(product => product.TrangThai && product.MaLoaiSP != 9);
 
-                    if (categoryId.HasValue)
+                    if (categoryIds.Count > 0)
                     {
-                        query = query.Where(product => product.MaLoaiSP == categoryId.Value);
+                        query = query.Where(product => categoryIds.Contains(product.MaLoaiSP));
                     }
 
                     if (sizes.Count > 0)
@@ -88,23 +100,29 @@ namespace CoffeeShop.Controllers
                     query = priceRange switch
                     {
                         "under-30" => query.Where(product => product.Variants
-                            .Any(variant => variant.TrangThai
-                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo))
-                                && variant.GiaBan < 30000m)),
+                            .Where(variant => variant.TrangThai
+                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo)))
+                            .Min(variant => (decimal?)variant.GiaBan) < 30000m),
                         "30-40" => query.Where(product => product.Variants
-                            .Any(variant => variant.TrangThai
-                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo))
-                                && variant.GiaBan >= 30000m
-                                && variant.GiaBan < 40000m)),
+                            .Where(variant => variant.TrangThai
+                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo)))
+                            .Min(variant => (decimal?)variant.GiaBan) >= 30000m
+                            && product.Variants
+                            .Where(variant => variant.TrangThai
+                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo)))
+                            .Min(variant => (decimal?)variant.GiaBan) < 40000m),
                         "40-50" => query.Where(product => product.Variants
-                            .Any(variant => variant.TrangThai
-                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo))
-                                && variant.GiaBan >= 40000m
-                                && variant.GiaBan <= 50000m)),
+                            .Where(variant => variant.TrangThai
+                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo)))
+                            .Min(variant => (decimal?)variant.GiaBan) >= 40000m
+                            && product.Variants
+                            .Where(variant => variant.TrangThai
+                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo)))
+                            .Min(variant => (decimal?)variant.GiaBan) <= 50000m),
                         "over-50" => query.Where(product => product.Variants
-                            .Any(variant => variant.TrangThai
-                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo))
-                                && variant.GiaBan > 50000m)),
+                            .Where(variant => variant.TrangThai
+                                && (sizes.Count == 0 || sizes.Contains(variant.KichCo)))
+                            .Min(variant => (decimal?)variant.GiaBan) > 50000m),
                         _ => query
                     };
 
@@ -171,8 +189,13 @@ namespace CoffeeShop.Controllers
             IEnumerable<ShopProductCardViewModel> productsQuery = cachedSearch.Products;
             if (!string.IsNullOrWhiteSpace(keyword))
             {
+                var searchTerms = keyword.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 productsQuery = productsQuery.Where(product =>
-                    product.TenSP.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+                {
+                    var termMatches = searchTerms.Select(term =>
+                        product.TenSP.Contains(term, StringComparison.OrdinalIgnoreCase));
+                    return searchOperator == "or" ? termMatches.Any(match => match) : termMatches.All(match => match);
+                });
             }
 
             if (hasTopping && !cachedSearch.HasAvailableToppings)
@@ -187,14 +210,25 @@ namespace CoffeeShop.Controllers
 
             productsQuery = sortOrder switch
             {
-                "name-desc" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenByDescending(product => product.TenSP),
-                "price-asc" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenBy(product => product.GiaSauGiam == null).ThenBy(product => product.GiaSauGiam),
-                "price-desc" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenBy(product => product.GiaSauGiam == null).ThenByDescending(product => product.GiaSauGiam),
-                "best-selling" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenByDescending(product => product.SoLuongDaBan).ThenBy(product => product.TenSP),
-                "rating-desc" => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenByDescending(product => product.DiemDanhGia.HasValue)
-                    .ThenByDescending(product => product.DiemDanhGia)
+                "name-desc" => productsQuery
+                    .OrderByDescending(product => product.TenSP)
+                    .ThenBy(product => product.MaSP),
+                "price-asc" => productsQuery
+                    .OrderBy(product => product.GiaSauGiam == null)
+                    .ThenBy(product => product.GiaSauGiam)
                     .ThenBy(product => product.TenSP),
-                _ => productsQuery.OrderByDescending(product => product.CoKhuyenMai).ThenBy(product => product.TenSP)
+                "price-desc" => productsQuery
+                    .OrderByDescending(product => product.GiaSauGiam)
+                    .ThenBy(product => product.TenSP),
+                "best-selling" => productsQuery
+                    .OrderByDescending(product => product.SoLuongDaBan)
+                    .ThenBy(product => product.TenSP),
+                "rating-desc" => productsQuery
+                    .OrderByDescending(product => product.DiemDanhGia)
+                    .ThenBy(product => product.TenSP),
+                _ => productsQuery
+                    .OrderBy(product => product.TenSP)
+                    .ThenBy(product => product.MaSP)
             };
 
             var products = productsQuery.ToList();
@@ -204,7 +238,9 @@ namespace CoffeeShop.Controllers
                 Categories = categories,
                 Products = products,
                 SelectedCategoryId = categoryId,
+                SelectedCategoryIds = categoryIds,
                 Keyword = keyword,
+                SearchOperator = searchOperator,
                 SortOrder = sortOrder,
                 PriceRange = priceRange,
                 Sizes = sizes,

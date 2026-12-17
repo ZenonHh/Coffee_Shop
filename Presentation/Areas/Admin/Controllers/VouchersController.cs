@@ -93,6 +93,7 @@ public class VouchersController : Controller
         voucher.IsRedeemableByPoints = false;
         voucher.PointsCost = 0;
         Normalize(voucher);
+        await ApplyPromotionDatesAsync(voucher);
         ValidateVoucher(voucher);
         if (await _context.Vouchers.AnyAsync(v => v.MaCode == voucher.MaCode)) ModelState.AddModelError(nameof(Voucher.MaCode), "Mã voucher đã tồn tại.");
         if (!ModelState.IsValid) return await InvalidFormAsync(voucher);
@@ -124,6 +125,7 @@ public class VouchersController : Controller
 
         voucher.MaKH = null;
         await ValidateAndSetAudienceAsync(voucher, audienceType, audienceTier, selectedCustomerIds);
+        await ApplyPromotionDatesAsync(voucher);
         if (existing.SoLuongDaDung > 0
             && (existing.AudienceType != voucher.AudienceType || existing.AudienceTier != voucher.AudienceTier))
         {
@@ -269,6 +271,11 @@ public class VouchersController : Controller
             TempData["Error"] = "Tên chương trình khuyến mãi không được để trống.";
             return RedirectToAction(nameof(Index));
         }
+        if (ngayBatDau.HasValue && ngayKetThuc.HasValue && ngayBatDau >= ngayKetThuc)
+        {
+            TempData["Error"] = "Thời gian kết thúc phải sau thời gian bắt đầu.";
+            return RedirectToAction(nameof(Index));
+        }
 
         configureAllTypes = configureAllTypes && maCTKM == 0;
         var fixedProductIds = (selectedFixedProductIds ?? new List<int>()).Distinct().ToHashSet();
@@ -328,8 +335,10 @@ public class VouchersController : Controller
         PromotionProgram program;
         if (maCTKM > 0)
         {
-            program = await _context.PromotionPrograms.Include(p => p.PromotionProducts).FirstOrDefaultAsync(p => p.MaCTKM == maCTKM)
-                ?? new PromotionProgram();
+            var existingProgram = await _context.PromotionPrograms.Include(p => p.PromotionProducts)
+                .FirstOrDefaultAsync(p => p.MaCTKM == maCTKM);
+            if (existingProgram == null) return NotFound();
+            program = existingProgram;
         }
         else
         {
@@ -576,6 +585,7 @@ public class VouchersController : Controller
     private async Task<IActionResult> InvalidFormAsync(Voucher voucher)
     {
         ViewBag.EditVoucher = voucher.MaVoucher > 0 ? voucher : null;
+        ViewBag.SubmittedVoucher = voucher;
         ViewBag.TargetCustomerId = voucher.MaKH;
         ViewBag.IssueToCustomer = voucher.MaKH.HasValue;
         ViewBag.AudienceType = voucher.AudienceType;
@@ -587,12 +597,38 @@ public class VouchersController : Controller
             .Select(int.Parse)
             .ToHashSet();
         ViewBag.CustomerOptions = await GetCustomerOptionsAsync();
-        ViewBag.FormError = "Vui lòng kiểm tra lại thông tin voucher.";
+        ViewBag.FormError = string.Join(" ", ModelState.Values
+            .SelectMany(entry => entry.Errors)
+            .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "Giá trị nhập không hợp lệ." : error.ErrorMessage)
+            .Distinct());
+        if (string.IsNullOrWhiteSpace(ViewBag.FormError as string))
+            ViewBag.FormError = "Vui lòng kiểm tra lại thông tin voucher.";
         ViewBag.Stats = await GetStatisticsAsync();
-        ViewBag.PromotionPrograms = await _context.PromotionPrograms.AsNoTracking().OrderByDescending(p => p.MaCTKM).ToListAsync();
+        ViewBag.PromotionPrograms = await _context.PromotionPrograms
+            .Include(program => program.Vouchers)
+            .Include(program => program.PromotionProducts)
+            .AsNoTracking()
+            .OrderByDescending(program => program.MaCTKM)
+            .ToListAsync();
+        ViewBag.AllProductsForPicker = await _context.Products
+            .AsNoTracking()
+            .Where(product => product.TrangThai && product.MaLoaiSP != 9)
+            .OrderBy(product => product.TenSP)
+            .Select(product => new
+            {
+                product.MaSP,
+                product.TenSP,
+                product.HinhAnh,
+                GiaBan = product.Variants.Where(variant => variant.TrangThai)
+                    .OrderBy(variant => variant.MaBienThe)
+                    .Select(variant => (decimal?)variant.GiaBan)
+                    .FirstOrDefault() ?? 0m
+            })
+            .ToListAsync();
         ViewBag.PromotedProducts = await GetPromotedProductsAsync();
         ViewBag.PromoOrders = await GetPromoOrdersAsync();
         var totalCount = await _context.Vouchers.CountAsync();
+        ViewBag.ProgramVouchers = await GetVouchersAsync(1, totalCount);
         ViewBag.Pagination = new PaginationViewModel
         {
             PageNumber = 1,
@@ -643,6 +679,22 @@ public class VouchersController : Controller
             if (ids.Count == 0 || activeCount != ids.Count)
                 ModelState.AddModelError("selectedCustomerIds", "Chọn ít nhất một khách hàng đang hoạt động.");
         }
+    }
+
+    private async Task ApplyPromotionDatesAsync(Voucher voucher)
+    {
+        if (!voucher.MaCTKM.HasValue) return;
+
+        var program = await _context.PromotionPrograms.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.MaCTKM == voucher.MaCTKM.Value);
+        if (program == null)
+        {
+            ModelState.AddModelError(nameof(Voucher.MaCTKM), "Chương trình khuyến mãi được chọn không còn tồn tại.");
+            return;
+        }
+
+        voucher.NgayBatDau ??= program.NgayBatDau;
+        voucher.NgayKetThuc ??= program.NgayKetThuc;
     }
 
     private async Task<VoucherStatisticsViewModel> GetStatisticsAsync()

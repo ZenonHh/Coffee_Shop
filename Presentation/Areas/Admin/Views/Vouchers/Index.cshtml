@@ -4,6 +4,7 @@
 @{
     ViewData["Title"] = "Quản lý Khuyến mãi";
     var editing = ViewBag.EditVoucher as CoffeeShop.Data.Entities.Voucher;
+    var submittedVoucher = ViewBag.SubmittedVoucher as CoffeeShop.Data.Entities.Voucher;
     var programs = ViewBag.PromotionPrograms as List<CoffeeShop.Data.Entities.PromotionProgram> ?? new List<CoffeeShop.Data.Entities.PromotionProgram>();
     var promotedProducts = ViewBag.PromotedProducts as List<CoffeeShop.Business.ViewModels.PromotedProductAdminItemViewModel> ?? new List<CoffeeShop.Business.ViewModels.PromotedProductAdminItemViewModel>();
     var promoOrders = ViewBag.PromoOrders as List<CoffeeShop.Business.ViewModels.PromoOrderAdminItemViewModel> ?? new List<CoffeeShop.Business.ViewModels.PromoOrderAdminItemViewModel>();
@@ -75,6 +76,25 @@
         isSingleUse = v.IsSingleUse,
         timeKey = (v.NgayBatDau.HasValue && v.NgayBatDau.Value > now) ? "upcoming" : ((v.NgayKetThuc.HasValue && v.NgayKetThuc.Value < now) ? "ended" : "running")
     }));
+    var submittedVoucherJson = submittedVoucher == null ? "null" : JsonSerializer.Serialize(new
+    {
+        maVoucher = submittedVoucher.MaVoucher,
+        maCTKM = submittedVoucher.MaCTKM,
+        maCode = submittedVoucher.MaCode,
+        tenChuongTrinh = submittedVoucher.TenChuongTrinh,
+        loaiGiamGia = submittedVoucher.EffectiveDiscountType,
+        giaTriGiam = submittedVoucher.GiaTriGiam,
+        ngayBatDau = submittedVoucher.NgayBatDau?.ToString("yyyy-MM-ddTHH:mm") ?? "",
+        ngayKetThuc = submittedVoucher.NgayKetThuc?.ToString("yyyy-MM-ddTHH:mm") ?? "",
+        donToiThieu = submittedVoucher.DonToiThieu,
+        giamToiDa = submittedVoucher.GiamToiDa,
+        soLuongToiDa = submittedVoucher.SoLuongToiDa,
+        usageType = submittedVoucher.UsageType,
+        trangThai = submittedVoucher.TrangThai,
+        audienceType = submittedVoucher.AudienceType,
+        audienceTier = submittedVoucher.AudienceTier,
+        audienceCustomerIds = selectedCustomerIds.ToArray()
+    });
 
     var promoOrdersJson = JsonSerializer.Serialize(promoOrders.Select(order => new
     {
@@ -594,8 +614,16 @@
                 </div>
 
                 <div class="dialog-fields">
-                    <label>Thời gian bắt đầu<input id="progStart" name="ngayBatDau" type="datetime-local" /></label>
-                    <label>Thời gian kết thúc<input id="progEnd" name="ngayKetThuc" type="datetime-local" /></label>
+                    <div class="dialog-fields">
+                        <label>Ngày bắt đầu<input id="progStartDate" type="date" /></label>
+                        <label>Giờ bắt đầu (24h)<input id="progStartTime" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" title="Nhập theo định dạng 24 giờ, ví dụ 14:30" /></label>
+                    </div>
+                    <div class="dialog-fields">
+                        <label>Ngày kết thúc<input id="progEndDate" type="date" /></label>
+                        <label>Giờ kết thúc (24h)<input id="progEndTime" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" title="Nhập theo định dạng 24 giờ, ví dụ 14:30" /></label>
+                    </div>
+                    <input type="hidden" id="progStart" name="ngayBatDau" />
+                    <input type="hidden" id="progEnd" name="ngayKetThuc" />
                 </div>
 
                 <div id="progSingleConfigWrap">
@@ -723,7 +751,7 @@
                 <div class="dialog-fields">
                     <label>Mã voucher (duy nhất) *<input id="modalMaCode" name="MaCode" maxlength="50" required placeholder="VD: COFFEE10" /></label>
                     <label>Thuộc chương trình khuyến mãi
-                        <select id="modalMaCTKM" name="MaCTKM">
+                        <select id="modalMaCTKM" name="MaCTKM" onchange="onVoucherProgramChanged()">
                             <option value="">-- Voucher độc lập --</option>
                             @foreach (var pr in programs)
                             {
@@ -761,8 +789,16 @@
                     <label>Giảm tối đa (đ)<input id="modalGiamToiDa" name="GiamToiDa" type="number" min="0" step="1000" placeholder="Không bắt buộc" /></label>
                 </div>
                 <div class="dialog-fields">
-                    <label>Thời gian bắt đầu<input id="modalNgayBatDau" name="NgayBatDau" type="datetime-local" /></label>
-                    <label>Thời gian kết thúc<input id="modalNgayKetThuc" name="NgayKetThuc" type="datetime-local" /></label>
+                    <div class="dialog-fields">
+                        <label>Ngày bắt đầu<input id="modalNgayBatDauDate" type="date" /></label>
+                        <label>Giờ bắt đầu (24h)<input id="modalNgayBatDauTime" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" title="Nhập theo định dạng 24 giờ, ví dụ 14:30" /></label>
+                    </div>
+                    <div class="dialog-fields">
+                        <label>Ngày kết thúc<input id="modalNgayKetThucDate" type="date" /></label>
+                        <label>Giờ kết thúc (24h)<input id="modalNgayKetThucTime" type="text" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" title="Nhập theo định dạng 24 giờ, ví dụ 14:30" /></label>
+                    </div>
+                    <input type="hidden" id="modalNgayBatDau" name="NgayBatDau" />
+                    <input type="hidden" id="modalNgayKetThuc" name="NgayKetThuc" />
                 </div>
                 <div id="modalTrangThaiWrapper" style="display:none;">
                     <label class="voucher-option-toggle"><input id="modalTrangThaiCheckbox" name="TrangThai" type="checkbox" value="true" checked /><span>Đang hoạt động</span></label>
@@ -822,6 +858,7 @@
         var allProducts = @Html.Raw(allProductsJson);
         var customersData = @Html.Raw(customersJson);
         var promoOrdersData = @Html.Raw(promoOrdersJson);
+        var submittedVoucherData = @Html.Raw(submittedVoucherJson);
 
         var currentPage = 1;
         var pageSize = 10;
@@ -831,6 +868,57 @@
         var selectedVoucherId = 0;
         var activeDetailTab = 'direct'; // 'voucher' | 'direct' | 'order'
         var previewLines = [];
+
+        function setDateTimeInputs(dateId, timeId, value) {
+            var dateInput = document.getElementById(dateId);
+            var timeInput = document.getElementById(timeId);
+            var match = value && String(value).match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+            dateInput.value = match ? match[1] : '';
+            timeInput.value = match ? match[2] : '';
+        }
+
+        function onVoucherProgramChanged() {
+            if (Number(document.getElementById('modalMaVoucher').value) !== 0) return;
+            var programId = Number(document.getElementById('modalMaCTKM').value);
+            var program = programsData.find(function (item) { return item.maCTKM === programId; });
+            if (!program) return;
+            setDateTimeInputs('modalNgayBatDauDate', 'modalNgayBatDauTime', program.ngayBatDau);
+            setDateTimeInputs('modalNgayKetThucDate', 'modalNgayKetThucTime', program.ngayKetThuc);
+        }
+
+        function syncDateTimeInputs(pairs) {
+            for (var i = 0; i < pairs.length; i++) {
+                var pair = pairs[i];
+                var date = document.getElementById(pair.dateId).value;
+                var time = document.getElementById(pair.timeId).value.trim();
+                var hidden = document.getElementById(pair.hiddenId);
+                if (!date && !time) {
+                    hidden.value = '';
+                    continue;
+                }
+                if (!date || !time || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+                    alert('Vui lòng nhập đầy đủ ngày và giờ theo định dạng 24 giờ HH:mm (ví dụ 14:30), hoặc để trống cả hai.');
+                    document.getElementById(!date ? pair.dateId : pair.timeId).focus();
+                    return false;
+                }
+                hidden.value = date + 'T' + time;
+            }
+            return true;
+        }
+
+        document.querySelector('#programModal form').addEventListener('submit', function (event) {
+            if (!syncDateTimeInputs([
+                { dateId: 'progStartDate', timeId: 'progStartTime', hiddenId: 'progStart' },
+                { dateId: 'progEndDate', timeId: 'progEndTime', hiddenId: 'progEnd' }
+            ])) event.preventDefault();
+        });
+
+        document.getElementById('voucherModalForm').addEventListener('submit', function (event) {
+            if (!syncDateTimeInputs([
+                { dateId: 'modalNgayBatDauDate', timeId: 'modalNgayBatDauTime', hiddenId: 'modalNgayBatDau' },
+                { dateId: 'modalNgayKetThucDate', timeId: 'modalNgayKetThucTime', hiddenId: 'modalNgayKetThuc' }
+            ])) event.preventDefault();
+        });
 
         function getAntiForgeryToken() {
             var input = document.querySelector('input[name="__RequestVerificationToken"]');
@@ -1238,6 +1326,7 @@
             var sel = document.getElementById('modalMaCTKM');
             sel.value = String(program.maCTKM);
             document.getElementById('modalTenChuongTrinh').value = program.tenCTKM;
+            onVoucherProgramChanged();
         }
 
         function unlinkProduct(maKMSP, event) {
@@ -1457,6 +1546,8 @@
             document.getElementById('progStatusInput').value = 'active';
             document.getElementById('progValue').value = '';
             document.getElementById('progMinOrder').value = '0';
+            setDateTimeInputs('progStartDate', 'progStartTime', '');
+            setDateTimeInputs('progEndDate', 'progEndTime', '');
             document.getElementById('progStart').value = '';
             document.getElementById('progEnd').value = '';
             switchProgramType('fixed');
@@ -1484,8 +1575,8 @@
             document.getElementById('progTenCTKM').value = p.tenCTKM;
             document.getElementById('progActiveSwitch').checked = p.isEnabled;
             document.getElementById('progStatusInput').value = p.isEnabled ? 'active' : 'paused';
-            document.getElementById('progStart').value = p.ngayBatDau;
-            document.getElementById('progEnd').value = p.ngayKetThuc;
+            setDateTimeInputs('progStartDate', 'progStartTime', p.ngayBatDau);
+            setDateTimeInputs('progEndDate', 'progEndTime', p.ngayKetThuc);
             if (editScope === 'order') {
                 document.getElementById('progValue').value = p.orderDiscountValue || '';
                 document.getElementById('progMinOrder').value = p.orderMinOrderAmount || '';
@@ -1508,6 +1599,8 @@
             document.getElementById('modalMaCode').value = '';
             document.getElementById('modalMaCTKM').value = '';
             document.getElementById('modalTenChuongTrinh').value = '';
+            setDateTimeInputs('modalNgayBatDauDate', 'modalNgayBatDauTime', '');
+            setDateTimeInputs('modalNgayKetThucDate', 'modalNgayKetThucTime', '');
             document.getElementById('modalNgayBatDau').value = '';
             document.getElementById('modalNgayKetThuc').value = '';
             document.getElementById('modalLoaiGiamGia').value = '1';
@@ -1525,6 +1618,34 @@
             $('#voucherModal').modal('show');
         }
 
+        function restoreSubmittedVoucher(v) {
+            var isEdit = Number(v.maVoucher) > 0;
+            var form = document.getElementById('voucherModalForm');
+            form.action = isEdit
+                ? '@Url.Action("Edit", "Vouchers", new { area = "Admin" })'
+                : '@Url.Action("Create", "Vouchers", new { area = "Admin" })';
+            document.getElementById('voucherModalTitle').textContent = isEdit ? 'Chỉnh sửa voucher' : 'Tạo voucher mới';
+            document.getElementById('modalSubmitBtn').textContent = isEdit ? 'Lưu thay đổi' : 'Tạo voucher';
+            document.getElementById('modalMaVoucher').value = v.maVoucher || 0;
+            document.getElementById('modalMaCode').value = v.maCode || '';
+            document.getElementById('modalMaCTKM').value = v.maCTKM ? String(v.maCTKM) : '';
+            document.getElementById('modalTenChuongTrinh').value = v.tenChuongTrinh || '';
+            document.getElementById('modalLoaiGiamGia').value = String(v.loaiGiamGia || 1);
+            onVoucherDiscountTypeChange(String(v.loaiGiamGia || 1));
+            document.getElementById('modalGiaTriGiam').value = v.giaTriGiam;
+            setDateTimeInputs('modalNgayBatDauDate', 'modalNgayBatDauTime', v.ngayBatDau);
+            setDateTimeInputs('modalNgayKetThucDate', 'modalNgayKetThucTime', v.ngayKetThuc);
+            document.getElementById('modalDonToiThieu').value = v.donToiThieu;
+            document.getElementById('modalGiamToiDa').value = v.giamToiDa == null ? '' : v.giamToiDa;
+            document.getElementById('usageTypeInput').value = v.usageType || 'multi';
+            document.getElementById('soLuongToiDaInput').value = v.soLuongToiDa || 100;
+            setUsageType(v.usageType || 'multi');
+            setVoucherAudience(v.audienceType || 'all', v.audienceTier || '', v.audienceCustomerIds || []);
+            document.getElementById('modalTrangThaiWrapper').style.display = isEdit ? '' : 'none';
+            document.getElementById('modalTrangThaiCheckbox').checked = v.trangThai !== false;
+            $('#voucherModal').modal('show');
+        }
+
         function openEditVoucherModal(id) {
             var v = vouchersData.find(function (item) { return item.maVoucher === Number(id); });
             if (!v) return;
@@ -1539,8 +1660,8 @@
             document.getElementById('modalLoaiGiamGia').value = String(v.loaiGiamGia || 1);
             onVoucherDiscountTypeChange(String(v.loaiGiamGia || 1));
             document.getElementById('modalGiaTriGiam').value = v.giaTriGiam;
-            document.getElementById('modalNgayBatDau').value = v.ngayBatDauInput || '';
-            document.getElementById('modalNgayKetThuc').value = v.ngayKetThucInput || '';
+            setDateTimeInputs('modalNgayBatDauDate', 'modalNgayBatDauTime', v.ngayBatDauInput || '');
+            setDateTimeInputs('modalNgayKetThucDate', 'modalNgayKetThucTime', v.ngayKetThucInput || '');
             document.getElementById('modalDonToiThieu').value = v.donToiThieu;
             document.getElementById('modalGiamToiDa').value = v.giamToiDa !== null ? v.giamToiDa : '';
             document.getElementById('usageTypeInput').value = v.isSingleUse ? 'single' : 'multi';
@@ -1605,6 +1726,7 @@
             updatePinHint();
             if (selectedProgramId) selectProgram(selectedProgramId, false);
             else clearDetailSelection();
+            if (submittedVoucherData) restoreSubmittedVoucher(submittedVoucherData);
         });
     </script>
 }

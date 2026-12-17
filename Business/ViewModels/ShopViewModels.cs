@@ -25,7 +25,9 @@ namespace CoffeeShop.Business.ViewModels
         public List<ShopCategoryViewModel> Categories { get; set; } = new();
         public List<ShopProductCardViewModel> Products { get; set; } = new();
         public int? SelectedCategoryId { get; set; }
+        public List<int> SelectedCategoryIds { get; set; } = new();
         public string? Keyword { get; set; }
+        public string SearchOperator { get; set; } = "and";
         public string SortOrder { get; set; } = "name-asc";
         public string? PriceRange { get; set; }
         public List<string> Sizes { get; set; } = new();
