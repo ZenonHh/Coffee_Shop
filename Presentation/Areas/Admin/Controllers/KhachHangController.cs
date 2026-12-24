@@ -199,7 +199,7 @@ public class KhachHangController : Controller
     [HttpPost("Create")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(AdminCustomerEditViewModel model)
-    {
+    { 
         Normalize(model);
         await ValidateCustomerAsync(model, null);
         if (model.NgaySinh?.Date > DateTime.Today)

@@ -107,14 +107,19 @@ namespace CoffeeShop.Business.Services
             var productMode = percentTotal >= fixedTotal ? "percent" : "fixed";
 
             // Giảm theo hóa đơn được so sánh độc lập với giảm sản phẩm và voucher.
-            var eligibleOrderPromo = validPromos.Values
-                .Where(p => GetOrderDiscountValue(p).HasValue
-                    && result.OriginalSubTotal >= GetOrderMinOrderAmount(p))
-                .OrderByDescending(p => Math.Min(GetOrderDiscountValue(p)!.Value, result.OriginalSubTotal))
+            var eligibleOrderTier = validPromos.Values
+                .SelectMany(promotion => GetOrderDiscountTiers(promotion)
+                    .Where(tier => result.OriginalSubTotal >= tier.MinOrderAmount)
+                    .Select(tier => new
+                    {
+                        Promotion = promotion,
+                        tier.DiscountAmount
+                    }))
+                .OrderByDescending(tier => Math.Min(tier.DiscountAmount, result.OriginalSubTotal))
                 .FirstOrDefault();
-            var orderDiscount = eligibleOrderPromo == null
+            var orderDiscount = eligibleOrderTier == null
                 ? 0m
-                : Math.Min(GetOrderDiscountValue(eligibleOrderPromo)!.Value, result.OriginalSubTotal);
+                : Math.Min(eligibleOrderTier.DiscountAmount, result.OriginalSubTotal);
             var voucherDiscount = voucher != null && result.OriginalSubTotal >= voucher.DonToiThieu
                 ? CalculateVoucherDiscount(voucher, result.OriginalSubTotal)
                 : 0m;
@@ -133,11 +138,11 @@ namespace CoffeeShop.Business.Services
             else if (orderDiscount > 0m && orderDiscount >= voucherDiscount)
             {
                 result.OrderThresholdDiscountAmount = orderDiscount;
-                result.OrderThresholdPromotionId = eligibleOrderPromo!.MaCTKM;
-                result.OrderThresholdPromotionName = eligibleOrderPromo.TenCTKM;
+                result.OrderThresholdPromotionId = eligibleOrderTier!.Promotion.MaCTKM;
+                result.OrderThresholdPromotionName = eligibleOrderTier.Promotion.TenCTKM;
                 result.SelectedDiscountSource = "order";
-                result.SelectedDiscountLabel = $"Giảm hóa đơn · {eligibleOrderPromo.TenCTKM}";
-                result.SelectedPromotionProgramId = eligibleOrderPromo.MaCTKM;
+                result.SelectedDiscountLabel = $"Giảm hóa đơn · {eligibleOrderTier.Promotion.TenCTKM}";
+                result.SelectedPromotionProgramId = eligibleOrderTier.Promotion.MaCTKM;
             }
             else if (voucherDiscount > 0m && voucher != null)
             {
@@ -245,17 +250,31 @@ namespace CoffeeShop.Business.Services
             return snapshots;
         }
 
-        private static decimal? GetOrderDiscountValue(PromotionProgram promotion) =>
-            promotion.OrderDiscountValue
-            ?? (string.Equals(promotion.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase)
-                ? promotion.DiscountValue
-                : null);
+        public static IReadOnlyList<(decimal MinOrderAmount, decimal DiscountAmount)> GetOrderDiscountTiers(
+            PromotionProgram promotion)
+        {
+            if (promotion.OrderDiscountTiers.Count > 0)
+            {
+                return promotion.OrderDiscountTiers
+                    .Select(tier => (tier.MinOrderAmount, tier.DiscountAmount))
+                    .ToArray();
+            }
 
-        private static decimal GetOrderMinOrderAmount(PromotionProgram promotion) =>
-            promotion.OrderMinOrderAmount
-            ?? (string.Equals(promotion.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase)
-                ? promotion.MinOrderAmount
-                : 0m);
+            var legacyDiscount = promotion.OrderDiscountValue
+                ?? (string.Equals(promotion.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase)
+                    ? promotion.DiscountValue
+                    : (decimal?)null);
+            if (!legacyDiscount.HasValue)
+            {
+                return Array.Empty<(decimal MinOrderAmount, decimal DiscountAmount)>();
+            }
+
+            var legacyMinimum = promotion.OrderMinOrderAmount
+                ?? (string.Equals(promotion.DiscountType, "order_threshold", StringComparison.OrdinalIgnoreCase)
+                    ? promotion.MinOrderAmount
+                    : 0m);
+            return new[] { (legacyMinimum, legacyDiscount.Value) };
+        }
 
         /// <summary>
         /// Kiểm tra voucher theo đúng thứ tự bắt buộc:

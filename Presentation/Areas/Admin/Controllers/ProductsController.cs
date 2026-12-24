@@ -57,7 +57,7 @@ namespace CoffeeShop.Areas.Admin.Controllers
                 filterStart = fromDate.Value.Date;
                 filterEnd = toDate.Value.Date.AddDays(1);
             }
-            else
+            else 
             {
                 soldPeriod = soldPeriod is "day" or "week" or "month" or "quarter" or "year"
                     ? soldPeriod : "day";

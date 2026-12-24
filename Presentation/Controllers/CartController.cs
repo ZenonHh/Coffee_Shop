@@ -42,6 +42,7 @@ namespace CoffeeShop.Controllers
             var customer = await FindCurrentCustomerAsync();
 
             var activePromos = await _context.PromotionPrograms.AsNoTracking()
+                .Include(p => p.OrderDiscountTiers)
                 .Where(p => p.TrangThai && p.Status == "active")
                 .ToListAsync();
             var activePromoProducts = await _context.PromotionProducts.AsNoTracking()
@@ -112,20 +113,19 @@ namespace CoffeeShop.Controllers
             var suggestions = new List<CartDiscountSuggestionViewModel>();
             foreach (var promotion in activePromos.Where(promotion => promotion.IsCurrentlyActive(now)))
             {
-                var threshold = promotion.OrderMinOrderAmount
-                    ?? (promotion.DiscountType == "order_threshold" ? promotion.MinOrderAmount : 0m);
-                var discount = promotion.OrderDiscountValue
-                    ?? (promotion.DiscountType == "order_threshold" ? promotion.DiscountValue : 0m);
-                if (threshold <= cart.SubTotal || discount <= currentBestDiscount) continue;
-
-                suggestions.Add(new CartDiscountSuggestionViewModel
+                foreach (var (threshold, discount) in PromotionPricingService.GetOrderDiscountTiers(promotion))
                 {
-                    Title = promotion.TenCTKM,
-                    Type = "order",
-                    Threshold = threshold,
-                    AmountToAdd = threshold - cart.SubTotal,
-                    DiscountAmount = Math.Min(discount, threshold)
-                });
+                    if (threshold <= cart.SubTotal || discount <= currentBestDiscount) continue;
+
+                    suggestions.Add(new CartDiscountSuggestionViewModel
+                    {
+                        Title = promotion.TenCTKM,
+                        Type = "order",
+                        Threshold = threshold,
+                        AmountToAdd = threshold - cart.SubTotal,
+                        DiscountAmount = Math.Min(discount, threshold)
+                    });
+                }
             }
 
             var vouchers = await _context.Vouchers.AsNoTracking()
@@ -419,6 +419,7 @@ namespace CoffeeShop.Controllers
             var customer = await FindCurrentCustomerAsync();
 
             var activePromos = await _context.PromotionPrograms.AsNoTracking()
+                .Include(p => p.OrderDiscountTiers)
                 .Where(p => p.TrangThai && p.Status == "active")
                 .ToListAsync();
             var activePromoProducts = await _context.PromotionProducts.AsNoTracking()

@@ -32,6 +32,13 @@ cơ sở dữ liệu ứng dụng đang dùng. Script thêm hóa đơn hoàn th�
 đã duyệt đến ngày hiện tại, dùng sản phẩm/nhân viên/nhà cung cấp có sẵn và không
 thêm trùng nếu chạy lại.
 
+Để thêm dữ liệu mẫu cho màn hình quản lý khuyến mãi, chạy
+[`seed_promotion_programs.sql`](seed_promotion_programs.sql) trên database ứng
+dụng. Script tạo hoặc cập nhật 10 chương trình mẫu, gồm các chương trình đang
+diễn ra, sắp diễn ra, tạm ngưng và đã kết thúc; mỗi chương trình được gắn với
+sản phẩm đang bán và mức giảm cụ thể. Có thể chạy lại mà không tạo trùng chương
+trình hoặc sản phẩm trong chương trình.
+
 ## 3. Tài Khoản Quản Trị Mẫu
 - **Admin**: `admin` / Mật khẩu: `123456` (Vai trò: Quản trị viên)
 - **Khách hàng**: `user01` / Mật khẩu: `123456`

@@ -20,6 +20,7 @@ namespace CoffeeShop.Business.ViewModels
         public string DateRange { get; set; } = string.Empty;
         public decimal? OrderMinimum { get; set; }
         public decimal? OrderDiscount { get; set; }
+        public List<OrderDiscountRule> OrderDiscountTiers { get; set; } = new();
         public List<string> VoucherCodes { get; set; } = new();
         public List<PromotionOfferProductViewModel> Products { get; set; } = new();
     }

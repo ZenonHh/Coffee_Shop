@@ -20,6 +20,7 @@ namespace CoffeeShop.Data
         public DbSet<Voucher> Vouchers { get; set; } = null!;
         public DbSet<VoucherCustomer> VoucherCustomers { get; set; } = null!;
         public DbSet<PromotionProgram> PromotionPrograms { get; set; } = null!;
+        public DbSet<PromotionOrderDiscountTier> PromotionOrderDiscountTiers { get; set; } = null!;
         public DbSet<PromotionProduct> PromotionProducts { get; set; } = null!;
         public DbSet<Order> Orders { get; set; } = null!;
         public DbSet<OrderStatusHistory> OrderStatusHistories { get; set; } = null!;
@@ -71,6 +72,16 @@ namespace CoffeeShop.Data
                 .WithMany(p => p.Variants)
                 .HasForeignKey(pv => pv.MaSP)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PromotionOrderDiscountTier>()
+                .HasOne(tier => tier.PromotionProgram)
+                .WithMany(program => program.OrderDiscountTiers)
+                .HasForeignKey(tier => tier.MaCTKM)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PromotionOrderDiscountTier>()
+                .HasIndex(tier => new { tier.MaCTKM, tier.MinOrderAmount })
+                .IsUnique();
 
             modelBuilder.Entity<OrderDetail>()
                 .HasOne(od => od.Order)

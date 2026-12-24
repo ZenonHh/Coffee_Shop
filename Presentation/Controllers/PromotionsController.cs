@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CoffeeShop.Data;
 using CoffeeShop.Data.Entities;
+using CoffeeShop.Business.Services;
 using CoffeeShop.Business.ViewModels;
 
 namespace CoffeeShop.Controllers
@@ -78,6 +79,7 @@ namespace CoffeeShop.Controllers
 
             var activePrograms = await _context.PromotionPrograms
                 .AsNoTracking()
+                .Include(program => program.OrderDiscountTiers)
                 .Include(program => program.PromotionProducts)
                     .ThenInclude(link => link.Product)
                         .ThenInclude(product => product!.Variants)
@@ -135,34 +137,46 @@ namespace CoffeeShop.Controllers
                         && (!voucher.NgayKetThuc.HasValue || voucher.NgayKetThuc >= now))
                     .Select(voucher => voucher.MaCode)
                     .ToList();
+                var orderTiers = PromotionPricingService.GetOrderDiscountTiers(program)
+                    .OrderBy(tier => tier.MinOrderAmount)
+                    .Select(tier => new OrderDiscountRule
+                    {
+                        MinOrderAmount = tier.MinOrderAmount,
+                        DirectDiscountAmount = tier.DiscountAmount,
+                        Title = program.TenCTKM,
+                        Description = "Áp dụng khi tổng đơn đạt ngưỡng tối thiểu.",
+                        BadgeText = $"Giảm {tier.DiscountAmount:N0} đ",
+                        Icon = "icon-tag"
+                    })
+                    .ToList();
 
                 return new PromotionOfferViewModel
                 {
                     ProgramName = program.TenCTKM,
                     DateRange = $"{program.NgayBatDau?.ToString("dd/MM/yyyy HH:mm") ?? "Bắt đầu ngay"} – {program.NgayKetThuc?.ToString("dd/MM/yyyy HH:mm") ?? "Không thời hạn"}",
-                    OrderMinimum = program.OrderMinOrderAmount
-                        ?? (program.DiscountType == "order_threshold" ? program.MinOrderAmount : null),
-                    OrderDiscount = program.OrderDiscountValue
-                        ?? (program.DiscountType == "order_threshold" ? program.DiscountValue : null),
+                    OrderMinimum = orderTiers.FirstOrDefault()?.MinOrderAmount,
+                    OrderDiscount = orderTiers.FirstOrDefault()?.DirectDiscountAmount,
+                    OrderDiscountTiers = orderTiers,
                     VoucherCodes = voucherCodes,
                     Products = products.Select(product => product!).ToList()
                 };
-            }).Where(offer => offer.Products.Count > 0 || offer.VoucherCodes.Count > 0 || offer.OrderDiscount.HasValue)
+            }).Where(offer => offer.Products.Count > 0
+                || offer.VoucherCodes.Count > 0
+                || offer.OrderDiscountTiers.Count > 0)
               .ToList();
 
             var orderDiscountRules = activePrograms
-                .Where(program => program.OrderDiscountValue.HasValue || program.DiscountType == "order_threshold")
-                .Select(program => new OrderDiscountRule
+                .SelectMany(program => PromotionPricingService.GetOrderDiscountTiers(program)
+                    .Select(tier => new OrderDiscountRule
                 {
-                    MinOrderAmount = program.OrderMinOrderAmount
-                        ?? (program.DiscountType == "order_threshold" ? program.MinOrderAmount : 0m),
-                    DirectDiscountAmount = program.OrderDiscountValue
-                        ?? (program.DiscountType == "order_threshold" ? program.DiscountValue : 0m),
+                    MinOrderAmount = tier.MinOrderAmount,
+                    DirectDiscountAmount = tier.DiscountAmount,
                     Title = program.TenCTKM,
                     Description = "Áp dụng khi tổng đơn đạt ngưỡng tối thiểu.",
-                    BadgeText = $"Giảm {(program.OrderDiscountValue ?? program.DiscountValue):N0} đ",
+                    BadgeText = $"Giảm {tier.DiscountAmount:N0} đ",
                     Icon = "icon-tag"
-                })
+                }))
+                .OrderBy(rule => rule.MinOrderAmount)
                 .ToList();
 
             var currentTier = customer?.HangTV ?? "Đồng";

@@ -229,9 +229,9 @@
                                     <h4 class="text-white font-weight-bold mb-1">@offer.ProgramName</h4>
                                     <span class="text-muted small">@offer.DateRange</span>
                                 </div>
-                                @if (offer.OrderDiscount.HasValue)
+                                @foreach (var tier in offer.OrderDiscountTiers)
                                 {
-                                    <span class="badge badge-warning p-2">Đơn từ @offer.OrderMinimum.GetValueOrDefault().ToString("N0") đ · giảm @offer.OrderDiscount.Value.ToString("N0") đ</span>
+                                    <span class="badge badge-warning p-2">Đơn từ @tier.MinOrderAmount.ToString("N0") đ · giảm @tier.DirectDiscountAmount.GetValueOrDefault().ToString("N0") đ</span>
                                 }
                             </div>
                             @if (offer.VoucherCodes.Any())

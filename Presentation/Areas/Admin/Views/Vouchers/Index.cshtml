@@ -130,21 +130,45 @@
                     : $"Giảm {values} đ / món";
             })
             .ToList();
-        var orderValue = p.OrderDiscountValue ?? (legacyOrderDiscount ? p.DiscountValue : (decimal?)null);
-        var orderMinimum = p.OrderMinOrderAmount ?? (legacyOrderDiscount ? p.MinOrderAmount : (decimal?)null);
-        var discountDetailText = string.Join(" · ", productDiscountDetails
-            .Concat(orderValue.HasValue ? new[] { $"Đơn từ {orderMinimum:N0} đ giảm {orderValue:N0} đ" } : Array.Empty<string>()));
+        var orderDiscountTiers = p.OrderDiscountTiers
+            .OrderBy(tier => tier.MinOrderAmount)
+            .Select(tier => new
+            {
+                tierId = tier.MaMucGiamHD,
+                minOrderAmount = tier.MinOrderAmount,
+                discountAmount = tier.DiscountAmount
+            })
+            .ToList();
+        var legacyOrderValue = p.OrderDiscountValue ?? (legacyOrderDiscount ? p.DiscountValue : (decimal?)null);
+        var legacyOrderMinimum = p.OrderMinOrderAmount ?? (legacyOrderDiscount ? p.MinOrderAmount : (decimal?)null);
+        if (orderDiscountTiers.Count == 0
+            && legacyOrderValue.HasValue
+            && legacyOrderMinimum.GetValueOrDefault() > 0m)
+        {
+            orderDiscountTiers.Add(new
+            {
+                tierId = 0,
+                minOrderAmount = legacyOrderMinimum!.Value,
+                discountAmount = legacyOrderValue.Value
+            });
+        }
+        var orderDiscountDetails = orderDiscountTiers
+            .Select(tier => $"Đơn từ {tier.minOrderAmount:N0} đ giảm {tier.discountAmount:N0} đ");
+        var productDiscountDetailText = string.Join(" · ", productDiscountDetails);
+        var discountDetailText = string.Join(" · ", productDiscountDetails.Concat(orderDiscountDetails));
         return new
         {
             maCTKM = p.MaCTKM,
             tenCTKM = p.TenCTKM,
             discountDetailText,
+            productDiscountDetailText,
             discountType = p.DiscountType == "order_threshold" ? "percent" : p.DiscountType,
             discountValue = p.DiscountValue,
             maxDiscountAmount = p.MaxDiscountAmount,
-            orderDiscountValue = p.OrderDiscountValue ?? (p.DiscountType == "order_threshold" ? p.DiscountValue : 0m),
-            orderMinOrderAmount = p.OrderMinOrderAmount ?? (p.DiscountType == "order_threshold" ? p.MinOrderAmount : 0m),
-            orderConfigured = p.OrderDiscountValue.HasValue || p.DiscountType == "order_threshold",
+            orderDiscountValue = orderDiscountTiers.FirstOrDefault()?.discountAmount ?? 0m,
+            orderMinOrderAmount = orderDiscountTiers.FirstOrDefault()?.minOrderAmount ?? 0m,
+            orderDiscountTiers,
+            orderConfigured = orderDiscountTiers.Count > 0,
             scopeType = p.DiscountType == "order_threshold" && p.PromotionProducts.Count == 0 ? "order" : "product",
             status = enabled ? "active" : "paused",
             isEnabled = enabled,
@@ -325,6 +349,22 @@
     #voucherModalForm input[type="checkbox"], #programModal .voucher-option-toggle input[type="checkbox"] { width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; flex: 0 0 16px; accent-color: #6f4e37; }
     #programModal .modal-content { max-height: calc(100vh - 24px); }
     #programModal .dialog-form { min-height: 0; overflow-y: auto; }
+    #orderDiscountTierModal .modal-dialog { max-width: 1100px; width: calc(100% - 32px); }
+    #orderDiscountTierModal .modal-content { max-height: calc(100vh - 24px); }
+    #orderDiscountTierModal .dialog-form { min-height: 0; overflow-y: auto; }
+    .order-tier-program-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 24px; }
+    .order-tier-date-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; }
+    .order-tier-field { min-width: 0; }
+    .order-tier-field label, .order-tier-date-grid label { display: block; margin-bottom: 7px; color: #615c54; font-size: 13px; font-weight: 600; }
+    .order-tier-field .form-control, .order-tier-date-grid .form-control { min-height: 48px; border-radius: 9px; }
+    .order-tier-active-wrap { display: flex; flex-direction: column; justify-content: center; padding-top: 21px; }
+    .order-tier-active-wrap .voucher-option-toggle { display: flex; align-items: center; gap: 9px; cursor: pointer; font-weight: 600; }
+    .order-tier-active-wrap input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: #6f4e37; }
+    @@media (max-width: 767.98px) {
+        .order-tier-program-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .order-tier-date-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .order-tier-active-wrap { padding-top: 0; }
+    }
     .product-picker-list { max-height: min(230px, 30vh); overflow-y: auto; border: 1px solid #e7dfd5; border-radius: 8px; padding: 4px; background: #fff; }
     .create-program-discount-section { border: 1px solid #e7dfd5; border-radius: 9px; padding: 12px; margin-bottom: 12px; background: #fff; }
     .create-program-discount-section:last-child { margin-bottom: 0; }
@@ -421,7 +461,9 @@
                         var timeKey = ProgramTimeKey(pr);
                         var timeLabel = ProgramTimeLabel(timeKey);
                         var isLegacyOrder = pr.DiscountType == "order_threshold";
-                        var hasOrderDiscount = pr.OrderDiscountValue.HasValue || isLegacyOrder;
+                        var hasOrderDiscount = pr.OrderDiscountTiers.Count > 0
+                            || pr.OrderDiscountValue.HasValue
+                            || isLegacyOrder;
                         var hasProductDiscount = pr.PromotionProducts.Count > 0;
                         var scopeKey = string.Join(",", new[]
                         {
@@ -438,15 +480,15 @@
                             data-scope="@scopeKey"
                             onclick="selectProgram(@pr.MaCTKM, true)">
                             <td>
-                                <div class="promotion-card-title" title="@pr.TenCTKM">@pr.TenCTKM</div>
+                                <div class="promotion-card-title js-program-name" title="@pr.TenCTKM">@pr.TenCTKM</div>
                             </td>
                             <td class="promo-time-cell">
-                                <span>@startText</span><span class="promo-time-arrow">→</span><span class="promo-time-end">@endText</span>
+                                <span class="js-program-start">@startText</span><span class="promo-time-arrow">→</span><span class="promo-time-end js-program-end">@endText</span>
                             </td>
                             <td>
                                 <div class="promo-status-stack">
-                                    <span class="promo-switch-pill @(enabled ? "is-on" : "is-off")">@(enabled ? "Kích hoạt" : "Đã ngừng")</span>
-                                    <span class="promo-time-state @(enabled ? "is-" + timeKey : "is-off")">@timeLabel</span>
+                                    <span class="promo-switch-pill js-program-active-status @(enabled ? "is-on" : "is-off")">@(enabled ? "Kích hoạt" : "Đã ngừng")</span>
+                                    <span class="promo-time-state js-program-time-status @(enabled ? "is-" + timeKey : "is-off")">@timeLabel</span>
                                 </div>
                             </td>
                             <td style="text-align: right;" onclick="event.stopPropagation()">
@@ -737,6 +779,75 @@
     </div>
 </div>
 
+<div class="modal fade" id="orderDiscountTierModal" tabindex="-1" role="dialog" aria-labelledby="orderDiscountTierTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+        <div class="modal-content" style="border-radius: 12px;">
+            <div class="modal-header" style="background: #fdfbf8;">
+                <h5 class="modal-title font-weight-bold" id="orderDiscountTierTitle">Thêm mức hóa đơn</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Đóng"><span>&times;</span></button>
+            </div>
+            <form id="orderDiscountTierForm" asp-action="SaveOrderDiscountTier" method="post" class="dialog-form p-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="maCTKM" id="orderTierProgramId" />
+                <input type="hidden" name="tierId" id="orderTierId" />
+                <input type="hidden" name="status" id="orderTierStatus" value="active" />
+                <div class="mb-3">
+                    <div class="small font-weight-bold mb-2">Loại cấu hình</div>
+                    <span class="badge badge-light border px-3 py-2">Hóa đơn</span>
+                </div>
+                <div class="order-tier-program-grid mb-3">
+                    <div class="order-tier-field">
+                        <label for="orderTierProgramName">Tên chương trình *</label>
+                        <input id="orderTierProgramName" name="tenCTKM" type="text" class="form-control" maxlength="150" required />
+                    </div>
+                    <div class="order-tier-active-wrap">
+                        <span class="small font-weight-bold mb-2">Trạng thái kích hoạt</span>
+                        <label class="voucher-option-toggle mb-0">
+                            <input type="checkbox" id="orderTierActiveSwitch" checked onchange="document.getElementById('orderTierStatus').value = this.checked ? 'active' : 'paused';" />
+                            <span>Kích hoạt chương trình</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="order-tier-date-grid mb-3">
+                    <div>
+                        <label for="orderTierStartDate">Ngày bắt đầu</label>
+                        <input id="orderTierStartDate" type="date" class="form-control" />
+                    </div>
+                    <div>
+                        <label for="orderTierStartTime">Giờ bắt đầu (24h)</label>
+                        <input id="orderTierStartTime" type="text" class="form-control" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" title="Nhập theo định dạng 24 giờ, ví dụ 14:30" />
+                    </div>
+                    <div>
+                        <label for="orderTierEndDate">Ngày kết thúc</label>
+                        <input id="orderTierEndDate" type="date" class="form-control" />
+                    </div>
+                    <div>
+                        <label for="orderTierEndTime">Giờ kết thúc (24h)</label>
+                        <input id="orderTierEndTime" type="text" class="form-control" inputmode="numeric" maxlength="5" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:mm" title="Nhập theo định dạng 24 giờ, ví dụ 14:30" />
+                    </div>
+                </div>
+                <input type="hidden" name="ngayBatDau" id="orderTierStart" />
+                <input type="hidden" name="ngayKetThuc" id="orderTierEnd" />
+                <div class="order-tier-program-grid mb-3">
+                    <div class="order-tier-field">
+                        <label for="orderTierDiscount">Số tiền giảm hóa đơn (VNĐ) *</label>
+                        <input id="orderTierDiscount" name="discountAmount" type="number" class="form-control" min="0.01" step="0.01" required />
+                    </div>
+                    <div class="order-tier-field">
+                        <label for="orderTierMinimum">Đơn tối thiểu sau giảm món (VNĐ) *</label>
+                        <input id="orderTierMinimum" name="minOrderAmount" type="number" class="form-control" min="1" step="1" required />
+                    </div>
+                </div>
+                <div id="orderTierFormError" class="alert alert-danger" role="alert" style="display:none;"></div>
+                <div class="d-flex justify-content-end" style="gap:8px;">
+                    <button type="button" class="button button-outline" data-dismiss="modal">Hủy</button>
+                    <button type="submit" id="orderTierSubmitButton" class="button button-primary">Thêm mức</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL TẠO / SỬA VOUCHER -->
 <div class="modal fade" id="voucherModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
@@ -920,9 +1031,144 @@
             ])) event.preventDefault();
         });
 
+        document.getElementById('orderDiscountTierForm').addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (!syncDateTimeInputs([
+                { dateId: 'orderTierStartDate', timeId: 'orderTierStartTime', hiddenId: 'orderTierStart' },
+                { dateId: 'orderTierEndDate', timeId: 'orderTierEndTime', hiddenId: 'orderTierEnd' }
+            ])) return;
+
+            var form = event.currentTarget;
+            var submitButton = document.getElementById('orderTierSubmitButton');
+            var errorBox = document.getElementById('orderTierFormError');
+            var body = new URLSearchParams(new FormData(form));
+            errorBox.style.display = 'none';
+            submitButton.disabled = true;
+
+            fetch('@Url.Action("SaveOrderDiscountTier", "Vouchers", new { area = "Admin" })', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            }).then(function (response) {
+                return response.json().then(function (payload) {
+                    if (!response.ok) throw new Error(payload.message || 'Không thể lưu mức giảm hóa đơn.');
+                    return payload;
+                });
+            }).then(function (savedTier) {
+                var program = programsData.find(function (item) {
+                    return item.maCTKM === savedTier.maCTKM;
+                });
+                if (!program) throw new Error('Không tìm thấy chương trình vừa cập nhật.');
+
+                program.tenCTKM = savedTier.tenCTKM;
+                program.status = savedTier.status;
+                program.isEnabled = savedTier.isEnabled;
+                program.ngayBatDau = savedTier.ngayBatDau;
+                program.ngayKetThuc = savedTier.ngayKetThuc;
+                program.orderDiscountTiers = program.orderDiscountTiers || [];
+                var currentTier = program.orderDiscountTiers.find(function (item) {
+                    return item.tierId === savedTier.tierId;
+                });
+                if (currentTier) {
+                    currentTier.minOrderAmount = savedTier.minOrderAmount;
+                    currentTier.discountAmount = savedTier.discountAmount;
+                } else {
+                    program.orderDiscountTiers.push({
+                        tierId: savedTier.tierId,
+                        minOrderAmount: savedTier.minOrderAmount,
+                        discountAmount: savedTier.discountAmount
+                    });
+                }
+                program.orderDiscountTiers.sort(function (left, right) {
+                    return left.minOrderAmount - right.minOrderAmount;
+                });
+                program.orderConfigured = program.orderDiscountTiers.length > 0;
+                program.orderMinOrderAmount = program.orderDiscountTiers[0].minOrderAmount;
+                program.orderDiscountValue = program.orderDiscountTiers[0].discountAmount;
+                var programRow = document.querySelector('[data-program-id="' + program.maCTKM + '"]');
+                if (programRow) {
+                    var scopes = (programRow.dataset.scope || '').split(',').filter(Boolean);
+                    if (scopes.indexOf('order') === -1) scopes.push('order');
+                    programRow.dataset.scope = scopes.join(',');
+                }
+                var orderDetails = program.orderDiscountTiers.map(function (tier) {
+                    return 'Đơn từ ' + Number(tier.minOrderAmount).toLocaleString('vi-VN')
+                        + ' đ giảm ' + Number(tier.discountAmount).toLocaleString('vi-VN') + ' đ';
+                });
+                program.discountDetailText = [program.productDiscountDetailText].concat(orderDetails)
+                    .filter(Boolean).join(' · ');
+
+                $('#orderDiscountTierModal').modal('hide');
+                refreshProgramRow(program);
+                renderProgramDetail(program.maCTKM);
+            }).catch(function (error) {
+                errorBox.textContent = error.message;
+                errorBox.style.display = '';
+            }).finally(function () {
+                submitButton.disabled = false;
+            });
+        });
+
         function getAntiForgeryToken() {
             var input = document.querySelector('input[name="__RequestVerificationToken"]');
             return input ? input.value : '';
+        }
+
+        function deleteOrderDiscountTier(programId, tierId) {
+            var program = programsData.find(function (item) { return item.maCTKM === Number(programId); });
+            var tier = program && (program.orderDiscountTiers || []).find(function (item) {
+                return item.tierId === Number(tierId);
+            });
+            if (!program || !tier) {
+                alert('Không tìm thấy mức hóa đơn cần xóa.');
+                return;
+            }
+            if (!confirm('Bạn có chắc muốn xóa mức đơn từ '
+                + Number(tier.minOrderAmount).toLocaleString('vi-VN') + ' đ giảm '
+                + Number(tier.discountAmount).toLocaleString('vi-VN') + ' đ?')) return;
+
+            var body = new URLSearchParams();
+            body.set('__RequestVerificationToken', getAntiForgeryToken());
+            body.set('maCTKM', program.maCTKM);
+            body.set('tierId', tier.tierId);
+            fetch('@Url.Action("DeleteOrderDiscountTier", "Vouchers", new { area = "Admin" })', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            }).then(function (response) {
+                return response.json().then(function (payload) {
+                    if (!response.ok) throw new Error(payload.message || 'Không thể xóa mức hóa đơn.');
+                    return payload;
+                });
+            }).then(function () {
+                program.orderDiscountTiers = (program.orderDiscountTiers || []).filter(function (item) {
+                    return item.tierId !== Number(tierId);
+                });
+                program.orderConfigured = program.orderDiscountTiers.length > 0;
+                program.orderMinOrderAmount = program.orderDiscountTiers.length
+                    ? program.orderDiscountTiers[0].minOrderAmount
+                    : 0;
+                program.orderDiscountValue = program.orderDiscountTiers.length
+                    ? program.orderDiscountTiers[0].discountAmount
+                    : 0;
+                var orderDetails = program.orderDiscountTiers.map(function (item) {
+                    return 'Đơn từ ' + Number(item.minOrderAmount).toLocaleString('vi-VN')
+                        + ' đ giảm ' + Number(item.discountAmount).toLocaleString('vi-VN') + ' đ';
+                });
+                program.discountDetailText = [program.productDiscountDetailText].concat(orderDetails)
+                    .filter(Boolean).join(' · ');
+                var programRow = document.querySelector('[data-program-id="' + program.maCTKM + '"]');
+                if (programRow) {
+                    var scopes = (programRow.dataset.scope || '').split(',').filter(function (scope) {
+                        return scope && scope !== 'order';
+                    });
+                    if (program.orderDiscountTiers.length) scopes.push('order');
+                    programRow.dataset.scope = scopes.join(',');
+                }
+                renderProgramDetail(program.maCTKM);
+            }).catch(function (error) {
+                alert(error.message);
+            });
         }
 
         function escapeHtml(value) {
@@ -1172,7 +1418,7 @@
             var linkedVouchers = vouchersData.filter(function (v) { return v.maCTKM === p.maCTKM; });
 
             var productCount = p.productIds ? p.productIds.length : 0;
-            var orderCount = p.orderConfigured ? 1 : 0;
+            var orderCount = p.orderDiscountTiers ? p.orderDiscountTiers.length : 0;
             var tabsHtml =
                 '<div class="detail-mode-tabs" role="tablist" aria-label="Hình thức giảm của chương trình">' +
                     '<button type="button" class="detail-mode-tab ' + (activeDetailTab === 'direct' ? 'active' : '') + '" onclick="switchDetailTab(\'direct\')"><span>Giảm theo sản phẩm</span><span class="detail-mode-tab-count">' + productCount + '</span></button>' +
@@ -1250,26 +1496,33 @@
                         '</div>';
                 }
             } else {
-                if (p.orderConfigured) {
-                    tabContentHtml =
-                        '<div class="detail-config-box">' +
-                            '<div class="detail-config-head"><div class="detail-config-title">Cấu hình giảm theo hóa đơn</div><button type="button" class="button button-small button-outline" onclick="openEditProgramModal(' + p.maCTKM + ', \'order\')"><i class="fas fa-pen mr-1"></i>Chỉnh sửa</button></div>' +
-                            '<p class="detail-config-sub mb-2">(Tính trên tiền hàng sau giảm sản phẩm)</p>' +
-                            '<table class="detail-tier-table">' +
-                                '<thead><tr><th>Khoảng tiền</th><th>Mức giảm</th></tr></thead>' +
-                                '<tbody><tr><td>Từ ' + Number(p.orderMinOrderAmount).toLocaleString('vi-VN') + ' đ</td><td>' + Number(p.orderDiscountValue).toLocaleString('vi-VN') + ' đ</td></tr></tbody>' +
-                            '</table>' +
-                            '<div class="small text-muted mt-2"><i class="fas fa-info-circle mr-1"></i>Tự động áp dụng cho mọi đơn đủ điều kiện, không cần nhập mã.</div>' +
-                        '</div>';
-                } else {
-                    tabContentHtml =
-                        '<div class="detail-config-box">' +
-                            '<div class="detail-config-head">' +
-                                '<div><div class="detail-config-title">Chưa cấu hình giảm theo hóa đơn</div><p class="detail-config-sub">Phần này được lưu riêng; cài đặt không thay đổi giảm trực tiếp trên sản phẩm.</p></div>' +
-                                '<button type="button" class="button button-small button-outline" onclick="openEditProgramModal(' + p.maCTKM + ', \'order\')">Cấu hình hóa đơn</button>' +
-                            '</div>' +
-                        '</div>';
-                }
+                var orderTiers = p.orderDiscountTiers || [];
+                var orderTierRows = orderTiers.map(function (tier) {
+                    return '<tr>' +
+                        '<td>Từ ' + Number(tier.minOrderAmount).toLocaleString('vi-VN') + ' đ</td>' +
+                        '<td>' + Number(tier.discountAmount).toLocaleString('vi-VN') + ' đ</td>' +
+                        '<td><div class="promo-icon-actions">' +
+                            '<button type="button" class="promo-icon-btn" title="Sửa mức hóa đơn" aria-label="Sửa mức hóa đơn" onclick="openOrderDiscountTierModal(' + p.maCTKM + ', ' + tier.tierId + ')"><i class="fas fa-pen"></i></button>' +
+                            '<button type="button" class="promo-icon-btn is-danger" title="Xóa mức hóa đơn" aria-label="Xóa mức hóa đơn" onclick="deleteOrderDiscountTier(' + p.maCTKM + ', ' + tier.tierId + ')"><i class="fas fa-trash-alt"></i></button>' +
+                        '</div></td>' +
+                    '</tr>';
+                }).join('');
+                var orderTierTable = orderTiers.length
+                    ? '<table class="detail-tier-table">' +
+                        '<thead><tr><th>Khoảng tiền</th><th>Mức giảm</th><th aria-label="Thao tác"></th></tr></thead>' +
+                        '<tbody>' + orderTierRows + '</tbody>' +
+                    '</table>'
+                    : '<div class="small text-muted py-2">Chưa có mức giảm hóa đơn nào.</div>';
+                tabContentHtml =
+                    '<div class="detail-config-box">' +
+                        '<div class="detail-config-head">' +
+                            '<div><div class="detail-config-title">Cấu hình giảm theo hóa đơn</div></div>' +
+                            '<button type="button" class="button button-small button-outline" onclick="openOrderDiscountTierModal(' + p.maCTKM + ')"><i class="fas fa-plus mr-1"></i>Thêm mức hóa đơn</button>' +
+                        '</div>' +
+                        '<p class="detail-config-sub mb-2">(Tính trên tiền hàng sau giảm sản phẩm)</p>' +
+                        orderTierTable +
+                        '<div class="small text-muted mt-2"><i class="fas fa-info-circle mr-1"></i>Tự động áp dụng mức cao nhất đủ điều kiện, không cần nhập mã.</div>' +
+                    '</div>';
             }
 
             document.getElementById('detailModeTabsContainer').innerHTML = tabsHtml;
@@ -1280,6 +1533,81 @@
             document.getElementById('detailMetricUses').textContent = Math.max(p.usedCount, matchedOrders.length).toLocaleString('vi-VN');
             document.getElementById('detailMetricDiscount').textContent = Math.round(totalDiscount).toLocaleString('vi-VN') + ' đ';
             document.getElementById('detailMetricOrders').textContent = matchedOrders.length.toLocaleString('vi-VN');
+        }
+
+        function openOrderDiscountTierModal(programId, tierId) {
+            var program = programsData.find(function (item) { return item.maCTKM === Number(programId); });
+            if (!program) {
+                alert('Không tìm thấy chương trình khuyến mãi.');
+                return;
+            }
+
+            var tier = tierId == null
+                ? null
+                : (program.orderDiscountTiers || []).find(function (item) {
+                    return item.tierId === Number(tierId);
+                });
+            if (tierId != null && !tier) {
+                alert('Không tìm thấy mức hóa đơn cần sửa.');
+                return;
+            }
+
+            var form = document.getElementById('orderDiscountTierForm');
+            form.reset();
+            document.getElementById('orderTierProgramId').value = program.maCTKM;
+            document.getElementById('orderTierId').value = tier ? tier.tierId : '';
+            document.getElementById('orderTierProgramName').value = program.tenCTKM;
+            document.getElementById('orderTierActiveSwitch').checked = program.isEnabled;
+            document.getElementById('orderTierStatus').value = program.isEnabled ? 'active' : 'paused';
+            setDateTimeInputs('orderTierStartDate', 'orderTierStartTime', program.ngayBatDau);
+            setDateTimeInputs('orderTierEndDate', 'orderTierEndTime', program.ngayKetThuc);
+            document.getElementById('orderTierMinimum').value = tier ? tier.minOrderAmount : '';
+            document.getElementById('orderTierDiscount').value = tier ? tier.discountAmount : '';
+            document.getElementById('orderDiscountTierTitle').textContent = tier ? 'Sửa mức hóa đơn' : 'Thêm mức hóa đơn';
+            document.getElementById('orderTierSubmitButton').textContent = tier ? 'Lưu thay đổi' : 'Thêm mức';
+            document.getElementById('orderTierFormError').style.display = 'none';
+            $('#orderDiscountTierModal').modal('show');
+        }
+
+        function formatProgramDateTime(value) {
+            var match = value && String(value).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
+            return match ? match[3] + '/' + match[2] + '/' + match[1] + ' ' + match[4] : 'Không giới hạn';
+        }
+
+        function refreshProgramRow(program) {
+            var row = document.querySelector('.js-program-row[data-program-id="' + program.maCTKM + '"]');
+            if (!row) return;
+
+            var now = new Date();
+            var start = program.ngayBatDau ? new Date(program.ngayBatDau) : null;
+            var end = program.ngayKetThuc ? new Date(program.ngayKetThuc) : null;
+            var timeKey = start && now < start ? 'upcoming' : (end && now > end ? 'ended' : 'running');
+            var timeLabel = timeKey === 'upcoming' ? 'Sắp diễn ra' : (timeKey === 'ended' ? 'Đã hết hạn' : 'Đang diễn ra');
+            var name = row.querySelector('.js-program-name');
+            var startLabel = row.querySelector('.js-program-start');
+            var endLabel = row.querySelector('.js-program-end');
+            var activeLabel = row.querySelector('.js-program-active-status');
+            var timeStatus = row.querySelector('.js-program-time-status');
+            if (name) {
+                name.textContent = program.tenCTKM;
+                name.title = program.tenCTKM;
+            }
+            if (startLabel) startLabel.textContent = formatProgramDateTime(program.ngayBatDau);
+            if (endLabel) endLabel.textContent = formatProgramDateTime(program.ngayKetThuc);
+            if (activeLabel) {
+                activeLabel.textContent = program.isEnabled ? 'Kích hoạt' : 'Đã ngừng';
+                activeLabel.classList.toggle('is-on', program.isEnabled);
+                activeLabel.classList.toggle('is-off', !program.isEnabled);
+            }
+            if (timeStatus) {
+                timeStatus.textContent = timeLabel;
+                timeStatus.className = 'promo-time-state js-program-time-status ' + (program.isEnabled ? 'is-' + timeKey : 'is-off');
+            }
+            row.dataset.search = program.tenCTKM.toLowerCase();
+            row.dataset.enabled = program.isEnabled ? 'enabled' : 'disabled';
+            row.dataset.time = timeKey;
+            program.timeKey = timeKey;
+            program.timeLabel = timeLabel;
         }
 
         function renderVoucherDetail(id) {

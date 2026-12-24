@@ -34,6 +34,7 @@ namespace CoffeeShop.Controllers
         private async Task<PricingCalculationResult> ApplyPricingToCartAsync(CartViewModel cart, Customer? customer, Voucher? voucher, DateTime now)
         {
             var activePromos = await _context.PromotionPrograms.AsNoTracking()
+                .Include(p => p.OrderDiscountTiers)
                 .Where(p => p.TrangThai && p.Status == "active")
                 .ToListAsync();
             var activePromoProducts = await _context.PromotionProducts.AsNoTracking()

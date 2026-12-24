@@ -20,9 +20,47 @@ namespace CoffeeShop.Business.Services
                 Test4_SelectedCustomerVoucherRequiresAssignment(),
                 Test5_CustomerCannotRedeemAssignedVoucherTwice(),
                 Test6_PercentVoucherRequiresPrivateAudience(),
+                Test9_HighestEligibleInvoiceTierIsApplied(),
                 Test7_ProductAndOrderDiscountsAreExclusive(),
                 Test4_AtomicUsedCountUpdate_PreventsRaceCondition()
             };
+        }
+
+        private static UnitTestCaseResult Test9_HighestEligibleInvoiceTierIsApplied()
+        {
+            var service = new PromotionPricingService();
+            var now = new DateTime(2026, 12, 3, 12, 0, 0);
+            var items = new List<PricingCartLineInput>
+            {
+                new() { ProductId = 1, ProductName = "Cà phê sữa", UnitPrice = 250000m, Quantity = 2 }
+            };
+            var promos = new List<PromotionProgram>
+            {
+                new()
+                {
+                    MaCTKM = 12,
+                    TenCTKM = "Ưu đãi theo mức hóa đơn",
+                    Status = "active",
+                    TrangThai = true,
+                    OrderDiscountTiers = new List<PromotionOrderDiscountTier>
+                    {
+                        new() { MaMucGiamHD = 1, MaCTKM = 12, MinOrderAmount = 100000m, DiscountAmount = 10000m },
+                        new() { MaMucGiamHD = 2, MaCTKM = 12, MinOrderAmount = 300000m, DiscountAmount = 35000m },
+                        new() { MaMucGiamHD = 3, MaCTKM = 12, MinOrderAmount = 600000m, DiscountAmount = 60000m }
+                    }
+                }
+            };
+
+            var result = service.Calculate(items, promos, new List<PromotionProduct>(), null, now);
+            var passed = result.OrderThresholdDiscountAmount == 35000m
+                && result.OrderThresholdPromotionId == 12
+                && result.SelectedDiscountSource == "order"
+                && result.GrandTotal == 465000m;
+
+            return new UnitTestCaseResult(
+                nameof(Test9_HighestEligibleInvoiceTierIsApplied),
+                passed,
+                $"OrderDiscount={result.OrderThresholdDiscountAmount}, GrandTotal={result.GrandTotal}");
         }
 
         private static UnitTestCaseResult Test1_OnlyBestDiscountGroupIsApplied()

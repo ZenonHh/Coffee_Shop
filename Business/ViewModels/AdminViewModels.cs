@@ -223,7 +223,7 @@ namespace CoffeeShop.Business.ViewModels
     }
 
     public class AdminCustomerEditViewModel
-    {
+    { 
         public int MaKH { get; set; }
 
         [StringLength(50, ErrorMessage = "Tên đăng nhập tối đa 50 ký tự.")]

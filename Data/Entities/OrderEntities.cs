@@ -53,12 +53,31 @@ namespace CoffeeShop.Data.Entities
 
         public virtual ICollection<Voucher> Vouchers { get; set; } = new List<Voucher>();
         public virtual ICollection<PromotionProduct> PromotionProducts { get; set; } = new List<PromotionProduct>();
+        public virtual ICollection<PromotionOrderDiscountTier> OrderDiscountTiers { get; set; } = new List<PromotionOrderDiscountTier>();
 
         public bool IsCurrentlyActive(DateTime now) =>
             string.Equals(Status, "active", StringComparison.OrdinalIgnoreCase)
             && TrangThai
             && (!NgayBatDau.HasValue || now >= NgayBatDau.Value)
             && (!NgayKetThuc.HasValue || now <= NgayKetThuc.Value);
+    }
+
+    [Table("ChuongTrinhKhuyenMaiMucHoaDon")]
+    public class PromotionOrderDiscountTier
+    {
+        [Key]
+        public int MaMucGiamHD { get; set; }
+
+        public int MaCTKM { get; set; }
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal MinOrderAmount { get; set; }
+
+        [Column(TypeName = "decimal(12,2)")]
+        public decimal DiscountAmount { get; set; }
+
+        [ForeignKey(nameof(MaCTKM))]
+        public virtual PromotionProgram? PromotionProgram { get; set; }
     }
 
     [Table("KhuyenMaiSanPham")]

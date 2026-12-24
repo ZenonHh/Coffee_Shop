@@ -34,13 +34,16 @@ public class VouchersController : Controller
         var programsQuery = _context.PromotionPrograms
             .Include(p => p.Vouchers)
             .Include(p => p.PromotionProducts)
+            .Include(p => p.OrderDiscountTiers)
             .AsNoTracking()
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(programStatus))
             programsQuery = programsQuery.Where(p => p.Status == programStatus);
         if (programType == "order_threshold")
-            programsQuery = programsQuery.Where(p => p.OrderDiscountValue.HasValue || p.DiscountType == "order_threshold");
+            programsQuery = programsQuery.Where(p => p.OrderDiscountTiers.Any()
+                || p.OrderDiscountValue.HasValue
+                || p.DiscountType == "order_threshold");
         else if (programType is "percent" or "fixed")
             programsQuery = programsQuery.Where(p => p.DiscountType == programType);
 
@@ -335,7 +338,9 @@ public class VouchersController : Controller
         PromotionProgram program;
         if (maCTKM > 0)
         {
-            var existingProgram = await _context.PromotionPrograms.Include(p => p.PromotionProducts)
+            var existingProgram = await _context.PromotionPrograms
+                .Include(p => p.PromotionProducts)
+                .Include(p => p.OrderDiscountTiers)
                 .FirstOrDefaultAsync(p => p.MaCTKM == maCTKM);
             if (existingProgram == null) return NotFound();
             program = existingProgram;
@@ -358,13 +363,42 @@ public class VouchersController : Controller
             program.DiscountValue = configuredFixedValue;
             program.MaxDiscountAmount = null;
             program.MinOrderAmount = 0m;
-            program.OrderDiscountValue = configuredOrderValue > 0m ? configuredOrderValue : null;
-            program.OrderMinOrderAmount = configuredOrderValue > 0m ? configuredOrderMinimum : null;
+            program.OrderDiscountValue = null;
+            program.OrderMinOrderAmount = null;
+            if (configuredOrderValue > 0m)
+            {
+                program.OrderDiscountTiers.Add(new PromotionOrderDiscountTier
+                {
+                    MinOrderAmount = configuredOrderMinimum,
+                    DiscountAmount = configuredOrderValue
+                });
+            }
         }
         else if (isOrderConfig)
         {
-            program.OrderDiscountValue = Math.Max(0m, discountValue);
-            program.OrderMinOrderAmount = Math.Max(0m, minOrderAmount);
+            var tier = program.OrderDiscountTiers
+                .OrderBy(item => item.MinOrderAmount)
+                .FirstOrDefault();
+            if (tier == null)
+            {
+                tier = new PromotionOrderDiscountTier();
+                program.OrderDiscountTiers.Add(tier);
+            }
+
+            var duplicateThreshold = await _context.PromotionOrderDiscountTiers.AnyAsync(item =>
+                item.MaCTKM == program.MaCTKM
+                && item.MinOrderAmount == minOrderAmount
+                && item.MaMucGiamHD != tier.MaMucGiamHD);
+            if (duplicateThreshold)
+            {
+                TempData["Error"] = "Đã có mức giảm cho ngưỡng đơn hàng này.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            tier.MinOrderAmount = Math.Max(0m, minOrderAmount);
+            tier.DiscountAmount = Math.Max(0m, discountValue);
+            program.OrderDiscountValue = null;
+            program.OrderMinOrderAmount = null;
         }
         else
         {
@@ -480,6 +514,129 @@ public class VouchersController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveOrderDiscountTier(
+        int maCTKM,
+        int? tierId,
+        decimal minOrderAmount,
+        decimal discountAmount,
+        string tenCTKM,
+        string status,
+        DateTime? ngayBatDau,
+        DateTime? ngayKetThuc)
+    {
+        if (minOrderAmount <= 0m || discountAmount <= 0m)
+            return BadRequest(new { message = "Ngưỡng hóa đơn và số tiền giảm phải lớn hơn 0." });
+        if (string.IsNullOrWhiteSpace(tenCTKM))
+            return BadRequest(new { message = "Tên chương trình không được để trống." });
+        if (ngayBatDau.HasValue && ngayKetThuc.HasValue && ngayBatDau >= ngayKetThuc)
+            return BadRequest(new { message = "Thời gian kết thúc phải sau thời gian bắt đầu." });
+
+        var program = await _context.PromotionPrograms
+            .Include(item => item.OrderDiscountTiers)
+            .FirstOrDefaultAsync(item => item.MaCTKM == maCTKM);
+        if (program == null)
+            return NotFound(new { message = "Không tìm thấy chương trình khuyến mãi." });
+
+        PromotionOrderDiscountTier? tier = null;
+        var requestedTierId = tierId.GetValueOrDefault();
+        if (requestedTierId > 0)
+        {
+            tier = program.OrderDiscountTiers.FirstOrDefault(item => item.MaMucGiamHD == requestedTierId);
+            if (tier == null)
+                return NotFound(new { message = "Không tìm thấy mức giảm cần sửa." });
+        }
+
+        var duplicateThreshold = await _context.PromotionOrderDiscountTiers.AnyAsync(item =>
+            item.MaCTKM == maCTKM
+            && item.MinOrderAmount == minOrderAmount
+            && (!tierId.HasValue || item.MaMucGiamHD != requestedTierId));
+        if (duplicateThreshold)
+            return Conflict(new { message = "Chương trình đã có mức giảm cho ngưỡng hóa đơn này." });
+
+        if (tier == null)
+        {
+            tier = new PromotionOrderDiscountTier { MaCTKM = maCTKM };
+            program.OrderDiscountTiers.Add(tier);
+        }
+
+        tier.MinOrderAmount = minOrderAmount;
+        tier.DiscountAmount = discountAmount;
+        program.TenCTKM = tenCTKM.Trim();
+        program.Status = status == "active" ? "active" : "paused";
+        program.TrangThai = program.Status == "active";
+        program.NgayBatDau = ngayBatDau;
+        program.NgayKetThuc = ngayKetThuc;
+        program.OrderDiscountValue = null;
+        program.OrderMinOrderAmount = null;
+        await _context.SaveChangesAsync();
+
+        return Json(new
+        {
+            tierId = tier.MaMucGiamHD,
+            maCTKM,
+            minOrderAmount = tier.MinOrderAmount,
+            discountAmount = tier.DiscountAmount,
+            tenCTKM = program.TenCTKM,
+            status = program.Status,
+            isEnabled = program.TrangThai,
+            ngayBatDau = program.NgayBatDau?.ToString("yyyy-MM-ddTHH:mm"),
+            ngayKetThuc = program.NgayKetThuc?.ToString("yyyy-MM-ddTHH:mm")
+        });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteOrderDiscountTier(int maCTKM, int tierId)
+    {
+        var program = await _context.PromotionPrograms
+            .Include(item => item.OrderDiscountTiers)
+            .FirstOrDefaultAsync(item => item.MaCTKM == maCTKM);
+        if (program == null)
+            return NotFound(new { message = "Không tìm thấy chương trình khuyến mãi." });
+
+        if (tierId > 0)
+        {
+            var tier = program.OrderDiscountTiers.FirstOrDefault(item => item.MaMucGiamHD == tierId);
+            if (tier == null)
+                return NotFound(new { message = "Không tìm thấy mức hóa đơn cần xóa." });
+
+            program.OrderDiscountTiers.Remove(tier);
+            _context.PromotionOrderDiscountTiers.Remove(tier);
+        }
+        else if (tierId == 0
+            && program.OrderDiscountTiers.Count == 0
+            && PromotionPricingService.GetOrderDiscountTiers(program).Count > 0)
+        {
+            program.OrderDiscountValue = null;
+            program.OrderMinOrderAmount = null;
+            if (program.DiscountType == "order_threshold")
+            {
+                program.DiscountType = "fixed";
+                program.DiscountValue = 0m;
+                program.MinOrderAmount = 0m;
+            }
+        }
+        else
+        {
+            return NotFound(new { message = "Không tìm thấy mức hóa đơn cần xóa." });
+        }
+
+        if (program.OrderDiscountTiers.Count == 0)
+        {
+            program.OrderDiscountValue = null;
+            program.OrderMinOrderAmount = null;
+            if (program.DiscountType == "order_threshold")
+            {
+                program.DiscountType = "fixed";
+                program.DiscountValue = 0m;
+                program.MinOrderAmount = 0m;
+            }
+        }
+
+        await _context.SaveChangesAsync();
+        return Json(new { success = true, maCTKM, tierId });
+    }
+
     [HttpPost]
     public async Task<IActionResult> ToggleStorefront(int id, bool show)
     {
@@ -515,6 +672,7 @@ public class VouchersController : Controller
     {
         var now = DateTime.Now;
         var activePromos = await _context.PromotionPrograms.AsNoTracking()
+            .Include(p => p.OrderDiscountTiers)
             .Where(p => p.TrangThai && p.Status == "active")
             .ToListAsync();
         var activePromoProducts = await _context.PromotionProducts.AsNoTracking()
@@ -607,6 +765,7 @@ public class VouchersController : Controller
         ViewBag.PromotionPrograms = await _context.PromotionPrograms
             .Include(program => program.Vouchers)
             .Include(program => program.PromotionProducts)
+            .Include(program => program.OrderDiscountTiers)
             .AsNoTracking()
             .OrderByDescending(program => program.MaCTKM)
             .ToListAsync();

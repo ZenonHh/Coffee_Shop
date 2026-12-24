@@ -281,6 +281,48 @@ using (var scope = app.Services.CreateScope())
                   AND [OrderDiscountValue] IS NULL;
             ');
 
+            IF OBJECT_ID(N'[dbo].[ChuongTrinhKhuyenMaiMucHoaDon]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [dbo].[ChuongTrinhKhuyenMaiMucHoaDon](
+                    [MaMucGiamHD] [int] IDENTITY(1,1) NOT NULL,
+                    [MaCTKM] [int] NOT NULL,
+                    [MinOrderAmount] [decimal](12, 2) NOT NULL,
+                    [DiscountAmount] [decimal](12, 2) NOT NULL,
+                    CONSTRAINT [PK_ChuongTrinhKhuyenMaiMucHoaDon] PRIMARY KEY CLUSTERED ([MaMucGiamHD] ASC),
+                    CONSTRAINT [FK_ChuongTrinhKhuyenMaiMucHoaDon_ChuongTrinhKhuyenMai] FOREIGN KEY([MaCTKM]) REFERENCES [dbo].[ChuongTrinhKhuyenMai]([MaCTKM]) ON DELETE CASCADE
+                );
+            END;
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ChuongTrinhKhuyenMaiMucHoaDon_MaCTKM_MinOrderAmount' AND object_id = OBJECT_ID(N'[dbo].[ChuongTrinhKhuyenMaiMucHoaDon]'))
+                CREATE UNIQUE INDEX [IX_ChuongTrinhKhuyenMaiMucHoaDon_MaCTKM_MinOrderAmount] ON [dbo].[ChuongTrinhKhuyenMaiMucHoaDon]([MaCTKM], [MinOrderAmount]);
+
+            INSERT INTO [dbo].[ChuongTrinhKhuyenMaiMucHoaDon] ([MaCTKM], [MinOrderAmount], [DiscountAmount])
+            SELECT program.[MaCTKM],
+                   COALESCE(program.[OrderMinOrderAmount], program.[MinOrderAmount]),
+                   COALESCE(program.[OrderDiscountValue], program.[DiscountValue])
+            FROM [dbo].[ChuongTrinhKhuyenMai] AS program
+            WHERE COALESCE(program.[OrderDiscountValue],
+                    CASE WHEN program.[DiscountType] = N'order_threshold' THEN program.[DiscountValue] END) > 0
+              AND COALESCE(program.[OrderMinOrderAmount],
+                    CASE WHEN program.[DiscountType] = N'order_threshold' THEN program.[MinOrderAmount] END) > 0
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM [dbo].[ChuongTrinhKhuyenMaiMucHoaDon] AS tier
+                  WHERE tier.[MaCTKM] = program.[MaCTKM]
+                    AND tier.[MinOrderAmount] = COALESCE(program.[OrderMinOrderAmount], program.[MinOrderAmount])
+                    AND tier.[DiscountAmount] = COALESCE(program.[OrderDiscountValue], program.[DiscountValue])
+              );
+
+            UPDATE program
+            SET [OrderDiscountValue] = NULL,
+                [OrderMinOrderAmount] = NULL
+            FROM [dbo].[ChuongTrinhKhuyenMai] AS program
+            WHERE EXISTS (
+                SELECT 1
+                FROM [dbo].[ChuongTrinhKhuyenMaiMucHoaDon] AS tier
+                WHERE tier.[MaCTKM] = program.[MaCTKM]
+                  AND tier.[MinOrderAmount] = COALESCE(program.[OrderMinOrderAmount], program.[MinOrderAmount])
+            );
+
             IF COL_LENGTH(N'dbo.Voucher', N'MaCTKM') IS NULL
                 ALTER TABLE [dbo].[Voucher] ADD [MaCTKM] [int] NULL;
             IF COL_LENGTH(N'dbo.Voucher', N'LoaiGiamGia') IS NULL
