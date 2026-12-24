@@ -31,6 +31,21 @@ File setup đã bao gồm dữ liệu demo báo cáo và khuyến mãi; không c
 schema sau khi khởi tạo database mới từ file này. Các script riêng vẫn có thể
 dùng để cập nhật một database cũ; đọc kỹ điều kiện và sao lưu trước khi chạy.
 
+Tên server/database trong connection string của ứng dụng phải trỏ đúng nơi vừa
+chạy script. Nếu database cũ báo thiếu `DoiTuong`, `LuotThamGiaKhaoSat` hoặc
+các bảng khảo sát liên quan, chạy
+[`fix_missing_survey_audience_column.sql`](fix_missing_survey_audience_column.sql)
+trên đúng database ứng dụng đang kết nối. Script bổ sung schema khảo sát còn
+thiếu theo cách idempotent, không xóa dữ liệu. Ví dụ với LocalDB:
+
+```powershell
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -C -d "CoffeeShopDb" -i "database\fix_missing_survey_audience_column.sql"
+```
+
+Nếu `Database=` trong connection string có tên khác (chẳng hạn `CoffeeShopDp`
+khi kiểm tra), thay `CoffeeShopDb` trong lệnh bằng đúng tên đó. Script vá chỉ
+thêm/sửa schema khảo sát, không xóa dữ liệu hiện có.
+
 ## 3. Tài Khoản Quản Trị Mẫu
 - **Admin**: `admin` / Mật khẩu: `123456` (Vai trò: Quản trị viên)
 - **Khách hàng**: `user01` / Mật khẩu: `123456`

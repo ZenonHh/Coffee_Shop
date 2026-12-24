@@ -360,6 +360,7 @@ CREATE TABLE [dbo].[khaosat](
 	[MoTa] [nvarchar](max) NULL,
 	[NgayBatDau] [datetime2](7) NOT NULL,
 	[NgayKetThuc] [datetime2](7) NOT NULL,
+	[DoiTuong] [nvarchar](20) NOT NULL CONSTRAINT [DF_khaosat_DoiTuong] DEFAULT (N'TatCa'),
  CONSTRAINT [PK_khaosat] PRIMARY KEY CLUSTERED 
 (
 	[MaKhaoSat] ASC
