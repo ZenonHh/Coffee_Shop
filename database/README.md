@@ -11,12 +11,12 @@ Dự án Katinat Coffee sử dụng cơ sở dữ liệu **Microsoft SQL Server 
   ```
   *(Lưu ý: Nếu dùng SQLEXPRESS thì đổi Server thành `.\\SQLEXPRESS`, nếu dùng LocalDB thì `(localdb)\\MSSQLLocalDB`)*
 
-## 2. Khởi Tạo Cơ Sở Dữ Liệu (File Duy Nhất Chia Sẻ Cho Cả Nhóm)
-Chỉ cần chạy **1 file duy nhất**: [`CoffeeShopDBNEW.sql`](CoffeeShopDBNEW.sql)
-- Đã gộp toàn bộ **33 bảng**, quan hệ khóa ngoại (Foreign Keys), biến thể size M/L, giỏ hàng, vouchers, liên hệ, quản lý kho, tài khoản admin/nhân viên và 48 sản phẩm mẫu đầy đủ.
-- Tự động tạo `CoffeeShopDb` nếu chưa có mà không bị lỗi đường dẫn cố định.
-- Chạy được nhiều lần (idempotent) mà không bị xung đột khóa hoặc bảng đã tồn tại.
-- Hóa đơn hoàn tất mẫu được gán cho nhân viên quản lý để minh họa báo cáo doanh thu theo nhân viên.
+## 2. Khởi Tạo Cơ Sở Dữ Liệu (Một File Duy Nhất)
+Chạy **một file duy nhất**: [`CoffeeShopDBNEW.sql`](CoffeeShopDBNEW.sql). File tạo 41 bảng (bao gồm các bảng legacy), áp dụng schema hiện tại cho khuyến mãi/voucher, khảo sát và lịch sử trạng thái đơn, rồi nạp dữ liệu demo cho menu, đơn hàng, báo cáo, khuyến mãi, voucher, khảo sát, phản hồi và liên hệ.
+
+> **Cảnh báo:** đây là script khởi tạo lại database, không phải migration an toàn. Script xóa các bảng hiện có trong `CoffeeShopDb` trước khi tạo lại và sẽ xóa dữ liệu đang có. Sao lưu trước; chỉ chạy trên database demo/dev có thể khởi tạo mới.
+
+Script tự tạo database `CoffeeShopDb` nếu chưa có. Chạy bằng SSMS/Azure Data Studio hoặc `sqlcmd`:
 
 Cách chạy:
 1. Mở SQL Server Management Studio (SSMS) hoặc Azure Data Studio.
@@ -26,33 +26,23 @@ Cách chạy:
    sqlcmd -S "localhost" -E -C -i "database\CoffeeShopDBNEW.sql"
    ```
 
-Để bổ sung dữ liệu mẫu cho báo cáo thu/chi và doanh thu theo sản phẩm năm 2026,
-chạy [`seed_statistics_2026.sql`](seed_statistics_2026.sql) trong SSMS trên đúng
-cơ sở dữ liệu ứng dụng đang dùng. Script thêm hóa đơn hoàn thành và phiếu nhập
-đã duyệt đến ngày hiện tại, dùng sản phẩm/nhân viên/nhà cung cấp có sẵn và không
-thêm trùng nếu chạy lại.
-
-Để thêm dữ liệu mẫu cho màn hình quản lý khuyến mãi, chạy
-[`seed_promotion_programs.sql`](seed_promotion_programs.sql) trên database ứng
-dụng. Script tạo hoặc cập nhật 10 chương trình mẫu, gồm các chương trình đang
-diễn ra, sắp diễn ra, tạm ngưng và đã kết thúc; mỗi chương trình được gắn với
-sản phẩm đang bán và mức giảm cụ thể. Có thể chạy lại mà không tạo trùng chương
-trình hoặc sản phẩm trong chương trình.
+File setup đã bao gồm dữ liệu demo báo cáo và khuyến mãi; không cần chạy riêng
+`seed_statistics_2026.sql`, `seed_promotion_programs.sql` hoặc các migration
+schema sau khi khởi tạo database mới từ file này. Các script riêng vẫn có thể
+dùng để cập nhật một database cũ; đọc kỹ điều kiện và sao lưu trước khi chạy.
 
 ## 3. Tài Khoản Quản Trị Mẫu
 - **Admin**: `admin` / Mật khẩu: `123456` (Vai trò: Quản trị viên)
 - **Khách hàng**: `user01` / Mật khẩu: `123456`
 
-## 4. Cập Nhật Database Đã Tạo
+## 4. Cập Nhật Database Cũ
+Các bước dưới đây chỉ dành cho database được tạo từ những bản script cũ, không
+dành cho database mới vừa khởi tạo bằng `CoffeeShopDBNEW.sql`.
+
 Nếu database đã được tạo trước đó bằng `coffee_shop_mssql.sql`, chạy script
 [`migrations/20261109_make_legacy_survey_invitation_optional.sql`](migrations/20261109_make_legacy_survey_invitation_optional.sql)
 trong SSMS hoặc `sqlcmd`. Script chỉ đổi cột legacy `MaLoiMoi` trong `CauTraLoi`
 thành cho phép `NULL`, để câu trả lời khảo sát mới không cần mã lời mời cũ.
-
-Với database được tạo từ `CoffeeShopDBNEW.sql`, chạy các migration còn thiếu trong
-`migrations/` theo thứ tự ngày để bổ sung schema cho các chức năng mới. Bản sửa tên
-bảng đã tồn tại là [`migrations/20261116_align_case_sensitive_table_names.sql`](migrations/20261116_align_case_sensitive_table_names.sql);
-nó giữ nguyên dữ liệu và đồng bộ tên một số bảng với mapping EF Core.
 
 Với database cũ chưa có cột voucher gắn với khách hàng, chạy
 [`ScopeRedeemedVouchersToCustomers.sql`](ScopeRedeemedVouchersToCustomers.sql).
